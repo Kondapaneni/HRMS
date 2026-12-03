@@ -537,7 +537,9 @@ $app->delete('/api/loans/applications/{id}', function (Request $request, Respons
             // Lock the parent, remove its dependent records, then delete the parent.
             // Audit rows remain preserved by their existing ON DELETE SET NULL relationship.
             $conn->prepare('DELETE FROM public.loan_documents WHERE application_uuid=?')->execute([(string)$deletedId]);
-            $conn->prepare('DELETE FROM public.loan_applications WHERE id=?')->execute([(string)$deletedId]);
+            $delete=$conn->prepare('DELETE FROM public.loan_applications WHERE id=? AND (created_by=? OR ?=\'admin\')');
+            $delete->execute([(string)$deletedId,$actor->id,$actor->role]);
+            if ($delete->rowCount()!==1) throw new \RuntimeException('Locked loan deletion failed');
             $conn->commit();
             $response->getBody()->write(json_encode(['success' => true, 'message' => 'Loan application deleted successfully']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
