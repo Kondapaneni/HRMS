@@ -83,7 +83,7 @@ const AdminEmployeeEdit = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (saving) return;
-    const required = ["firstName","lastName","email","phone","department","position","branch","joinDate","salary","gender","maritalStatus","nationality","address","panNumber","dateOfBirth","bloodGroup","workEmail","employmentType","noticePeriod","shiftTime","workMode","weekOff"];
+    const required = ["firstName","lastName","email","phone","department","position","branch","joinDate","salary","gender","maritalStatus","nationality","address","panNumber","dateOfBirth","bloodGroup","workEmail","employmentType","noticePeriod","shiftTime","workMode","weekOff","emergencyContact","emergencyPhone"];
     if (required.some(key => !String(formData[key] ?? '').trim())) { toast.error('Please complete all required fields.'); return; }
     setSaving(true);
     try {
@@ -292,24 +292,28 @@ const AdminEmployeeEdit = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[var(--line)]">
               <div>
                 <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">
-                  Emergency contact name (Self-service managed)
+                  Emergency contact name *
                 </label>
                 <input
-                  readOnly
+                  required
                   type="text"
+                  name="emergencyContact"
                   value={formData.emergencyContact || ''}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface-alt)] px-3.5 text-xs text-[var(--muted)] outline-none cursor-not-allowed"
+                  onChange={handleChange}
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">
-                  Emergency contact phone (Self-service managed)
+                  Emergency contact phone *
                 </label>
                 <input
-                  readOnly
-                  type="text"
+                  required
+                  type="tel"
+                  name="emergencyPhone"
                   value={formData.emergencyPhone || ''}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface-alt)] px-3.5 text-xs text-[var(--muted)] outline-none cursor-not-allowed"
+                  onChange={handleChange}
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
                 />
               </div>
             </div>

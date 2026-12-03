@@ -25,7 +25,8 @@ const additionalGroups = [
     ['maritalStatus', 'Marital status', 'select', ['Single', 'Married', 'Divorced', 'Widowed']],
     ['nationality', 'Nationality', 'text'], ['address', 'Residential address', 'text'],
     ['panNumber', 'PAN number', 'text'], ['dateOfBirth', 'Date of birth', 'date'],
-    ['bloodGroup', 'Blood group', 'select', ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']]
+    ['bloodGroup', 'Blood group', 'select', ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']],
+    ['emergencyContact', 'Emergency contact name', 'text'], ['emergencyPhone', 'Emergency contact phone', 'tel']
   ] },
   { title: 'Work profile & assignments', icon: Briefcase, description: 'Additional employment and reporting details', fields: [
     ['workEmail', 'Official work email', 'email'], ['managerId', 'Reporting manager', 'manager'],
@@ -141,9 +142,6 @@ export default function AdminEmployeeCreate() {
                 </div>
               ))}
             </div>
-            {step === 2 && title === 'Personal information' && <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 mt-4 border-t border-[var(--line)]">
-              {['Emergency contact name', 'Emergency contact phone'].map(label => <div key={label}><label className="block text-xs font-medium text-[var(--muted)] mb-1.5">{label} (Self-service managed)</label><input readOnly value="" aria-label={label} placeholder="Employee completes after sign-in" className={inputClass + ' cursor-not-allowed bg-[var(--surface-alt)]'} /></div>)}
-            </div>}
             {step === 1 && isError && title === 'Work profile & assignments' && <p role="alert" className="mt-3 text-xs text-red-600">Unable to load branches. Refresh and try again.</p>}
           </section>
         ))}

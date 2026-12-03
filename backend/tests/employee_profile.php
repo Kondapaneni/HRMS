@@ -16,7 +16,7 @@ $profile=[
  'joinDate'=>'2026-12-01','salary'=>0,'gender'=>'Other','maritalStatus'=>'Single','nationality'=>'Test',
  'address'=>'Test address','panNumber'=>'TESTX0000X','dateOfBirth'=>'2000-01-01','bloodGroup'=>'O+',
  'workEmail'=>'work@example.invalid','employmentType'=>'full-time','noticePeriod'=>0,
- 'shiftTime'=>'Test shift','workMode'=>'office','weekOff'=>'sunday'
+ 'shiftTime'=>'Test shift','workMode'=>'office','weekOff'=>'sunday','emergencyContact'=>'Test contact','emergencyPhone'=>'0000000000'
 ];
 $p=EmployeeProfile::validate($profile);
 ensure($p['managerId']===null,'Reporting manager is optional');
@@ -35,4 +35,4 @@ foreach (['salary'=>-1,'noticePeriod'=>'1.5','workEmail'=>'bad','dateOfBirth'=>'
 }
 $profile['password']='not allowed'; $profile['role']='admin';
 $p=EmployeeProfile::validate($profile);
-ensure(!isset($p['password'],$p['role']) && !array_key_exists('role',$p),'Profile allowlist excludes credentials and roles');
+ensure(!array_key_exists('password',$p) && !array_key_exists('role',$p),'Profile allowlist excludes credentials and roles');

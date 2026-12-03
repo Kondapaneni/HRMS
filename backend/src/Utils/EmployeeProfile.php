@@ -3,7 +3,7 @@ namespace App\Utils;
 
 final class EmployeeProfile
 {
-    public const REQUIRED = ['firstName','lastName','email','phone','department','position','branch','joinDate','salary','gender','maritalStatus','nationality','address','panNumber','dateOfBirth','bloodGroup','workEmail','employmentType','noticePeriod','shiftTime','workMode','weekOff'];
+    public const REQUIRED = ['firstName','lastName','email','phone','department','position','branch','joinDate','salary','gender','maritalStatus','nationality','address','panNumber','dateOfBirth','bloodGroup','workEmail','employmentType','noticePeriod','shiftTime','workMode','weekOff','emergencyContact','emergencyPhone'];
 
     public static function validate(array $input): array
     {
