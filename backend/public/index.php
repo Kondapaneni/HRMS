@@ -306,14 +306,14 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
         $emailBody = str_replace('{{otpCode}}', $otp, $emailBody);
         $emailBody = str_replace('{{currentYear}}', date('Y'), $emailBody);
     } else {
-        $emailBody = "Your Acme HRMS verification code is: {$otp}. It expires in 10 minutes.";
+        $emailBody = "Your KaryaHR verification code is: {$otp}. It expires in 10 minutes.";
     }
 
     // Insert into email_queue
     $queueStmt = $conn->prepare('INSERT INTO email_queue (to_email, subject, body) VALUES (?, ?, ?)');
     $queueStmt->execute([
         $user['email'],
-        "{$otp} is your Acme HRMS verification code",
+        "{$otp} is your KaryaHR verification code",
         $emailBody
     ]);
 
@@ -708,7 +708,7 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
         $queueStmt = $conn->prepare("INSERT INTO email_queue (to_email, subject, body) VALUES (:email, :subject, :body)");
         $queueStmt->execute([
             'email' => $email,
-            'subject' => 'Password Reset - Acme HRMS',
+            'subject' => 'Password Reset - KaryaHR',
             'body' => $emailContent
         ]);
     }

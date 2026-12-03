@@ -169,7 +169,7 @@ const AdminLayout = () => {
   return (
     <>
       <AppShell
-        portalName="Acme HRMS"
+        portalName="KaryaHR"
         portalSubtitle="Workspace Admin"
         railGroups={railGroups}
         accentColor="#8AADDB"

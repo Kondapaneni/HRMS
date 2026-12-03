@@ -324,7 +324,7 @@ const EmployeeLayout = () => {
       )}
 
       <AppShell
-        portalName="Acme HRMS"
+        portalName="KaryaHR"
         portalSubtitle="Employee Workspace"
         railGroups={railGroups}
         bottomNavItems={bottomNavItems}

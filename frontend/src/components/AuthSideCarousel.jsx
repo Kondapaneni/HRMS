@@ -10,7 +10,7 @@ const carouselSlides = [
     cardBadge: 'People Ops',
     cardProgress: '96%',
     badgeIcon: Users,
-    headline: 'Make your work easier and organized with Acme HRMS',
+    headline: 'Make your work easier and organized with KaryaHR',
     description: 'Streamline team directories, organizational hierarchy, and employee onboarding.',
     themeAccent: '#10B981',
   },

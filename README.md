@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🏢 ACME HRMS
+# 🏢 KaryaHR
 
 ### *Enterprise-Grade Human Resource Management System*
 
@@ -352,7 +352,7 @@
 ## 📁 Project Structure
 
 ```
-📦 Acme HRMS
+📦 KaryaHR
 ├── 🎨 frontend/                          # React Single Page Application
 │   ├── src/
 │   │   ├── api/                          # Axios instance & interceptors

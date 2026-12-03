@@ -130,7 +130,7 @@ const CandidateLayout = () => {
       )}
 
       <AppShell
-        portalName="Acme HRMS"
+        portalName="KaryaHR"
         portalSubtitle="Candidate Portal"
         railGroups={railGroups}
         bottomNavItems={mobileNavItems}

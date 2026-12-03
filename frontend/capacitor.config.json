@@ -1,6 +1,6 @@
 {
   "appId": "com.example.acmehrms",
-  "appName": "Acme HRMS",
+  "appName": "KaryaHR",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {

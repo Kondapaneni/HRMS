@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: acme-hrms
+    name: karyahr
     env: docker
     repo: https://github.com/Kondapaneni/HRMS.git
     branch: main

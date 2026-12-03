@@ -231,7 +231,7 @@ const OfferLetterPDF = ({ data }) => {
           <View style={styles.logoContainer}>
             <Image src="/pwa-192x192.png" style={styles.logoImage} />
             <View style={styles.companyTextContainer}>
-              <Text style={styles.companyName}>ACME HRMS</Text>
+              <Text style={styles.companyName}>KaryaHR</Text>
               <Text style={styles.companyDetails}>{companyAddress}</Text>
             </View>
           </View>
@@ -315,7 +315,7 @@ const OfferLetterPDF = ({ data }) => {
           </Text>
 
           <Text style={styles.signatureTitle}>
-            ACME HRMS
+            KaryaHR
           </Text>
         </View>
 

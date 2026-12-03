@@ -33,13 +33,13 @@ const SplashScreen = () => {
         {/* Brand Logo */}
         <img
           src="/logo.png"
-          alt="Acme HRMS"
+          alt="KaryaHR"
           className="w-16 h-16 rounded-2xl object-contain mb-6 shadow-xl"
         />
 
         {/* Wordmark */}
         <h1 className="text-3xl font-bold tracking-tight text-[#131315] mb-1">
-          Acme <span className="text-[#2F6B38]">HRMS</span>
+          Karya<span className="text-[#2F6B38]">HR</span>
         </h1>
         <p className="text-xs sm:text-sm text-neutral-500 font-normal mb-8">
           Enterprise Human Resource &amp; Workspace
@@ -70,7 +70,7 @@ const SplashScreen = () => {
       {/* Footer Credits */}
       <footer className="relative z-10 text-center space-y-1 pt-4">
         <p className="text-xs text-neutral-500 font-medium">
-          Acme HRMS Enterprise System
+          KaryaHR Enterprise System
         </p>
         <p className="text-[11px] text-neutral-400 font-normal">
           Designed and developed by{' '}

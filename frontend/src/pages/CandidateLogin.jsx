@@ -151,7 +151,7 @@ const CandidateLogin = () => {
             <div className="flex items-center justify-center sm:justify-start gap-2.5 mb-5 sm:mb-6">
               <img
                 src="/logo.png"
-                alt="Acme HRMS"
+                alt="KaryaHR"
                 className="w-8 h-8 rounded-xl object-contain shadow-xs"
               />
               <span className="text-xs font-semibold uppercase tracking-wider text-[#2F6B38]">
@@ -165,7 +165,7 @@ const CandidateLogin = () => {
                 {isLogin ? 'Welcome back!' : 'Create account'}
               </h1>
               <p className="text-xs sm:text-sm text-neutral-500 mt-2 leading-relaxed font-normal">
-                Simplify your workflow and boost your productivity with <strong className="text-neutral-800 font-semibold">Acme HRMS</strong>.
+                Simplify your workflow and boost your productivity with <strong className="text-neutral-800 font-semibold">KaryaHR</strong>.
               </p>
             </div>
 
