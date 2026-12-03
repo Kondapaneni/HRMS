@@ -1,6 +1,6 @@
 {
   "postgres_major": 17,
-  "migration": "20261203182421",
+  "migration": "20261203183043",
   "schema": "public",
   "objects": [
     {
@@ -96,7 +96,7 @@
     {
       "kind": "table",
       "name": "attendance",
-      "fingerprint": "704caa2cbbb1dc96a2e1fddf7afd2fb4"
+      "fingerprint": "f96e1d8ab6d5b0586b3996ffd9d9ce35"
     },
     {
       "kind": "table",
@@ -186,12 +186,12 @@
     {
       "kind": "table",
       "name": "leave_balances",
-      "fingerprint": "d9286f4be5f4f7e92f058958fbcb3635"
+      "fingerprint": "4bd2a15cb2faf89803ac0fc555684c01"
     },
     {
       "kind": "table",
       "name": "leaves",
-      "fingerprint": "6fdc843c289f25e3503bc9dc45028315"
+      "fingerprint": "edb4761b39fa1887081692aa359db665"
     },
     {
       "kind": "table",
@@ -231,7 +231,7 @@
     {
       "kind": "table",
       "name": "payslips",
-      "fingerprint": "8608705be47a5d9c0ad02ceaea14d6c8"
+      "fingerprint": "437415b926a7bc1bec1cf3c48afa5912"
     },
     {
       "kind": "table",
