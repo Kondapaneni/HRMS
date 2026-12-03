@@ -1,6 +1,6 @@
 {
   "postgres_major": 17,
-  "migration": "20261203184311",
+  "migration": "20261203184534",
   "schema": "public",
   "objects": [
     {
@@ -76,7 +76,7 @@
     {
       "kind": "table",
       "name": "applications",
-      "fingerprint": "3a2759d723a39f1d3695991159d74e0c"
+      "fingerprint": "02ed5bc9d2e5baa8e82ea42c3b76f58b"
     },
     {
       "kind": "table",
@@ -86,12 +86,12 @@
     {
       "kind": "table",
       "name": "assessments",
-      "fingerprint": "29bccbf7f9d184ea6bcfc4a6755cd965"
+      "fingerprint": "5f60c933a7b36217123fde5db3ee9807"
     },
     {
       "kind": "table",
       "name": "assets",
-      "fingerprint": "a51c40bc03117b99b21583caf951a2e0"
+      "fingerprint": "6f53d1ea388e551e6f6b16380d30cba3"
     },
     {
       "kind": "table",
@@ -141,7 +141,7 @@
     {
       "kind": "table",
       "name": "department_question_bank",
-      "fingerprint": "29b7b8fea011a8c5cce3892c767fb145"
+      "fingerprint": "795bc80f905709c7111b2d28ee84d7c9"
     },
     {
       "kind": "table",
@@ -161,7 +161,7 @@
     {
       "kind": "table",
       "name": "employee_training_progress",
-      "fingerprint": "f25913d757eb59d69d89e3e462fe3adb"
+      "fingerprint": "a1a0b7ac8c587841d65b9645551c2b6b"
     },
     {
       "kind": "table",
@@ -196,7 +196,7 @@
     {
       "kind": "table",
       "name": "loan_application_audit_logs",
-      "fingerprint": "2c3c7cbe413fac81e5fd4aacf02f696c"
+      "fingerprint": "23cf531217c99e7c5bc11c946a902445"
     },
     {
       "kind": "table",
@@ -256,7 +256,7 @@
     {
       "kind": "table",
       "name": "training_videos",
-      "fingerprint": "6b45dd9cd553487e5817991f34d03e85"
+      "fingerprint": "b75b1395231a0f3710949b2573109ca2"
     },
     {
       "kind": "table",

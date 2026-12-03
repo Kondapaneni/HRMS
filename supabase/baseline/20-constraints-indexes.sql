@@ -203,3 +203,12 @@ ALTER TABLE public.loan_applications ADD CONSTRAINT loan_applications_lead_uuid_
 ALTER TABLE public.loan_documents ADD CONSTRAINT loan_documents_application_uuid_fk FOREIGN KEY (application_uuid) REFERENCES public.loan_applications(id) DEFERRABLE INITIALLY DEFERRED;
 CREATE INDEX loan_applications_lead_uuid_idx ON public.loan_applications USING btree (lead_uuid);
 CREATE INDEX loan_documents_application_uuid_idx ON public.loan_documents USING btree (application_uuid);
+
+CREATE INDEX applications_candidate_resume_idx ON public.applications USING btree (candidate_id, resume_id);
+CREATE INDEX assessments_created_by_idx ON public.assessments USING btree (created_by);
+CREATE INDEX assets_assigned_to_idx ON public.assets USING btree (assigned_to);
+CREATE INDEX department_question_bank_created_by_idx ON public.department_question_bank USING btree (created_by);
+CREATE INDEX employee_training_progress_user_id_idx ON public.employee_training_progress USING btree (user_id);
+CREATE INDEX employee_training_progress_video_id_idx ON public.employee_training_progress USING btree (video_id);
+CREATE INDEX loan_application_audit_logs_application_idx ON public.loan_application_audit_logs USING btree (loan_application_id);
+CREATE INDEX training_videos_created_by_idx ON public.training_videos USING btree (created_by);

@@ -1,6 +1,6 @@
 # Application schema baseline
 
-Catalog-derived schema-only snapshot of PostgreSQL 17 at migration 20261203184311. Includes 40 public and three private_storage tables, identity sequences, constraints, indexes, routines, triggers, RLS and explicit object/column grants. No business rows, credentials or Vault secret values.
+Catalog-derived schema-only snapshot of PostgreSQL 17 at migration 20261203184534. Includes 40 public and three private_storage tables, identity sequences, constraints, indexes, routines, triggers, RLS and explicit object/column grants. No business rows, credentials or Vault secret values.
 
 Use `psql -X -v ON_ERROR_STOP=1 -f supabase/baseline/bootstrap.sql` only against a clean isolated database as postgres, with the standard Supabase roles anon/authenticated/service_role provisioned. The bootstrap refuses an existing core schema. Set app_runtime's login credential separately; never commit it. Existing production uses incremental migrations only; do not replay this snapshot over production or replay already-included migrations after bootstrapping. Reconcile migration history explicitly after verification.
 
