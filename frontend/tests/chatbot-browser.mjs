@@ -85,6 +85,10 @@ async function rotate(page,role,size,open=false) {
   if (blocked(role,size)) {
     await page.locator(landscapeBlocked(size)?'.orientation-warning':'.mobile-restriction-overlay').waitFor({state:'visible'});
     await page.locator('.chatbot-viewport').waitFor({state:'hidden'});
+    // CSS blocks the panel synchronously; React's media-query subscriber then
+    // removes it. Check immediate hit-testing and eventual DOM removal separately.
+    assert(await page.evaluate(()=>!document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('.chatbot-viewport')), 'restricted chatbot intercepted touch');
+    await panel(page,role).waitFor({state:'detached',timeout:5000});
     assert.equal(await panel(page,role).count(),0,'restricted panel still mounted');
   } else {
     await page.locator('.orientation-warning').waitFor({state:'hidden'});
@@ -194,22 +198,28 @@ async function keyboardAndRequest(engine,browser,role){
 async function shellDrawer(engine,browser){
   const s=await setup(browser,'employee',[390,844]);
   const {page}=s;
+  let stage='fixture initialization';
   try{
     await page.goto(FIXTURE+'/tests/chatbot-fixture.html',{waitUntil:'domcontentloaded'});
     await tap(fab(page,'employee'));
     await composer(page,'employee').fill('Drawer draft');
     await tap(close(page,'employee'));
+    stage='drawer open';
     const toggle=page.getByRole('button',{name:'Toggle navigation menu'});
     await tap(toggle);
     await page.locator('[data-mobile-drawer]').waitFor({state:'visible'});
     await page.locator('.chatbot-viewport').waitFor({state:'hidden'});
+    stage='rotate with drawer open';
     await rotate(page,'employee',[844,390]);
+    await page.locator('[data-mobile-drawer]').waitFor({state:'detached',timeout:5000});
     await rotate(page,'employee',[390,844]);
     assert.equal(await page.locator('[data-mobile-drawer]').count(),0,'drawer retained a stale layer');
+    stage='shell touch recovery';
     const action=page.locator('[data-test="shell-action"]');
     await tap(action);assert.match(await action.innerText(),/Shell taps: 1/);
     // Exercise actual browser scrolling; Chromium supports native CDP touch
     // swipes, WebKit uses browser wheel input plus native touch taps.
+    stage='scroll recovery';
     const scroll=page.locator('#main-scroll-container');
     const box=await scroll.boundingBox();
     if(engine==='chromium'){
@@ -220,11 +230,30 @@ async function shellDrawer(engine,browser){
       await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await client.detach();
     }else{await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,350);}
     await page.waitForFunction(()=>document.getElementById('main-scroll-container').scrollTop>30);
-    await tap(fab(page,'employee'));assert.equal(await composer(page,'employee').inputValue(),'Drawer draft');
+    // Momentum scrolling can legitimately consume a tap to stop the fling.
+    // Require the scroll position to settle before testing a new activation.
+    await page.evaluate(async()=>{
+      const el=document.getElementById('main-scroll-container');
+      let last=el.scrollTop, stable=0;
+      for(let i=0;i<100 && stable<6;i++){
+        await new Promise(resolve=>setTimeout(resolve,50));
+        const next=el.scrollTop;
+        stable=Math.abs(next-last)<0.5?stable+1:0;
+        last=next;
+      }
+      if(stable<6) throw Error('Scroll did not settle');
+    });
+    stage='post-scroll chatbot reopening';
+    await tap(fab(page,'employee'));
+    await checkPanel(page,'employee');
+    assert.equal(await composer(page,'employee').inputValue(),'Drawer draft');
     await tap(close(page,'employee'));
     assert.deepEqual(s.errors,[]);
     report(engine,'employee','390x844','real AppShell test fixture: drawer, touch action, scroll, preserved draft','passed');
-  }catch(error){report(engine,'employee','390x844','shell drawer','failed',error);}
+  }catch(error){
+    await page.screenshot({path:out+'/'+engine+'-drawer-failure.png'}).catch(()=>{});
+    report(engine,'employee','390x844','shell drawer: '+stage,'failed',error);
+  }
   finally{s.release();await s.context.close();}
 }
 for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){

@@ -6,7 +6,13 @@ const ADMIN_RESTRICTED = '(max-width: 768px)';
 function subscribeMedia(listener) {
   const queries = [window.matchMedia(LANDSCAPE), window.matchMedia(ADMIN_RESTRICTED)];
   queries.forEach(query => query.addEventListener('change', listener));
-  return () => queries.forEach(query => query.removeEventListener('change', listener));
+  window.addEventListener('resize', listener);
+  window.addEventListener('orientationchange', listener);
+  return () => {
+    queries.forEach(query => query.removeEventListener('change', listener));
+    window.removeEventListener('resize', listener);
+    window.removeEventListener('orientationchange', listener);
+  };
 }
 const employeeBlocked = () => window.matchMedia(LANDSCAPE).matches;
 const adminBlocked = () => employeeBlocked() || window.matchMedia(ADMIN_RESTRICTED).matches;

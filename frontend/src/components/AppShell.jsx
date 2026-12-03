@@ -55,11 +55,21 @@ export const AppShell = ({
   // A drawer cannot remain active across a change to desktop or blocked landscape.
   useEffect(() => {
     const query = window.matchMedia('(min-width: 768px), (orientation: landscape) and (max-width: 1024px)');
-    const closeOnChange = (event) => {
-      if (event.matches) setIsMobileMenuOpen(false);
+    const closeIfRestricted = () => {
+      if (query.matches) setIsMobileMenuOpen(false);
     };
-    query.addEventListener('change', closeOnChange);
-    return () => query.removeEventListener('change', closeOnChange);
+    const closeOnRotation = () => setIsMobileMenuOpen(false);
+    const orientation = window.screen?.orientation;
+    query.addEventListener('change', closeIfRestricted);
+    window.addEventListener('resize', closeIfRestricted);
+    window.addEventListener('orientationchange', closeOnRotation);
+    orientation?.addEventListener('change', closeOnRotation);
+    return () => {
+      query.removeEventListener('change', closeIfRestricted);
+      window.removeEventListener('resize', closeIfRestricted);
+      window.removeEventListener('orientationchange', closeOnRotation);
+      orientation?.removeEventListener('change', closeOnRotation);
+    };
   }, []);
 
   // Listen for custom hide event

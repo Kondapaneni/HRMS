@@ -699,7 +699,7 @@ video::-webkit-media-controls-overlay-play-button {
   .chatbot-composer { padding-block: 6px; }
 }
 @media (orientation: landscape) and (max-width: 1024px) {
-  .chatbot-viewport { display: none; }
+  .chatbot-viewport, [data-mobile-drawer] { display: none; }
 }
 @media (max-width: 768px) {
   .chatbot-viewport[data-chatbot-role="admin"] { display: none; }
