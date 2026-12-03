@@ -1,0 +1,10 @@
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+CREATE INDEX IF NOT EXISTS applications_candidate_resume_idx ON public.applications (candidate_id, resume_id);
+CREATE INDEX IF NOT EXISTS assessments_created_by_idx ON public.assessments (created_by);
+CREATE INDEX IF NOT EXISTS assets_assigned_to_idx ON public.assets (assigned_to);
+CREATE INDEX IF NOT EXISTS department_question_bank_created_by_idx ON public.department_question_bank (created_by);
+CREATE INDEX IF NOT EXISTS employee_training_progress_user_id_idx ON public.employee_training_progress (user_id);
+CREATE INDEX IF NOT EXISTS employee_training_progress_video_id_idx ON public.employee_training_progress (video_id);
+CREATE INDEX IF NOT EXISTS loan_application_audit_logs_application_idx ON public.loan_application_audit_logs (loan_application_id);
+CREATE INDEX IF NOT EXISTS training_videos_created_by_idx ON public.training_videos (created_by);

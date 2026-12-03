@@ -3,7 +3,6 @@
 namespace App\Config;
 
 use PDO;
-use PDOException;
 
 class Database
 {
@@ -37,16 +36,14 @@ class Database
                 self::$conn = new LoggingPDO($dsn, $username, $password);
                 self::$conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
                 self::$conn->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-                self::$conn->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
+                self::$conn->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
                 self::$conn->setAttribute(PDO::ATTR_STATEMENT_CLASS, [LoggingPDOStatement::class, []]);
 
                 // Supabase's backend is server-mediated; restrict the effective DB role.
-                // Prefer logging in directly as app_runtime once its credential is provisioned.
+                // Require the dedicated runtime login; SET ROLE is not a security boundary.
                 if (DatabaseConnectionPolicy::isSupabase($host)) {
                     $identity=self::$conn->query('SELECT current_user AS effective_role,session_user AS login_role')->fetch();
-                    if (($identity['login_role'] ?? '')==='postgres') {
-                        self::$conn->exec('SET ROLE app_runtime');
-                    } elseif (($identity['login_role'] ?? '')!=='app_runtime') {
+                    if (($identity['login_role'] ?? '')!=='app_runtime' || ($identity['effective_role'] ?? '')!=='app_runtime') {
                         throw new DatabaseUnavailableException();
                     }
                     $role=self::$conn->query('SELECT current_user')->fetchColumn();

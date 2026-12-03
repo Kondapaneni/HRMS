@@ -34,7 +34,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
                    b.name as branch_name
             FROM employee e
-            LEFT JOIN branches b ON e.branch::uuid = b.id
+            LEFT JOIN branches b ON e.branch = b.id
             WHERE e."userId" = ? LIMIT 1
         ');
         $empStmt->execute([$userId]);
@@ -82,11 +82,11 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
                        bool_or(is_loan) as has_loans,
                        bool_or(is_sale) as has_sales
                 FROM (
-                    SELECT created_by::uuid as uid, true as is_loan, false as is_sale FROM public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL
+                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL
                     UNION ALL
-                    SELECT created_by::uuid as uid, true as is_loan, false as is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL
+                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL
                     UNION ALL
-                    SELECT created_by::uuid as uid, false as is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS NOT NULL
+                    SELECT created_by as uid, false as is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS NOT NULL
                 ) combined
                 GROUP BY uid
             ) active_creators
@@ -224,7 +224,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
                 l.pipeline_name,
                 TRIM(CONCAT(e.\"firstName\", ' ', e.\"lastName\")) as creator_name
             FROM $leadsTable l
-            LEFT JOIN public.employee e ON l.created_by::uuid = e.\"userId\"
+            LEFT JOIN public.employee e ON l.created_by = e.\"userId\"
             ORDER BY l.created_at DESC
             LIMIT 10
         ");
@@ -247,7 +247,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
                     a.created_at,
                     TRIM(CONCAT(e.\"firstName\", ' ', e.\"lastName\")) as creator_name
                 FROM public.loan_applications a
-                LEFT JOIN public.employee e ON a.created_by::uuid = e.\"userId\"
+                LEFT JOIN public.employee e ON a.created_by = e.\"userId\"
                 WHERE a.branch = :branch $empFilter
                 ORDER BY a.created_at DESC
                 LIMIT 10
@@ -361,7 +361,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
                    b.name as branch_name
             FROM employee e
-            LEFT JOIN branches b ON e.branch::uuid = b.id
+            LEFT JOIN branches b ON e.branch = b.id
             WHERE e."userId" = ? LIMIT 1
         ');
         $empStmt->execute([$userId]);
@@ -408,11 +408,11 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
                        bool_or(is_loan) as has_loans,
                        bool_or(is_sale) as has_sales
                 FROM (
-                    SELECT created_by::uuid as uid, true as is_loan, false as is_sale FROM public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL
+                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL
                     UNION ALL
-                    SELECT created_by::uuid as uid, true as is_loan, false as is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL
+                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL
                     UNION ALL
-                    SELECT created_by::uuid as uid, false as is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS NOT NULL
+                    SELECT created_by as uid, false as is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS NOT NULL
                 ) combined
                 GROUP BY uid
             ) active_creators
@@ -529,7 +529,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
                 l.pipeline_name,
                 TRIM(CONCAT(e.\"firstName\", ' ', e.\"lastName\")) as creator_name
             FROM $leadsTable l
-            LEFT JOIN public.employee e ON l.created_by::uuid = e.\"userId\"
+            LEFT JOIN public.employee e ON l.created_by = e.\"userId\"
             $extraWhere
             ORDER BY l.created_at DESC
         ");

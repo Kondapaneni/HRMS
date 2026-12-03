@@ -21,7 +21,7 @@ $app->get('/api/employee/profile', function (Request $request, Response $respons
                    e."emergencyContact", e."emergencyPhone", e."themePreference",
                    b.name as branch_name
             FROM employee e 
-            LEFT JOIN branches b ON e.branch::uuid = b.id 
+            LEFT JOIN branches b ON e.branch = b.id 
             WHERE e."userId" = ? LIMIT 1
         ');
         $stmt->execute([$decodedToken->id]);

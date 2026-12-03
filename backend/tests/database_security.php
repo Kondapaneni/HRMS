@@ -32,4 +32,9 @@ check(Policy::tlsSettings('localhost','verify-full','/tmp/local.pem')===['verify
 $ca=Policy::SUPABASE_CA;
 check(is_readable($ca),'bundled Supabase CA is readable');
 check(str_contains(Policy::dsn($host,'5432','postgres','verify-full',$ca),'sslmode=verify-full;sslrootcert='.$ca),'verified production DSN configured');
+$dbSource=file_get_contents(__DIR__.'/../src/Config/Database.php');
+check(str_contains($dbSource,'PDO::ATTR_EMULATE_PREPARES, false'),'native prepared statements configured');
+check(!str_contains($dbSource,"SET ROLE app_runtime"),'privileged login fallback removed');
+$preflight=file_get_contents(__DIR__.'/../bin/database-preflight.php');
+check(str_contains($preflight,"['login_role']"),'startup preflight checks actual login role');
 echo "Database connection security suite passed\n";

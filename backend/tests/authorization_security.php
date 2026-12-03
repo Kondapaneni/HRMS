@@ -27,11 +27,12 @@ namespace {
         public array $features=[];
         public array $writes=[];
         public bool $tx=false;
+        public ?string $lockedLoan=null;
         public function __construct() {}
         public function prepare(string $query,array $options=[]): PDOStatement|false { return new PolicyStmt($this,$query); }
         public function beginTransaction(): bool { $this->tx=true;return true; }
-        public function rollBack(): bool { $this->tx=false;return true; }
-        public function commit(): bool { $this->tx=false;return true; }
+        public function rollBack(): bool { $this->tx=false;$this->lockedLoan=null;return true; }
+        public function commit(): bool { $this->tx=false;$this->lockedLoan=null;return true; }
         public function inTransaction(): bool { return $this->tx; }
     }
     final class PolicyStmt extends PDOStatement {
@@ -60,6 +61,11 @@ namespace {
                 $this->result=['id'=>$d->uid,'userId'=>$d->uid,'employeeId'=>'TEST'];
             } elseif (str_contains($q,'WITH RECURSIVE downstream_hierarchy')) {
                 $this->result=[];
+            } elseif (str_contains($q,'SELECT id FROM public.loan_applications WHERE (id::text=? OR application_id=?)') && str_contains($q,'FOR UPDATE')) {
+                if (!$d->tx || !str_contains($q,'created_by=? OR ?=') || count($p)!==4 || $p[0]!==$p[1] || $p[2]!==$d->uid || $p[3]!==$d->role) throw new \RuntimeException('Unscoped loan deletion lock');
+                if (in_array($p[0],[$d->other,'LA111111'],true) && ($p[2]===$d->owner || $p[3]==='admin')) {
+                    $this->result=$d->other;$d->lockedLoan=$d->other;
+                }
             } elseif (str_contains($q,'FROM public.loan_applications') && (str_contains($q,'FOR UPDATE')||str_contains($q,'created_by=? OR ? ='))) {
                 // The query must itself bind the record-owner or branch predicate.
                 if (str_contains($q,'created_by=? OR ? =') || str_contains($q,'created_by=? OR ?=')) {
@@ -72,9 +78,12 @@ namespace {
             } elseif (str_contains($q,'FROM public.loan_applications WHERE id::text=?')) {
                 $key=$d->other.'/'.str_repeat('a',48).'.webp';
                 $this->result=['id'=>$d->other,'created_by'=>$d->owner,'branch'=>$d->otherBranch,'status'=>'Under Review','form_data'=>json_encode(['timeline'=>[['stage'=>'Branch Operations']]]),'signatures'=>json_encode(['Origination'=>$key])];
+            } elseif (str_contains($q,'DELETE FROM public.loan_documents WHERE application_uuid=?')) {
+                if (!$d->tx || $d->lockedLoan===null || $p!==[$d->lockedLoan]) throw new \RuntimeException('Unscoped document delete');
+                $d->writes[]='locked-document-delete';$this->affected=1;
             } elseif (str_contains($q,'DELETE FROM public.loan_applications')) {
-                if (!str_contains($q,'created_by=?') || count($p)!==4) throw new \RuntimeException('Unscoped delete');
-                $d->writes[]='scoped-delete';
+                if (!$d->tx || $d->lockedLoan===null || !str_contains($q,'created_by=?') || $p!==[$d->lockedLoan,$d->uid,$d->role] || ($d->uid!==$d->owner && $d->role!=='admin') || end($d->writes)!=='locked-document-delete') throw new \RuntimeException('Unscoped or misordered loan delete');
+                $d->writes[]='scoped-parent-delete';$this->affected=1;
             } elseif (str_contains($q,'FROM public.origination_activities') && str_contains($q,'FOR UPDATE')) {
                 $this->result=['id'=>$d->other,'created_by'=>$d->owner,'assigned_to'=>$d->other];
             } elseif (str_contains($q,'FROM assessments WHERE id = ?')) {
@@ -194,7 +203,11 @@ namespace {
     $signed['signatures']=[];
     check(!\App\Utils\LoanFiles::canRead($db,(object)['id'=>$db->uid,'role'=>'employee'],$signed),'same branch cannot read untransferred application');
     check(!$db->tx,'denied routes close transactions');
-    // The delete predicate is executed, but the fake database returns zero matching rows.
-    check($db->writes===['scoped-delete'],'denied requests performed no unscoped writes');
+    // Authorization is checked before either DELETE, so denial performs no writes.
+    check($db->writes===[],'denied requests performed no writes');
+    $db->role='employee';$db->uid=$db->owner;$db->features=['canLoanOrigination'=>true];
+    check(callApi($app,$db,'DELETE','/api/loans/applications/'.$id)===200,'authorized owner can delete loan application');
+    check($db->writes===['locked-document-delete','scoped-parent-delete'],'authorized deletion removes only locked child records before scoped parent');
+    check(!$db->tx && $db->lockedLoan===null,'authorized deletion closes transaction');
     echo "Authorization regression suite passed\n";
 }

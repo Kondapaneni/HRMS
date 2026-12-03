@@ -241,7 +241,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
                    b.name as branch_name
             FROM employee e
-            LEFT JOIN branches b ON e.branch::uuid = b.id
+            LEFT JOIN branches b ON e.branch = b.id
             WHERE e."userId" = ? LIMIT 1
         ');
         $empStmt->execute([$userId]);
@@ -281,7 +281,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
                 a.updated_at,
                 TRIM(CONCAT(e."firstName", \' \', e."lastName")) as creator_name
             FROM public.loan_applications a
-            LEFT JOIN public.employee e ON a.created_by::uuid = e."userId"
+            LEFT JOIN public.employee e ON a.created_by = e."userId"
             WHERE a.branch = :branch
             ORDER BY a.created_at DESC
         ';
@@ -660,7 +660,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
             SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
                    b.name as branch_name
             FROM employee e
-            LEFT JOIN branches b ON e.branch::uuid = b.id
+            LEFT JOIN branches b ON e.branch = b.id
             WHERE e."userId" = ? LIMIT 1
         ');
         $empStmt->execute([$userId]);

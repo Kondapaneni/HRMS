@@ -31,7 +31,7 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             $empStmt = $conn->prepare('
                 SELECT e.id, e."employeeId", e.branch, b.name as branch_name
                 FROM employee e
-                LEFT JOIN branches b ON e.branch::uuid = b.id
+                LEFT JOIN branches b ON e.branch = b.id
                 WHERE e."userId" = ? LIMIT 1
             ');
             $empStmt->execute([$user->id]);
@@ -55,7 +55,7 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
                         e.branch,
                         b.name as branch_name
                     FROM employee e
-                    LEFT JOIN branches b ON e.branch::uuid = b.id
+                    LEFT JOIN branches b ON e.branch = b.id
                     WHERE e.branch = ? AND e."userId" IS NOT NULL
                     ORDER BY e."firstName" ASC, e."lastName" ASC
                 ');
@@ -111,10 +111,10 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
                     FROM public.origination_activities la
                     LEFT JOIN public.users u_creator ON la.created_by = u_creator.id
                     LEFT JOIN public.employee emp_creator ON emp_creator.\"userId\" = la.created_by
-                    LEFT JOIN public.branches b_creator ON emp_creator.branch::uuid = b_creator.id
+                    LEFT JOIN public.branches b_creator ON emp_creator.branch = b_creator.id
                     LEFT JOIN public.users u_assignee ON COALESCE(la.assigned_to, la.created_by) = u_assignee.id
                     LEFT JOIN public.employee emp_assignee ON emp_assignee.\"userId\" = COALESCE(la.assigned_to, la.created_by)
-                    LEFT JOIN public.branches b_assignee ON emp_assignee.branch::uuid = b_assignee.id
+                    LEFT JOIN public.branches b_assignee ON emp_assignee.branch = b_assignee.id
                     WHERE (emp_assignee.branch = :branch_id OR emp_creator.branch = :branch_id OR la.created_by = :uid OR la.assigned_to = :uid)
                     ORDER BY la.start_date ASC, la.start_time ASC
                 ");
@@ -156,10 +156,10 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
                     FROM public.origination_activities la
                     LEFT JOIN public.users u_creator ON la.created_by = u_creator.id
                     LEFT JOIN public.employee emp_creator ON emp_creator.\"userId\" = la.created_by
-                    LEFT JOIN public.branches b_creator ON emp_creator.branch::uuid = b_creator.id
+                    LEFT JOIN public.branches b_creator ON emp_creator.branch = b_creator.id
                     LEFT JOIN public.users u_assignee ON COALESCE(la.assigned_to, la.created_by) = u_assignee.id
                     LEFT JOIN public.employee emp_assignee ON emp_assignee.\"userId\" = COALESCE(la.assigned_to, la.created_by)
-                    LEFT JOIN public.branches b_assignee ON emp_assignee.branch::uuid = b_assignee.id
+                    LEFT JOIN public.branches b_assignee ON emp_assignee.branch = b_assignee.id
                     WHERE la.created_by = :uid OR la.assigned_to = :uid
                     ORDER BY la.start_date ASC, la.start_time ASC
                 ");
