@@ -543,7 +543,35 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
-     $db = new Database();
+    // Only explicitly supported additional edit-profile fields may be set at creation.
+    $optionalFields = ['gender', 'maritalStatus', 'nationality', 'address', 'panNumber', 'dateOfBirth', 'bloodGroup', 'workEmail', 'managerId', 'employmentType', 'noticePeriod', 'shiftTime', 'workMode', 'weekOff'];
+    $allowedOptions = [
+        'gender' => ['Male', 'Female', 'Other'],
+        'maritalStatus' => ['Single', 'Married', 'Divorced', 'Widowed'],
+        'bloodGroup' => ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
+        'employmentType' => ['full-time', 'part-time', 'freelancer'],
+        'workMode' => ['office', 'remote', 'hybrid'],
+        'weekOff' => ['Sunday', 'Monday', 'Saturday']
+    ];
+    $additional = [];
+    $invalidField = function (string $field) use ($response) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid value for ' . $field . '.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    };
+    foreach ($optionalFields as $field) {
+        if (!isset($data[$field]) || $data[$field] === '') continue;
+        if (!is_string($data[$field])) return $invalidField($field);
+        $value = trim($data[$field]);
+        if ($value === '') continue;
+        if (isset($allowedOptions[$field]) && !in_array($value, $allowedOptions[$field], true)) return $invalidField($field);
+        if ($field === 'workEmail' && !filter_var($value, FILTER_VALIDATE_EMAIL)) return $invalidField($field);
+        if ($field === 'dateOfBirth' && (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $value, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]) || $value > date('Y-m-d'))) return $invalidField($field);
+        if ($field === 'noticePeriod' && (!ctype_digit($value) || strlen($value) > 9)) return $invalidField($field);
+        if ($field === 'managerId' && !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $value)) return $invalidField($field);
+        $additional[$field] = $value;
+    }
+
+    $db = new Database();
     $conn = $db->getConnection();
 
     // Only existing branches can be assigned during employee creation.
@@ -564,6 +592,23 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
 
     try {
         $conn->beginTransaction();
+
+        if (isset($additional['managerId'])) {
+            $managerCheck = $conn->prepare('SELECT id FROM employee WHERE id = ?');
+            $managerCheck->execute([$additional['managerId']]);
+            if (!$managerCheck->fetchColumn()) {
+                $conn->rollBack();
+                return $invalidField('reporting manager');
+            }
+        }
+        if (isset($additional['shiftTime'])) {
+            $shiftCheck = $conn->prepare('SELECT id FROM shift_times WHERE "shiftLabel" = ?');
+            $shiftCheck->execute([$additional['shiftTime']]);
+            if (!$shiftCheck->fetchColumn()) {
+                $conn->rollBack();
+                return $invalidField('shift time');
+            }
+        }
 
         // 1. Insert into users table
         // Unusable random credential; only the employee can set a password after accepting.
@@ -591,6 +636,14 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
             $branch, $department, $position, $joinDate, $salary, $status
         ]);
         $empPkId = $stmtEmp->fetchColumn();
+
+        // Save all additional profile data in the same transaction before queueing the invitation.
+        // Missing fields keep their database defaults; field names come from the fixed allowlist.
+        if ($additional) {
+            $assignments = array_map(static fn($field) => '"' . $field . '" = ?', array_keys($additional));
+            $stmtDetails = $conn->prepare('UPDATE employee SET ' . implode(', ', $assignments) . ' WHERE id = ?');
+            $stmtDetails->execute([...array_values($additional), $empPkId]);
+        }
 
         // 3. Queue a single-use employee invitation, never a password.
         $frontendUrl = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
