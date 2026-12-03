@@ -501,8 +501,7 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
         'firstName' => 'First name', 'lastName' => 'Last name',
         'email' => 'Email address', 'phone' => 'Phone number',
         'department' => 'Department', 'position' => 'Position',
-        'branch_id' => 'Assigned branch', 'joinDate' => 'Joining date',
-        'password' => 'Initial password'
+        'branch_id' => 'Assigned branch', 'joinDate' => 'Joining date'
     ];
     foreach ($requiredFields as $field => $label) {
         if (!isset($data[$field]) || !is_string($data[$field]) || trim($data[$field]) === '') {
@@ -512,7 +511,10 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
     }
 
     $email = trim($data['email']);
-    $password = $data['password'];
+    if (array_key_exists('password', $data)) {
+        $response->getBody()->write(json_encode(['error' => 'Employees must set their own password using the invitation.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
     $firstName = trim($data['firstName']);
     $lastName = trim($data['lastName']);
     $phone = trim($data['phone']);
@@ -541,12 +543,7 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
-    if (!\App\Utils\PasswordValidator::validate($password)) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\PasswordValidator::getPolicyMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-
-    $db = new Database();
+     $db = new Database();
     $conn = $db->getConnection();
 
     // Only existing branches can be assigned during employee creation.
@@ -569,11 +566,13 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
         $conn->beginTransaction();
 
         // 1. Insert into users table
-        $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+        // Unusable random credential; only the employee can set a password after accepting.
+        $hashedPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+        $invitationToken = bin2hex(random_bytes(32));
         $role = 'employee';
         
-        $stmtUser = $conn->prepare('INSERT INTO users (email, password, "firstName", "lastName", role, department, position, "forcePasswordChange") VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id');
-        $stmtUser->execute([$email, $hashedPassword, $firstName, $lastName, $role, $department, $position, 'true']);
+        $stmtUser = $conn->prepare('INSERT INTO users (email, password, "firstName", "lastName", role, department, position, "forcePasswordChange", "isActive", activation_token_hash, activation_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, true, false, ?, now() + interval \'24 hours\') RETURNING id');
+        $stmtUser->execute([$email, $hashedPassword, $firstName, $lastName, $role, $department, $position, hash('sha256', $invitationToken)]);
         
         $userId = $stmtUser->fetchColumn();
 
@@ -593,17 +592,20 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
         ]);
         $empPkId = $stmtEmp->fetchColumn();
 
-        // 3. Queue Welcome Email
+        // 3. Queue a single-use employee invitation, never a password.
         $frontendUrl = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
-        $loginLink = !empty($frontendUrl) ? ($frontendUrl . '/login') : '/login';
-        $subject = 'Welcome to KaryaHR - Your Account Details';
+        if (!filter_var($frontendUrl, FILTER_VALIDATE_URL) || !in_array(parse_url($frontendUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
+            throw new \RuntimeException('Frontend URL is not configured.');
+        }
+        $invitationLink = $frontendUrl . '/reset-password?invite=1&token=' . $invitationToken;
+        $subject = 'Welcome to KaryaHR - Accept Your Invitation';
         
         $currentYear = date('Y');
         
         $template = file_get_contents(__DIR__ . '/../src/Templates/welcome_email.html');
         $body = str_replace(
-            ['{{firstName}}', '{{email}}', '{{password}}', '{{loginLink}}', '{{currentYear}}'],
-            [htmlspecialchars($firstName), htmlspecialchars($email), htmlspecialchars($password), htmlspecialchars($loginLink), htmlspecialchars($currentYear)],
+            ['{{firstName}}', '{{email}}', '{{invitationLink}}', '{{currentYear}}'],
+            [htmlspecialchars($firstName), htmlspecialchars($email), htmlspecialchars($invitationLink), htmlspecialchars($currentYear)],
             $template
         );
         
@@ -615,7 +617,7 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
         \App\Utils\Cache::delete('dashboard_stats');
 
         $response->getBody()->write(json_encode([
-            'message' => 'Employee created successfully',
+            'message' => 'Employee created; invitation queued for delivery.',
             'id' => $empPkId,
             'employeeId' => $employeeId,
             'userId' => $userId

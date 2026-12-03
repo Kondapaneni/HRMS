@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Search, Plus, MoreVertical, Eye, Edit, Settings, Loader2, Users } from 'lucide-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import AddEmployeeModal from '../components/AddEmployeeModal';
 import Button from '../components/ui/Button';
 import StatusBadge from '../components/ui/StatusBadge';
 import Avatar from '../components/ui/Avatar';
@@ -14,9 +13,7 @@ import SearchBar from '../components/ui/SearchBar';
 const AdminEmployees = () => {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -89,7 +86,7 @@ const AdminEmployees = () => {
 
         <Button
           variant="primary"
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => navigate('/admin/employees/new')}
           className="h-10 px-5 rounded-full font-medium text-xs justify-center shrink-0"
         >
           <Plus size={15} />
@@ -260,14 +257,7 @@ const AdminEmployees = () => {
         </div>
       </div>
 
-      <AddEmployeeModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSuccess={() => {
-          setIsModalOpen(false);
-          queryClient.invalidateQueries({ queryKey: ['admin', 'employees'] });
-        }}
-      />
+
     </div>
   );
 };

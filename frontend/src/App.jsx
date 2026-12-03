@@ -61,6 +61,7 @@ import AdminLayout from './components/AdminLayout'
 import AdminEmployees from './pages/AdminEmployees'
 import AdminDirectory from './pages/AdminDirectory'
 import AdminEmployeeView from './pages/AdminEmployeeView'
+import AdminEmployeeCreate from './pages/AdminEmployeeCreate'
 import AdminEmployeeEdit from './pages/AdminEmployeeEdit'
 import AdminEmployeeSettings from './pages/AdminEmployeeSettings'
 import AdminAttendance from './pages/AdminAttendance'
@@ -103,9 +104,6 @@ import { Toaster } from 'react-hot-toast'
 import Offline from './pages/Offline'
 import UpdateOverlay from './components/UpdateOverlay'
 import LandscapeOverlay from './components/LandscapeOverlay'
-import CapacitorLifecycle from './components/CapacitorLifecycle'
-import BackgroundLocationTracker from './components/BackgroundLocationTracker'
-import TrackerPermissionGate from './components/TrackerPermissionGate'
 
 
 const queryClient = new QueryClient({
@@ -138,11 +136,10 @@ function App() {
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={{ persister }}>
       <Router>
-        <CapacitorLifecycle />
+
         <AuthProvider>
           <ThemeProvider>
-            <BackgroundLocationTracker />
-            <TrackerPermissionGate />
+
             <UpdateOverlay />
             <LandscapeOverlay />
             <Offline />
@@ -192,6 +189,7 @@ function App() {
               <Route index element={<AdminDashboard />} />
               <Route path="employees" element={<AdminEmployees />} />
               <Route path="directory" element={<AdminDirectory />} />
+              <Route path="employees/new" element={<AdminEmployeeCreate />} />
               <Route path="employees/:id" element={<AdminEmployeeView />} />
               <Route path="employees/:id/edit" element={<AdminEmployeeEdit />} />
               <Route path="employees/:id/settings" element={<AdminEmployeeSettings />} />

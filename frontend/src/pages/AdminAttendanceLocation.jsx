@@ -52,13 +52,13 @@ const AdminAttendanceLocation = () => {
     const lat=key==='checkIn'?record.checkInLat:key==='checkOut'?record.checkOutLat:punch?.latitude;
     const lng=key==='checkIn'?record.checkInLng:key==='checkOut'?record.checkOutLng:punch?.longitude;
     const address=key==='checkIn'?record.checkInAddress:key==='checkOut'?record.checkOutAddress:punch?.address;
-    const title=key==='checkIn'?'Check In':key==='checkOut'?'Check Out':photo==='Tracker'?'Tracker Punch #'+(index+1):'Punch In #'+(index+1);
+    const title=key==='checkIn'?'Check In':key==='checkOut'?'Check Out':'Location punch #'+(index+1);
     const panel=document.createElement('div');panel.style.cssText='max-width:320px;font-family:Inter,system-ui,sans-serif;color:#131315;padding:4px;';
     const heading=document.createElement('strong');heading.textContent=title;panel.append(heading);
     const body=document.createElement('div');body.style.cssText='display:flex;gap:10px;align-items:flex-start;margin-top:8px;';panel.append(body);
     const imageSlot=document.createElement('div');imageSlot.style.cssText='flex-shrink:0;width:105px;font-size:11px;color:#6B6B75;';body.append(imageSlot);
     const label=['Web Checkin','Web Checkout','Web Punch','Tracker'].includes(photo)?photo:null;
-    imageSlot.textContent=label||(!photo?'No photo':'Loading photo...');
+    imageSlot.textContent=label==='Tracker'?'Historical location punch':label||(!photo?'No photo':'Loading photo...');
     const details=document.createElement('div');details.style.cssText='font-size:11.5px;line-height:1.5;color:#6B6B75;word-break:break-word;flex:1;';
     const coordinates=document.createElement('div');coordinates.textContent='Location: '+(lat!=null&&lng!=null?Number(lat).toFixed(6)+', '+Number(lng).toFixed(6):'Not available');
     const locationText=document.createElement('div');locationText.textContent='Address: '+(address||'Not available');
@@ -196,11 +196,10 @@ const AdminAttendanceLocation = () => {
       if (punches && punches.length) {
         punches.forEach((punch, idx) => {
           if (punch.latitude && punch.longitude) {
-            const isTracker = punch.photo === 'Tracker';
             const marker = createMarker(
               { lat: parseFloat(punch.latitude), lng: parseFloat(punch.longitude) },
-              isTracker ? `Tracker #${idx + 1}` : `Punch In #${idx + 1}`,
-              isTracker ? '#A25C9B' : '#5B86C2',
+              `Location punch #${idx + 1}`,
+              '#5B86C2',
               'punch',
               idx
             );
@@ -365,37 +364,25 @@ const AdminAttendanceLocation = () => {
               {punches && punches.length > 0 ? (
                 <div className="space-y-2">
                   {punches.map((punch, idx) => {
-                    const isTracker = punch.photo === 'Tracker';
                     return (
                       <div
                         key={punch.id}
-                        className={`rounded-[16px] border p-3 ${
-                          isTracker
-                            ? 'border-[var(--accent-pink-deep)]/20 bg-[var(--accent-pink-tint)]'
-                            : 'border-[var(--brand)]/20 bg-[var(--brand-tint)]'
-                        }`}
+                        className="rounded-[16px] border p-3 border-[var(--brand)]/20 bg-[var(--brand-tint)]"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
                             <span
-                              className={`inline-flex h-7 w-7 items-center justify-center rounded-[10px] bg-[var(--surface)] text-xs font-semibold shadow-xs ${
-                                isTracker ? 'text-[var(--accent-pink-deep)]' : 'text-[var(--brand-deep)]'
-                              }`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-[10px] bg-[var(--surface)] text-xs font-semibold shadow-xs text-[var(--brand-deep)]"
                             >
                               {idx + 1}
                             </span>
                             <div>
                               <div className="flex items-center gap-1.5">
-                                <p className={`text-xs font-semibold ${isTracker ? 'text-[var(--accent-pink-deep)]' : 'text-[var(--brand-deep)]'}`}>
+                                <p className="text-xs font-semibold text-[var(--brand-deep)]">
                                   {new Date(punch.punchTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                                 </p>
-                                {isTracker && (
-                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-[9px] bg-[var(--surface)] text-[var(--accent-pink-deep)]">
-                                    Tracker
-                                  </span>
-                                )}
                               </div>
-                              <p className={`text-[11px] truncate max-w-[140px] ${isTracker ? 'text-[var(--accent-pink-deep)]/80' : 'text-[var(--brand-deep)]/80'}`}>
+                              <p className="text-[11px] truncate max-w-[140px] text-[var(--brand-deep)]/80">
                                 {(punch.latitude && punch.longitude) ? `${parseFloat(punch.latitude).toFixed(6)}, ${parseFloat(punch.longitude).toFixed(6)}` : 'No location'}
                               </p>
                             </div>
@@ -403,9 +390,7 @@ const AdminAttendanceLocation = () => {
                           {(punch.latitude && punch.longitude) && (
                             <button
                               onClick={() => focusMarker('punch', idx)}
-                              className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--surface)] transition-colors cursor-pointer shadow-xs ${
-                                isTracker ? 'text-[var(--accent-pink-deep)] hover:bg-[var(--surface)]/80' : 'text-[var(--brand-deep)] hover:bg-[var(--surface)]/80'
-                              }`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--surface)] transition-colors cursor-pointer shadow-xs text-[var(--brand-deep)] hover:bg-[var(--surface)]/80"
                               title="Focus on map"
                             >
                               <MapPin size={13} />

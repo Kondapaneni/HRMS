@@ -66,6 +66,12 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
     }
 
+    // Retired native clients must not submit automatic GPS punches.
+    if (is_string($photoUrl) && strcasecmp(trim($photoUrl), 'Tracker') === 0) {
+        $response->getBody()->write(json_encode(['error' => 'Automatic background tracking is no longer supported.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(410);
+    }
+
     // If no photo provided (web attendance), store descriptive text label
     if (empty($photoUrl)) {
         if ($action === 'check-in') {
@@ -115,10 +121,15 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     try {
         $conn->beginTransaction();
 
-        // Fetch employee's shift details
-        $stmtEmp = $conn->prepare('SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ?');
-        $stmtEmp->execute([$decodedToken->id]);
+        // An invitation can be accepted before employment starts, but attendance cannot.
+        $stmtEmp = $conn->prepare('SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ? AND e."joinDate" IS NOT NULL AND CAST(e."joinDate" AS DATE) <= CAST(? AS DATE)');
+        $stmtEmp->execute([$decodedToken->id, $today]);
         $empShift = $stmtEmp->fetch(PDO::FETCH_ASSOC);
+        if (!$empShift) {
+            $conn->rollBack();
+            $response->getBody()->write(json_encode(['error' => 'Attendance is available from your joining date.']));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus(422);
+        }
 
         $shiftStartTime = $empShift && !empty($empShift['startTime']) ? $empShift['startTime'] : null;
         $shiftEndTime = $empShift && !empty($empShift['endTime']) ? $empShift['endTime'] : null;
@@ -202,15 +213,6 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             }
             if ($record['checkOut']) {
                 throw new Exception('Cannot punch after checking out.');
-            }
-
-            // Automatic Day-End validation for background tracker
-            // Tracks from check-in to check-out. If no checkout, stops at midnight IST.
-            if ($photoUrl === 'Tracker') {
-                // Stop if the attendance date is not today (past midnight Kolkata time)
-                if ($record['date'] !== $today) {
-                    throw new Exception('Day has ended. Automatic tracking stopped.');
-                }
             }
 
             // Record intermediate punch

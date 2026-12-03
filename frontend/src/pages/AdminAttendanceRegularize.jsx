@@ -379,11 +379,14 @@ const AdminAttendanceRegularize = () => {
   const renderCalendar = () => {
     if (attendanceData.length === 0) return null;
 
-    const firstDate = new Date(`${selectedMonth}-01`);
-    const firstWeekday = firstDate.getDay();
+    // Keep the month grid aligned even when the API omits pre-joining dates.
+    const [year, month] = selectedMonth.split('-').map(Number);
+    const firstWeekday = new Date(year, month - 1, 1).getDay();
+    const firstVisibleDay = Number(attendanceData[0].date.slice(8, 10));
+    const leadingCells = firstWeekday + firstVisibleDay - 1;
 
-    const emptyCells = Array.from({ length: firstWeekday }).map((_, i) => (
-      <div key={`empty-${i}`} className="min-h-[130px] rounded-[16px] border border-[var(--line)] border-dashed bg-[var(--surface-alt)]/40"></div>
+    const emptyCells = Array.from({ length: leadingCells }).map((_, i) => (
+      <div key={`empty-${i}`} aria-hidden="true" className="min-h-[130px]"></div>
     ));
 
     const dayCells = attendanceData.map((rec, index) => {
@@ -574,6 +577,12 @@ const AdminAttendanceRegularize = () => {
       {error && (
         <div className="bg-[var(--status-danger-bg)] text-[var(--status-danger-text)] p-4 rounded-[16px] border border-[var(--status-danger-text)]/20 flex items-center text-xs font-medium">
           <AlertCircle className="w-4 h-4 mr-2 shrink-0" /> {error?.message || 'Failed to fetch attendance data.'}
+        </div>
+      )}
+
+      {!loading && !error && selectedEmployeeId && attendanceResponse && attendanceData.length === 0 && (
+        <div className="rounded-[24px] bg-[var(--surface)] p-6 text-center text-xs text-[var(--muted)]">
+          No attendance dates available for this month. Attendance starts from the employee’s joining date.
         </div>
       )}
 
