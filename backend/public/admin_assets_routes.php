@@ -99,7 +99,7 @@ $app->get('/api/admin/assets', function (Request $request, Response $response, $
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'assets'));
@@ -148,7 +148,7 @@ $app->post('/api/admin/assets', function (Request $request, Response $response, 
         $response->getBody()->write(json_encode(['message' => 'Asset created successfully', 'data' => $asset]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'assets'));
@@ -226,7 +226,7 @@ $app->put('/api/admin/assets/{id}', function (Request $request, Response $respon
         $response->getBody()->write(json_encode(['message' => 'Asset updated successfully', 'data' => $asset]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'assets'));
@@ -260,7 +260,7 @@ $app->get('/api/admin/assets/{id}/history', function (Request $request, Response
         $response->getBody()->write(json_encode(['data' => $history]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'assets'));
@@ -285,7 +285,7 @@ $app->delete('/api/admin/assets/{id}', function (Request $request, Response $res
         $response->getBody()->write(json_encode(['message' => 'Asset deleted successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'assets'));
