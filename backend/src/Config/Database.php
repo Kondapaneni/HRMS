@@ -41,16 +41,16 @@ class Database
                 self::$conn->setAttribute(PDO::ATTR_STATEMENT_CLASS, [LoggingPDOStatement::class, []]);
 
                 // Supabase's backend is server-mediated; restrict the effective DB role.
-                // Prefer logging in directly as hrms_runtime once its credential is provisioned.
+                // Prefer logging in directly as app_runtime once its credential is provisioned.
                 if (DatabaseConnectionPolicy::isSupabase($host)) {
                     $identity=self::$conn->query('SELECT current_user AS effective_role,session_user AS login_role')->fetch();
                     if (($identity['login_role'] ?? '')==='postgres') {
-                        self::$conn->exec('SET ROLE hrms_runtime');
-                    } elseif (($identity['login_role'] ?? '')!=='hrms_runtime') {
+                        self::$conn->exec('SET ROLE app_runtime');
+                    } elseif (($identity['login_role'] ?? '')!=='app_runtime') {
                         throw new DatabaseUnavailableException();
                     }
                     $role=self::$conn->query('SELECT current_user')->fetchColumn();
-                    if ($role!=='hrms_runtime') throw new DatabaseUnavailableException();
+                    if ($role!=='app_runtime') throw new DatabaseUnavailableException();
                     self::$conn->exec("SET search_path TO pg_catalog, public, pg_temp");
                     self::$conn->exec("SET statement_timeout TO '20s'");
                     self::$conn->exec("SET lock_timeout TO '5s'");

@@ -6,7 +6,7 @@ try {
     if (App\Config\DatabaseConnectionPolicy::isSupabase($host)) {
         $conn=(new App\Config\Database())->getConnection();
         $row=$conn->query('SELECT current_user AS effective_role, session_user AS login_role')->fetch();
-        if (($row['effective_role']??'')!=='hrms_runtime') throw new RuntimeException('Incorrect role');
+        if (($row['effective_role']??'')!=='app_runtime') throw new RuntimeException('Incorrect role');
         $conn->query('SELECT 1 FROM public.global_settings LIMIT 1')->fetchColumn();
         fwrite(STDOUT,"Database startup preflight passed: verified TLS, restricted runtime role and settings access.\n");
     }
