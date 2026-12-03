@@ -1,0 +1,60 @@
+name: Mobile chatbot header validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/src/components/EmployeeChatbot.jsx'
+      - 'frontend/src/components/EmployeeLayout.jsx'
+      - 'frontend/src/components/AppShell.jsx'
+      - 'frontend/src/index.css'
+      - 'frontend/tests/mobile-chatbot-*'
+      - '.github/workflows/mobile-chatbot-header.yml'
+  push:
+    branches: ['fix/mobile-chatbot-header']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Scoped lint and frontend build
+        working-directory: frontend
+        run: |
+          npx --no-install eslint --max-warnings=0 src/components/EmployeeChatbot.jsx
+          node tests/mobile-chatbot-lint.mjs
+          node --test tests/*.test.mjs
+          npm run build
+      - name: Install isolated browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mobile-chatbot-playwright" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/mobile-chatbot-playwright/node_modules/.bin/playwright" install --with-deps chromium webkit
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/mobile-chatbot-playwright/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Verify header touch interaction and desktop launcher
+        working-directory: frontend
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/mobile-chatbot-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
+          node tests/mobile-chatbot-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-chatbot-header-results
+          path: frontend/mobile-chatbot-results/
+          retention-days: 7
