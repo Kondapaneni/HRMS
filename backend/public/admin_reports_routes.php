@@ -12,7 +12,7 @@ function streamCsvOutput(Response $response, $filename, $stmt) {
     $response = $response
         ->withHeader('Content-Type', 'text/csv; charset=utf-8')
         ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
-        ->withHeader('Pragma', 'no-cache')
+        ->withHeader('Cache-Control','no-store')->withHeader('Pragma', 'no-cache')
         ->withHeader('Expires', '0');
 
     $stream = fopen('php://temp', 'r+');
@@ -46,7 +46,7 @@ $app->get('/api/admin/reports/employees', function (Request $request, Response $
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
     $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 100;
+    $limit = max(1,min(200,$limit));
     if ($offset < 0) $offset = 0;
 
     $db = new Database();
@@ -107,7 +107,7 @@ $app->get('/api/admin/reports/employees', function (Request $request, Response $
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['admin']));
 
 // GET /api/admin/reports/attendance
 $app->get('/api/admin/reports/attendance', function (Request $request, Response $response, $args) {
@@ -116,7 +116,7 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
     $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 100;
+    $limit = max(1,min(200,$limit));
     if ($offset < 0) $offset = 0;
 
     $startDate = $month . '-01';
@@ -185,7 +185,7 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['admin']));
 
 // GET /api/admin/reports/payroll
 $app->get('/api/admin/reports/payroll', function (Request $request, Response $response, $args) {
@@ -194,7 +194,7 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
     $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 100;
+    $limit = max(1,min(200,$limit));
     if ($offset < 0) $offset = 0;
 
     $db = new Database();
@@ -266,4 +266,4 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['admin']));

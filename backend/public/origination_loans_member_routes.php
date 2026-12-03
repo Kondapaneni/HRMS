@@ -94,7 +94,7 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
         $response->getBody()->write(json_encode(['error' => 'Error fetching members: ' . $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
 // GET /api/members/{phone} - Get member details by phone
 $app->get('/api/members/{phone}', function (Request $request, Response $response, $args) {
@@ -165,10 +165,10 @@ $app->get('/api/members/{phone}', function (Request $request, Response $response
             $appStmt = $conn->prepare("
                 SELECT id, application_id, lead_id, loan_type, status, form_data, branch, signatures, created_at, updated_at
                 FROM public.loan_applications
-                WHERE lead_id IN ($placeholders)
+                WHERE lead_id IN ($placeholders) AND (created_by=? OR ?='admin')
                 ORDER BY created_at DESC
             ");
-            $appStmt->execute($leadIds);
+            $appStmt->execute(array_merge($leadIds,[$userId,$userRole]));
             $apps = $appStmt->fetchAll(PDO::FETCH_ASSOC);
 
             foreach ($apps as &$app) {
@@ -195,4 +195,4 @@ $app->get('/api/members/{phone}', function (Request $request, Response $response
         $response->getBody()->write(json_encode(['error' => 'Error fetching member details: ' . $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));

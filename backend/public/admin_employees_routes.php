@@ -14,7 +14,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
     $params = $request->getQueryParams();
     $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
     $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
+    $limit = max(1,min(200,$limit));
     if ($offset < 0) $offset = 0;
     $search = $params['search'] ?? '';
 
@@ -27,7 +27,20 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
         $queryParams = [$searchParam, $searchParam, $searchParam, $searchParam];
     }
 
-    $sql = 'SELECT e.id, e."userId", e."employeeId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch, e."joinDate", e.salary, e.status, e.avatar, e."managerId", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch::uuid = b.id' . $whereClause . ' ORDER BY e."firstName" ASC LIMIT ? OFFSET ?';
+    $actor=$request->getAttribute('user');
+    $salaryColumn=\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll') ? 'e.salary' : 'NULL::numeric AS salary';
+    // Attendance/leave delegates see only their reporting scope unless they hold a separate directory feature.
+    $wide=\App\Utils\AccessPolicy::hasAnyFeature($conn,$actor,['employees','assets','payroll','expenses','recruitment','loanOrigination']);
+    if (!$wide) {
+        $scope=\App\Utils\HierarchyHelper::getReportingScope($conn,$actor);
+        if ($scope['isRestricted']) {
+            $ids=$scope['employeeIds'];
+            $condition=$ids ? 'e.id IN ('.implode(',',array_fill(0,count($ids),'?')).')' : 'FALSE';
+            $whereClause=$whereClause ? ' WHERE ('.substr($whereClause,7).') AND '.$condition : ' WHERE '.$condition;
+            $queryParams=array_merge($queryParams,$ids);
+        }
+    }
+    $sql = 'SELECT e.id, e."userId", e."employeeId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch, e."joinDate", ' . $salaryColumn . ', e.status, e.avatar, e."managerId", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch::uuid = b.id' . $whereClause . ' ORDER BY e."firstName" ASC LIMIT ? OFFSET ?';
 
     try {
         $stmt = $conn->prepare($sql);
@@ -167,6 +180,19 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
     $db = new Database();
     $conn = $db->getConnection();
     
+    $actor=$request->getAttribute('user');
+    if ($actor->role !== 'admin' && (array_key_exists('email',$data) || array_key_exists('salary',$data))) {
+        // Existing forms submit unchanged values too; reject only actual changes.
+        $current=$conn->prepare('SELECT email,salary FROM employee WHERE id=?');
+        $current->execute([$args['id']]);
+        $row=$current->fetch(PDO::FETCH_ASSOC);
+        if (!$row || (array_key_exists('email',$data) && (string)$data['email'] !== (string)$row['email']) ||
+            (array_key_exists('salary',$data) && (float)$data['salary'] !== (float)$row['salary'])) {
+            $response->getBody()->write(json_encode(['error'=>'Insufficient permissions.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(403);
+        }
+        unset($data['email'],$data['salary']);
+    }
     try {
         $conn->beginTransaction();
 
@@ -352,7 +378,6 @@ $app->put('/api/admin/employees/{id}/settings', function (Request $request, Resp
             }
             
             if (isset($data['mfaEnabled'])) {
-                $conn->exec('ALTER TABLE users ADD COLUMN IF NOT EXISTS "mfaEnabled" BOOLEAN DEFAULT false');
                 $mfaBool = filter_var($data['mfaEnabled'], FILTER_VALIDATE_BOOLEAN);
                 $userUpdates[] = '"mfaEnabled" = ?';
                 $userValues[] = $mfaBool ? 'true' : 'false';
@@ -382,7 +407,7 @@ $app->put('/api/admin/employees/{id}/settings', function (Request $request, Resp
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware(['admin'], 'employees'));
+})->add(new AuthMiddleware(['admin']));
 
 // Convert candidate to employee
 $app->post('/api/admin/employees/convert', function (Request $request, Response $response, $args) {

@@ -13,10 +13,10 @@ function getLoanDocumentsFromTable($conn, $appId, $uuidId = null, $leadId = null
     $stmt = $conn->prepare('
         SELECT slot_key, url
         FROM public.loan_documents
-        WHERE application_id = ? OR application_id = ? OR application_id = ?
+        WHERE application_id = ? OR application_id = ?
         ORDER BY created_at ASC
     ');
-    $stmt->execute([(string)$appId, (string)$uuidId, (string)$leadId]);
+    $stmt->execute([(string)$appId, (string)$uuidId]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $docsMap = [];
@@ -39,7 +39,7 @@ function getLoanDocumentsFromTable($conn, $appId, $uuidId = null, $leadId = null
 function getLoanDocumentsBatch($conn, array $rows) {
     $allIds = [];
     foreach ($rows as $r) {
-        foreach ([$r['application_id'] ?? null, $r['id'] ?? null, $r['lead_id'] ?? null] as $v) {
+        foreach ([$r['application_id'] ?? null, $r['id'] ?? null] as $v) {
             if (!empty($v)) $allIds[(string)$v] = true;
         }
     }
@@ -69,7 +69,7 @@ function getLoanDocumentsBatch($conn, array $rows) {
  */
 function resolveLoanDocumentsForRow(array $docsByAppId, $appId, $uuidId = null, $leadId = null) {
     $matched = [];
-    foreach ([$appId, $uuidId, $leadId] as $key) {
+    foreach ([$appId, $uuidId] as $key) {
         if (!empty($key) && isset($docsByAppId[(string)$key])) {
             foreach ($docsByAppId[(string)$key] as $d) {
                 $matched[] = $d;
@@ -192,27 +192,42 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
         $emp = $branchStmt->fetch(PDO::FETCH_ASSOC);
         $userBranch = $emp['branch'] ?? null;
 
+        $conn->beginTransaction();
+        if (!empty($leadId)) {
+            $lead=$conn->prepare('SELECT id FROM public.loan_leads WHERE id::text=? AND (created_by=? OR ? = \'admin\') FOR SHARE');
+            $lead->execute([(string)$leadId,$createdById,$user->role]);
+            if (!$lead->fetchColumn()) {
+                $conn->rollBack();
+                $response->getBody()->write(json_encode(['error'=>'Lead not found']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(404);
+            }
+        }
         $existingDraft = null;
         $appId = $data['id'] ?? $data['application_id'] ?? $formData['id'] ?? $formData['application_id'] ?? null;
         if (!empty($appId)) {
             $checkStmt = $conn->prepare('
                 SELECT id, application_id FROM public.loan_applications
-                WHERE (id::text = ? OR application_id = ?) AND status = \'Draft\'
+                WHERE (id::text = ? OR application_id = ?) AND status = \'Draft\' AND (created_by=? OR ?=\'admin\')
                 ORDER BY created_at DESC
-                LIMIT 1
+                LIMIT 1 FOR UPDATE
             ');
-            $checkStmt->execute([(string)$appId, (string)$appId]);
+            $checkStmt->execute([(string)$appId, (string)$appId,$createdById,$user->role]);
             $existingDraft = $checkStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$existingDraft) {
+                $conn->rollBack();
+                $response->getBody()->write(json_encode(['error'=>'Loan application not found']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(404);
+            }
         }
 
         if (!$existingDraft && !empty($leadId)) {
             $checkStmt = $conn->prepare('
                 SELECT id, application_id FROM public.loan_applications
-                WHERE lead_id = ? AND loan_type = ? AND status = \'Draft\'
+                WHERE lead_id = ? AND loan_type = ? AND status = \'Draft\' AND (created_by=? OR ?=\'admin\')
                 ORDER BY created_at DESC
-                LIMIT 1
+                LIMIT 1 FOR UPDATE
             ');
-            $checkStmt->execute([$leadId, $loanType]);
+            $checkStmt->execute([$leadId, $loanType,$createdById,$user->role]);
             $existingDraft = $checkStmt->fetch(PDO::FETCH_ASSOC);
         }
 
@@ -265,6 +280,7 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
             $application['documents'] = getLoanDocumentsFromTable($conn, $appId, $application['id'], $application['lead_id']);
         }
 
+        $conn->commit();
         $response->getBody()->write(json_encode([
             'success' => true,
             'message' => $status === 'Draft' ? 'Loan application draft saved to database' : 'Loan application created successfully',
@@ -273,15 +289,17 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
         return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
 
     } catch (\PDOException $e) {
+        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log("Database error submitting loan application: " . $e->getMessage());
         $response->getBody()->write(json_encode(['error' => 'Database error while saving to DB: ' . $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
+        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log("Error submitting loan application: " . $e->getMessage());
         $response->getBody()->write(json_encode(['error' => 'An error occurred while saving to database']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
 /**
  * Endpoint to list submitted & draft loan applications.
@@ -415,7 +433,7 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
         $response->getBody()->write(json_encode(['error' => 'Error fetching loan applications']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
 /**
  * Endpoint to save or update documents for a loan application into dedicated public.loan_documents table.
@@ -434,19 +452,22 @@ $app->post('/api/loans/applications/{id}/documents', function (Request $request,
     try {
         $db = new Database();
         $conn = $db->getConnection();
+        $actor=$request->getAttribute('user');
+        $conn->beginTransaction();
 
         // Find application by UUID id or application_id or lead_id
         $findStmt = $conn->prepare('
             SELECT id, application_id, lead_id, loan_type, status, form_data
             FROM public.loan_applications
-            WHERE id::text = ? OR application_id = ? OR lead_id = ?
+            WHERE (id::text = ? OR application_id = ?) AND (created_by=? OR ? = \'admin\')
             ORDER BY created_at DESC
-            LIMIT 1
+            LIMIT 1 FOR UPDATE
         ');
-        $findStmt->execute([$identifier, $identifier, $identifier]);
+        $findStmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
         $appRow = $findStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$appRow) {
+            $conn->rollBack();
             $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
@@ -466,6 +487,7 @@ $app->post('/api/loans/applications/{id}/documents', function (Request $request,
         }
         $appRow['documents'] = $allDocs;
 
+        $conn->commit();
         $response->getBody()->write(json_encode([
             'success' => true,
             'message' => 'Documents saved successfully to loan_documents table',
@@ -475,11 +497,12 @@ $app->post('/api/loans/applications/{id}/documents', function (Request $request,
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {
+        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log("Error updating application documents: " . $e->getMessage());
         $response->getBody()->write(json_encode(['error' => 'Failed to save documents: ' . $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
 /**
  * Endpoint to delete a specific document from a loan application in dedicated public.loan_documents table.
@@ -491,18 +514,21 @@ $app->delete('/api/loans/applications/{id}/documents/{docKey}', function (Reques
     try {
         $db = new Database();
         $conn = $db->getConnection();
+        $actor=$request->getAttribute('user');
+        $conn->beginTransaction();
 
         $findStmt = $conn->prepare('
             SELECT id, application_id, lead_id
             FROM public.loan_applications
-            WHERE id::text = ? OR application_id = ? OR lead_id = ?
+            WHERE (id::text = ? OR application_id = ?) AND (created_by=? OR ? = \'admin\')
             ORDER BY created_at DESC
-            LIMIT 1
+            LIMIT 1 FOR UPDATE
         ');
-        $findStmt->execute([$identifier, $identifier, $identifier]);
+        $findStmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
         $appRow = $findStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$appRow) {
+            $conn->rollBack();
             $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
@@ -512,13 +538,14 @@ $app->delete('/api/loans/applications/{id}/documents/{docKey}', function (Reques
         // Delete row from dedicated public.loan_documents table
         $delStmt = $conn->prepare('
             DELETE FROM public.loan_documents
-            WHERE (application_id = ? OR application_id = ? OR application_id = ?) AND slot_key = ?
+            WHERE (application_id = ? OR application_id = ?) AND slot_key = ?
         ');
-        $delStmt->execute([$appId, (string)$appRow['id'], (string)$appRow['lead_id'], $docKey]);
+        $delStmt->execute([$appId, (string)$appRow['id'], $docKey]);
 
         // Fetch remaining documents from dedicated table
         $remainingDocs = getLoanDocumentsFromTable($conn, $appId, $appRow['id'], $appRow['lead_id']);
 
+        $conn->commit();
         $response->getBody()->write(json_encode([
             'success' => true,
             'message' => 'Document removed successfully from loan_documents table',
@@ -527,11 +554,12 @@ $app->delete('/api/loans/applications/{id}/documents/{docKey}', function (Reques
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {
+        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log("Error deleting document: " . $e->getMessage());
         $response->getBody()->write(json_encode(['error' => 'Failed to delete document']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
 /**
  * Endpoint to update loan application status and append to timeline
@@ -557,18 +585,21 @@ $app->patch('/api/loans/applications/{id}/status', function (Request $request, R
     try {
         $db = new Database();
         $conn = $db->getConnection();
+        $actor=$request->getAttribute('user');
+        $conn->beginTransaction();
 
         $findStmt = $conn->prepare('
             SELECT id, form_data
             FROM public.loan_applications
-            WHERE id::text = ? OR application_id = ? OR lead_id = ?
+            WHERE (id::text = ? OR application_id = ?) AND (created_by=? OR ? = \'admin\')
             ORDER BY created_at DESC
-            LIMIT 1
+            LIMIT 1 FOR UPDATE
         ');
-        $findStmt->execute([$identifier, $identifier, $identifier]);
+        $findStmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
         $appRow = $findStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$appRow) {
+            $conn->rollBack();
             $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
@@ -599,6 +630,7 @@ $app->patch('/api/loans/applications/{id}/status', function (Request $request, R
         $updateStmt = $conn->prepare($updateQuery);
         $updateStmt->execute($updateParams);
 
+        $conn->commit();
         $response->getBody()->write(json_encode([
             'success' => true,
             'message' => 'Status updated successfully'
@@ -606,11 +638,12 @@ $app->patch('/api/loans/applications/{id}/status', function (Request $request, R
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {
+        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log("Error updating application status: " . $e->getMessage());
         $response->getBody()->write(json_encode(['error' => 'Failed to update application status']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
 /**
  * Endpoint to delete a loan application.
@@ -622,8 +655,9 @@ $app->delete('/api/loans/applications/{id}', function (Request $request, Respons
         $db = new Database();
         $conn = $db->getConnection();
 
-        $stmt = $conn->prepare('DELETE FROM public.loan_applications WHERE id::text = ? OR application_id = ? OR lead_id = ?');
-        $stmt->execute([$identifier, $identifier, $identifier]);
+        $actor=$request->getAttribute('user');
+        $stmt=$conn->prepare('DELETE FROM public.loan_applications WHERE (id::text=? OR application_id=?) AND (created_by=? OR ?=\'admin\')');
+        $stmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
 
         if ($stmt->rowCount() > 0) {
             $response->getBody()->write(json_encode(['success' => true, 'message' => 'Loan application deleted successfully']));
@@ -637,4 +671,4 @@ $app->delete('/api/loans/applications/{id}', function (Request $request, Respons
         $response->getBody()->write(json_encode(['error' => 'Error deleting loan application']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));

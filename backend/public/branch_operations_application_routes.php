@@ -15,10 +15,10 @@ if (!function_exists('getBranchLoanDocumentsFromTable')) {
         $stmt = $conn->prepare('
             SELECT slot_key, url
             FROM public.loan_documents
-            WHERE application_id = ? OR application_id = ? OR application_id = ?
+            WHERE application_id = ? OR application_id = ?
             ORDER BY created_at ASC
         ');
-        $stmt->execute([(string)$appId, (string)$uuidId, (string)$leadId]);
+        $stmt->execute([(string)$appId, (string)$uuidId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $docsMap = [];
@@ -45,7 +45,7 @@ if (!function_exists('getBranchLoanDocumentsBatch')) {
     function getBranchLoanDocumentsBatch($conn, array $rows) {
         $allIds = [];
         foreach ($rows as $r) {
-            foreach ([$r['application_id'] ?? null, $r['id'] ?? null, $r['lead_id'] ?? null] as $v) {
+            foreach ([$r['application_id'] ?? null, $r['id'] ?? null] as $v) {
                 if (!empty($v)) $allIds[(string)$v] = true;
             }
         }
@@ -73,7 +73,7 @@ if (!function_exists('getBranchLoanDocumentsBatch')) {
 if (!function_exists('resolveBranchLoanDocumentsForRow')) {
     function resolveBranchLoanDocumentsForRow(array $docsByAppId, $appId, $uuidId = null, $leadId = null) {
         $matched = [];
-        foreach ([$appId, $uuidId, $leadId] as $key) {
+        foreach ([$appId, $uuidId] as $key) {
             if (!empty($key) && isset($docsByAppId[(string)$key])) {
                 foreach ($docsByAppId[(string)$key] as $d) {
                     $matched[] = $d;
@@ -421,7 +421,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
         $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching branch applications: ' . $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['admin'], 'branchOperations'));
 
 $app->post('/api/branch-operations/applications/{id}/seen', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
@@ -527,7 +527,7 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
         $response->getBody()->write(json_encode(['error' => 'An error occurred while saving application read state']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['admin'], 'branchOperations'));
 
 /**
  * Helper to map form keys to friendly labels for Audit Logs.
@@ -697,7 +697,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
 
         // Fetch editor employee details for the audit log
         $empStmt = $conn->prepare('
-            SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position,
+            SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
                    b.name as branch_name
             FROM employee e
             LEFT JOIN branches b ON e.branch::uuid = b.id
@@ -706,6 +706,12 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
         $empStmt->execute([$userId]);
         $editorEmp = $empStmt->fetch(PDO::FETCH_ASSOC);
 
+        $userBranch=$editorEmp['branch'] ?? null;
+        if (!$userBranch) {
+            $response->getBody()->write(json_encode(['error'=>'Loan application not found']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(404);
+        }
+        $conn->beginTransaction();
         $editorName = 'Branch Officer';
         if ($editorEmp) {
             $editorName = trim(($editorEmp['firstName'] ?? '') . ' ' . ($editorEmp['lastName'] ?? ''));
@@ -717,14 +723,15 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
         $findStmt = $conn->prepare('
             SELECT id, application_id, lead_id, loan_type, status, form_data, branch, signatures, created_by, created_at, updated_at
             FROM public.loan_applications
-            WHERE id::text = ? OR application_id = ? OR lead_id = ?
+            WHERE (id::text = ? OR application_id = ?) AND branch = ?
             ORDER BY created_at DESC
-            LIMIT 1
+            LIMIT 1 FOR UPDATE
         ');
-        $findStmt->execute([$identifier, $identifier, $identifier]);
+        $findStmt->execute([$identifier,$identifier,$userBranch]);
         $existingApp = $findStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$existingApp) {
+            $conn->rollBack();
             $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
@@ -765,9 +772,9 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
 
         // Clean new form data (removing nulls, empty strings, and audit logs)
         $cleanedFormData = [];
-        $keysToStrip = ['documents', 'edit_logs'];
+        $keysToStrip = $ignoreKeys;
         foreach ($submittedFormData as $k => $v) {
-            if (in_array($k, $keysToStrip)) continue;
+            if (in_array(strtolower($k), $keysToStrip,true)) continue;
             if ($v !== null && !(is_string($v) && trim($v) === '')) {
                 $cleanedFormData[$k] = $v;
             }
@@ -781,6 +788,9 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
             if (isset($ev['stage']) && $ev['stage'] === 'Application Updated') continue;
             if (isset($ev['action']) && stripos($ev['action'], 'Modified') !== false) continue;
             $cleanTimeline[] = $ev;
+        }
+        foreach ($oldFormData as $key=>$value) {
+            if (in_array(strtolower($key),$ignoreKeys,true) && !in_array(strtolower($key),['documents','edit_logs','timeline'],true)) $cleanedFormData[$key]=$value;
         }
         $cleanedFormData['timeline'] = $cleanTimeline;
         unset($cleanedFormData['edit_logs']);
@@ -803,7 +813,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
                     count($changes)
                 ]);
             } catch (\Exception $e) {
-                error_log("Error saving loan application audit log to table: " . $e->getMessage());
+                throw $e;
             }
         }
 
@@ -826,13 +836,13 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
             SET form_data = ?::jsonb,
                 loan_type = ?,
                 updated_at = NOW()
-            WHERE id = ?
+            WHERE id = ? AND branch = ?
             RETURNING id, application_id, lead_id, loan_type, status, form_data, branch, signatures, created_at, updated_at
         ');
         $updateStmt->execute([
             $jsonPayload,
             $newLoanType,
-            $existingApp['id']
+            $existingApp['id'],$userBranch
         ]);
         $updatedRecord = $updateStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -867,6 +877,8 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
             $updatedRecord['audit_logs'] = $auditLogs;
         }
 
+        if (!$updatedRecord) throw new \RuntimeException('Application changed.');
+        $conn->commit();
         $response->getBody()->write(json_encode([
             'success' => true,
             'message' => !empty($changes) ? 'Application updated successfully with audit trail' : 'Application saved (no changes detected)',
@@ -877,12 +889,14 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\PDOException $e) {
+        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log("Database error updating loan application: " . $e->getMessage());
         $response->getBody()->write(json_encode(['error' => 'Database error while updating application: ' . $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
+        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log("Error updating loan application: " . $e->getMessage());
         $response->getBody()->write(json_encode(['error' => 'An error occurred while updating application: ' . $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['admin'], 'branchOperations'));
