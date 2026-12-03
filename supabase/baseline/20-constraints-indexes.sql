@@ -198,3 +198,8 @@ CREATE INDEX sale_leads_creator_idx ON public.sale_leads USING btree (created_by
 CREATE UNIQUE INDEX users_activation_token_hash_idx ON public.users USING btree (activation_token_hash) WHERE (activation_token_hash IS NOT NULL);
 CREATE UNIQUE INDEX users_email_lower_unique ON public.users USING btree (lower(email));
 CREATE UNIQUE INDEX users_email_normalized_unique_idx ON public.users USING btree (lower(btrim(email)));
+
+ALTER TABLE public.loan_applications ADD CONSTRAINT loan_applications_lead_uuid_fk FOREIGN KEY (lead_uuid) REFERENCES public.loan_leads(id) ON DELETE RESTRICT;
+ALTER TABLE public.loan_documents ADD CONSTRAINT loan_documents_application_uuid_fk FOREIGN KEY (application_uuid) REFERENCES public.loan_applications(id) DEFERRABLE INITIALLY DEFERRED;
+CREATE INDEX loan_applications_lead_uuid_idx ON public.loan_applications USING btree (lead_uuid);
+CREATE INDEX loan_documents_application_uuid_idx ON public.loan_documents USING btree (application_uuid);

@@ -402,7 +402,8 @@ CREATE TABLE public.loan_applications (
   signatures jsonb DEFAULT '{}'::jsonb,
   created_by uuid,
   created_at timestamp with time zone DEFAULT now(),
-  updated_at timestamp with time zone DEFAULT now()
+  updated_at timestamp with time zone DEFAULT now(),
+  lead_uuid uuid GENERATED ALWAYS AS ((NULLIF(btrim(lead_id), ''::text))::uuid) STORED
 );
 
 CREATE TABLE public.loan_documents (
@@ -411,7 +412,8 @@ CREATE TABLE public.loan_documents (
   slot_key text NOT NULL,
   url text NOT NULL,
   created_at timestamp with time zone DEFAULT now(),
-  updated_at timestamp with time zone DEFAULT now()
+  updated_at timestamp with time zone DEFAULT now(),
+  application_uuid uuid GENERATED ALWAYS AS ((application_id)::uuid) STORED
 );
 
 CREATE TABLE public.loan_leads (

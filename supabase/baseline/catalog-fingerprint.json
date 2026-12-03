@@ -1,6 +1,6 @@
 {
   "postgres_major": 17,
-  "migration": "20261203183043",
+  "migration": "20261203184311",
   "schema": "public",
   "objects": [
     {
@@ -201,12 +201,12 @@
     {
       "kind": "table",
       "name": "loan_applications",
-      "fingerprint": "2ee6563f50b5190c4d8f4997845a37a3"
+      "fingerprint": "58f3877623ccafdf5cedee46e448404c"
     },
     {
       "kind": "table",
       "name": "loan_documents",
-      "fingerprint": "ed7e082c0d5d6266adfa00bc85834095"
+      "fingerprint": "4e7ac3b0327011ad1bd3a5cd68b121fe"
     },
     {
       "kind": "table",

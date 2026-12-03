@@ -104,6 +104,7 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
     $status = trim($data['status'] ?? 'Created');
     $formData = $data['form_data'] ?? $data;
     $leadId = $data['lead_id'] ?? $formData['lead_id'] ?? null;
+    if ($leadId === '') $leadId = null;
     if (!is_array($formData)||!in_array($status,['Draft','Created'],true)||!empty($data['documents'])||!empty($formData['documents'])) return LoanFiles::jsonResponse($response,400,['error'=>'Use the dedicated document upload and signed transfer routes.']);
 
     // Extract fallback name / phone from form_data if not top-level
@@ -528,12 +529,15 @@ $app->delete('/api/loans/applications/{id}', function (Request $request, Respons
 
         $actor=$request->getAttribute('user');
         $conn->beginTransaction();
-        $stmt=$conn->prepare('DELETE FROM public.loan_applications WHERE (id::text=? OR application_id=?) AND (created_by=? OR ?=\'admin\') RETURNING id');
+        $stmt=$conn->prepare('SELECT id FROM public.loan_applications WHERE (id::text=? OR application_id=?) AND (created_by=? OR ?=\'admin\') FOR UPDATE');
         $stmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
 
         $deletedId=$stmt->fetchColumn();
         if ($deletedId) {
-            $conn->prepare('DELETE FROM public.loan_documents WHERE application_id=?')->execute([(string)$deletedId]);
+            // Lock the parent, remove its dependent records, then delete the parent.
+            // Audit rows remain preserved by their existing ON DELETE SET NULL relationship.
+            $conn->prepare('DELETE FROM public.loan_documents WHERE application_uuid=?')->execute([(string)$deletedId]);
+            $conn->prepare('DELETE FROM public.loan_applications WHERE id=?')->execute([(string)$deletedId]);
             $conn->commit();
             $response->getBody()->write(json_encode(['success' => true, 'message' => 'Loan application deleted successfully']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
