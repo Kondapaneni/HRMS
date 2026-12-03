@@ -130,7 +130,7 @@ export const AppShell = ({
     (profile?.role === 'admin' ? '/admin/profile' : '/employee/profile');
 
   return (
-    <div className="h-[100dvh] w-full overflow-hidden bg-[var(--bg)] text-[var(--text)] flex select-none relative z-0">
+    <div data-app-shell className="h-[100dvh] w-full overflow-hidden bg-[var(--bg)] text-[var(--text)] flex select-none relative z-0">
       {/* ============================================================
           DESKTOP SIDEBAR SHELL (768px+)
           Spec: background #131315, radius 32px, padding 14px, full height - 32px, 16px margin
