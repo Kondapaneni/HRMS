@@ -29,5 +29,8 @@ else
   echo ".env file already exists, skipping generation."
 fi
 
+# Do not expose a newly deployed service if its verified DB connection fails.
+php /var/www/html/bin/database-preflight.php || exit 1
+
 # Start Apache in foreground
 exec apache2-foreground

@@ -26,4 +26,10 @@ check(rejected(fn()=>Policy::dsn($host,'5432','postgres','verify-full')),'verifi
 check(rejected(fn()=>Policy::dsn($host,'5432','postgres','verify-full','/nonexistent/ca.pem')),'missing CA rejected');
 $dsn=Policy::dsn($host,'5432','postgres','verify-full',__FILE__);
 check(str_contains($dsn,'sslmode=verify-full;sslrootcert='),'verified TLS mode configurable');
+check(Policy::tlsSettings($host,'require','')===['verify-full',Policy::SUPABASE_CA],'Supabase TLS requires verified hostname and certificate');
+check(Policy::tlsSettings($host,'disable','/tmp/untrusted.pem')===['verify-full',Policy::SUPABASE_CA],'legacy weak mode and untrusted CA override ignored');
+check(Policy::tlsSettings('localhost','verify-full','/tmp/local.pem')===['verify-full','/tmp/local.pem'],'local connection settings preserved');
+$ca=Policy::SUPABASE_CA;
+check(is_readable($ca),'bundled Supabase CA is readable');
+check(str_contains(Policy::dsn($host,'5432','postgres','verify-full',$ca),'sslmode=verify-full;sslrootcert='.$ca),'verified production DSN configured');
 echo "Database connection security suite passed\n";

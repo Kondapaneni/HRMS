@@ -25,11 +25,25 @@ FROM php:8.2-apache
 # Install dependencies for PostgreSQL
 RUN apt-get update && apt-get install -y \
     libpq-dev \
+    ca-certificates \
+    curl \
+    openssl \
     unzip \
     git \
     && docker-php-ext-install pdo pdo_pgsql \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
+
+# Public CA from Supabase Studio's official certificate distribution.
+# Fail the build if the certificate differs from the reviewed root fingerprint.
+RUN mkdir -p /usr/local/share/hrms \
+    && curl --fail --silent --show-error --proto '=https' --tlsv1.2 \
+       --retry 2 --connect-timeout 10 --max-time 30 \
+       'https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt' \
+       -o /usr/local/share/hrms/supabase-root-ca.crt \
+    && test "$(openssl x509 -in /usr/local/share/hrms/supabase-root-ca.crt -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':' | tr '[:lower:]' '[:upper:]')" = '807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA' \
+    && openssl x509 -in /usr/local/share/hrms/supabase-root-ca.crt -noout -checkend 2592000 \
+    && chmod 644 /usr/local/share/hrms/supabase-root-ca.crt
 
 # Enable Apache mod_rewrite and mod_headers
 RUN a2enmod rewrite headers
@@ -58,7 +72,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 RUN composer install --no-dev --optimize-autoloader
 
 # Reject broken authentication code before publishing a deployment.
-RUN find public src tests -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php && php tests/authorization_security.php && php tests/database_security.php
+RUN find public src tests bin -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php && php tests/authorization_security.php && php tests/database_security.php
 
 # Set permissions
 RUN chown -R www-data:www-data /var/www/html \

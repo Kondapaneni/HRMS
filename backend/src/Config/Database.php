@@ -32,6 +32,7 @@ class Database
             try {
                 $sslMode=(string)($_ENV['DB_SSLMODE'] ?? (getenv('DB_SSLMODE') ?: 'require'));
                 $sslRootCert=(string)($_ENV['DB_SSLROOTCERT'] ?? (getenv('DB_SSLROOTCERT') ?: ''));
+                [$sslMode,$sslRootCert]=DatabaseConnectionPolicy::tlsSettings($host,$sslMode,$sslRootCert);
                 $dsn=DatabaseConnectionPolicy::dsn($host,(string)$port,$db_name,$sslMode,$sslRootCert);
                 self::$conn = new LoggingPDO($dsn, $username, $password);
                 self::$conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

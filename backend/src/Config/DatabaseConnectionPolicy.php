@@ -9,6 +9,15 @@ final class DatabaseConnectionPolicy
             str_ends_with(strtolower($host),'.pooler.supabase.com');
     }
 
+    public const SUPABASE_CA = '/usr/local/share/hrms/supabase-root-ca.crt';
+
+    public static function tlsSettings(string $host,string $configuredMode,string $configuredCert): array
+    {
+        // Supabase must authenticate its server identity even if an old env var says "require".
+        if (self::isSupabase($host)) return ['verify-full',self::SUPABASE_CA];
+        return [$configuredMode,$configuredCert];
+    }
+
     public static function dsn(string $host,string $port,string $database,string $sslMode='require',string $rootCert=''): string
     {
         if (!preg_match('/\A[a-zA-Z0-9._-]+\z/',$host) ||
