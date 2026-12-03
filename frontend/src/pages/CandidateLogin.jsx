@@ -90,8 +90,7 @@ const CandidateLogin = () => {
           password: formData.password
         });
 
-        const { token } = validateAuthResponse('/candidate/login', res.data);
-        localStorage.setItem('token', token);
+        validateAuthResponse('/candidate/login', res.data);
 
         toast.success('Welcome back!');
         window.location.href = '/candidate/dashboard';

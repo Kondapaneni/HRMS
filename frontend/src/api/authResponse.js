@@ -26,7 +26,7 @@ function validateAuthResponse(url, data) {
             if (!isNonemptyString(data.mfaToken) || !isNonemptyString(data.email)) throw new Error(SERVICE_MESSAGE);
             return data;
         }
-        if (!isNonemptyString(data.token) || !isValidUser(data.user) ||
+        if (data.sessionEstablished !== true || Object.hasOwn(data, 'token') || !isValidUser(data.user) ||
             (path.endsWith('/candidate/login') && data.user.role !== 'candidate')) throw new Error(SERVICE_MESSAGE);
         data.user.forcePasswordChange = [true, 1, '1', 't', 'true'].includes(data.user.forcePasswordChange);
     } else if (path.endsWith('/me')) {

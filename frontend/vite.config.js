@@ -62,13 +62,15 @@ export default defineConfig({
     'import.meta.env.VITE_APP_SEMVER': JSON.stringify(appSemVer),
     'import.meta.env.VITE_APP_GIT_COMMIT': JSON.stringify(gitCommitShort),
   },
+  build: { minify: 'oxc' },
+  oxc: { drop: ['console', 'debugger'] },
   plugins: [
     react(),
     tailwindcss(),
     versionPlugin()
   ],
   server: {
-    allowedHosts: true,
+    allowedHosts: ['localhost', '127.0.0.1'],
     proxy: Object.fromEntries(
       [
         '/api',
@@ -93,7 +95,7 @@ export default defineConfig({
               if (res && !res.headersSent && !res.writableEnded && typeof res.writeHead === 'function') {
                 try {
                   res.writeHead(502, { 'Content-Type': 'application/json' });
-                  res.end(JSON.stringify({ error: 'Bad Gateway / Proxy Error', message: err?.message }));
+                  res.end(JSON.stringify({ error: 'Service temporarily unavailable. Please try again later.' }));
                 } catch (_) { }
               }
             });

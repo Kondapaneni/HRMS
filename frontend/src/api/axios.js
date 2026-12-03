@@ -27,16 +27,14 @@ export const getAssetUrl = (path) => {
 
 const api = axios.create({
   baseURL: '/api',
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  config.headers['X-KaryaHR-Request'] = '1';
   return config;
 });
 
@@ -103,7 +101,7 @@ api.interceptors.response.use(
       // 429 errors are now handled directly by the components to show inline countdowns
     } else {
       // Log unexpected errors (500s, network failures, etc.)
-      console.error('API Error:', error);
+      if (import.meta.env.DEV) console.error('API request failed');
     }
     return Promise.reject(error);
   }

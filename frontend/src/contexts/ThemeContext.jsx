@@ -93,15 +93,14 @@ export const ThemeProvider = ({ children }) => {
     setThemePreferenceState(newPref);
     localStorage.setItem('themePreference', newPref);
 
-    const token = localStorage.getItem('token');
-    if (token) {
+    if (profile?.id) {
       try {
         await api.put('/user/theme', { theme: newPref });
       } catch (err) {
         console.error('Failed to sync theme preference to database:', err);
       }
     }
-  }, []);
+  }, [profile?.id]);
 
   return (
     <ThemeContext.Provider value={{ themePreference, effectiveTheme, setThemePreference }}>

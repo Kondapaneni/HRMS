@@ -40,6 +40,7 @@ class AuthMiddleware
             $token = $parts[1];
         }
 
+        if (empty($token)) $token = \App\Utils\BrowserSession::token($request);
         if (empty($token)) {
             return $this->unauthorizedResponse("Missing Authorization Token");
         }
