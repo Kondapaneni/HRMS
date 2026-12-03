@@ -638,3 +638,75 @@ video::-webkit-media-controls-overlay-play-button {
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+
+/* Floating assistant: one non-interactive viewport boundary, no animated fixed
+   hit surfaces. Only the launcher and mounted panel receive pointer events. */
+.chatbot-viewport {
+  position: fixed;
+  left: var(--chat-viewport-left, 0px);
+  top: var(--chat-viewport-top, 0px);
+  width: var(--chat-viewport-width, 100vw);
+  height: var(--chat-viewport-height, 100dvh);
+  z-index: 50;
+  pointer-events: none;
+  --chat-edge: 16px;
+  --chat-bottom: var(--chatbot-modal-bottom);
+}
+.chatbot-fab, .chatbot-panel {
+  position: absolute;
+  pointer-events: auto;
+}
+.chatbot-fab {
+  right: max(20px, env(safe-area-inset-right, 0px));
+  bottom: var(--chatbot-bottom);
+}
+.chatbot-panel {
+  right: max(var(--chat-edge), env(safe-area-inset-right, 0px));
+  bottom: var(--chat-bottom);
+  width: min(410px, calc(100% - max(var(--chat-edge), env(safe-area-inset-left, 0px)) - max(var(--chat-edge), env(safe-area-inset-right, 0px))));
+  height: min(580px, 75%, max(0px, calc(100% - var(--chat-bottom) - max(12px, env(safe-area-inset-top, 0px)))));
+  min-height: 0;
+  animation: chatbot-enter 150ms ease-out;
+}
+@keyframes chatbot-enter { from { opacity: .75; } to { opacity: 1; } }
+.chatbot-messages {
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.chatbot-suggestions {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 78px);
+  animation: chatbot-enter 120ms ease-out;
+}
+.chatbot-suggestion-list { max-height: 13rem; overscroll-behavior: contain; }
+.chatbot-viewport[data-keyboard] { --chat-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+.chatbot-viewport[data-keyboard][data-chatbot-open="true"] .chatbot-fab { display: none; }
+.chatbot-viewport[data-keyboard] .chatbot-panel {
+  height: min(580px, calc(100% - var(--chat-bottom) - max(8px, env(safe-area-inset-top, 0px))));
+}
+@media (min-width: 640px) { .chatbot-viewport { --chat-edge: 24px; } }
+@media (min-width: 768px) { .chatbot-fab { right: max(24px, env(safe-area-inset-right, 0px)); } }
+@media (pointer: coarse) {
+  /* iOS zooms focused inputs below 16px, changing the visual viewport. */
+  .chatbot-input { font-size: 16px; }
+  .chatbot-header button { min-width: 36px; min-height: 36px; display: grid; place-items: center; }
+}
+@media (max-height: 360px) {
+  .chatbot-chips { display: none; }
+  .chatbot-header { padding-block: 6px; }
+  .chatbot-composer { padding-block: 6px; }
+}
+@media (orientation: landscape) and (max-width: 1024px) {
+  .chatbot-viewport { display: none; }
+}
+@media (max-width: 768px) {
+  .chatbot-viewport[data-chatbot-role="admin"] { display: none; }
+}
+/* The shell's drawer sits in its own stacking context; never place a chatbot
+   above its modal scrim. The attribute exists only during the active drawer. */
+#root:has([data-mobile-drawer]) .chatbot-viewport { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .chatbot-viewport *, .chatbot-panel { animation: none !important; transition: none !important; }
+}

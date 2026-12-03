@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, Link, Outlet } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Search, LogOut, Sliders, Settings, Menu, X, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Avatar from './ui/Avatar';
@@ -51,6 +51,16 @@ export const AppShell = ({
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
+
+  // A drawer cannot remain active across a change to desktop or blocked landscape.
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 768px), (orientation: landscape) and (max-width: 1024px)');
+    const closeOnChange = (event) => {
+      if (event.matches) setIsMobileMenuOpen(false);
+    };
+    query.addEventListener('change', closeOnChange);
+    return () => query.removeEventListener('change', closeOnChange);
+  }, []);
 
   // Listen for custom hide event
   useEffect(() => {
@@ -427,13 +437,12 @@ export const AppShell = ({
       {/* ============================================================
           MOBILE DRAWER / OFF-CANVAS MENU (<768px)
           ============================================================ */}
-      <AnimatePresence>
-        {!disableMobileDrawer && isMobileMenuOpen && (
+      {!disableMobileDrawer && isMobileMenuOpen && (
           <motion.div
             key="mobile-drawer-portal"
+            data-mobile-drawer=""
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
             className="fixed inset-0 z-[9999] md:hidden pointer-events-auto"
           >
@@ -442,7 +451,6 @@ export const AppShell = ({
               key="mobile-drawer-scrim"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
               transition={{ duration: 0.28, ease: 'easeInOut' }}
               onClick={() => setIsMobileMenuOpen(false)}
               className="fixed inset-0 bg-black/60 backdrop-blur-xs cursor-pointer"
@@ -453,7 +461,6 @@ export const AppShell = ({
               key="mobile-drawer-panel"
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
               transition={{ ease: [0.16, 1, 0.3, 1], duration: 0.38 }}
               style={{ willChange: 'transform' }}
               className="fixed inset-y-0 left-0 w-72 max-w-[85vw] h-full bg-[#131315] text-white p-5 flex flex-col justify-between z-10 rounded-r-[28px] border-r border-white/10 shadow-2xl overflow-hidden"
@@ -525,7 +532,6 @@ export const AppShell = ({
             </motion.aside>
           </motion.div>
         )}
-      </AnimatePresence>
 
       {/* Global Logout Modal */}
       <LogoutModal
