@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
+import { SERVICE_MESSAGE, validateAuthResponse } from '../api/authResponse';
 import SplashScreen from '../components/SplashScreen';
 
 const AuthContext = createContext({});
@@ -34,8 +35,10 @@ export const AuthProvider = ({ children }) => {
         throw new Error('No token found');
       }
       const response = await api.get('/me');
-      setProfile(response.data);
-      setUser({ email: response.data.email, id: response.data.id });
+      const profileData = validateAuthResponse('/me', response.data);
+      setProfile(profileData);
+      setUser({ email: profileData.email, id: profileData.id });
+      return true;
     } catch (error) {
       if (error.message === 'No token found' || (error.response && (error.response.status === 401 || error.response.status === 403))) {
         // User is simply not logged in or session expired
@@ -43,8 +46,9 @@ export const AuthProvider = ({ children }) => {
         setProfile(null);
         setUser(null);
       } else {
-        console.error('Failed to fetch profile:', error);
+        console.error('Failed to fetch profile');
       }
+      return false;
     } finally {
       setProfileLoading(false);
       fetchInProgress.current = false;
@@ -91,31 +95,34 @@ export const AuthProvider = ({ children }) => {
     initializeAuth();
   }, [fetchProfile, isInitialized, location.pathname]);
 
+  const completeSignIn = async (data, endpoint) => {
+    const { token, user: userData } = validateAuthResponse(endpoint, data);
+    localStorage.setItem('token', token);
+    if (!(await fetchProfile())) {
+      localStorage.removeItem('token');
+      setUser(null);
+      setProfile(null);
+      throw new Error(SERVICE_MESSAGE);
+    }
+    return userData;
+  };
+
   const signIn = async (email, password) => {
     const response = await api.post('/login', { email, password });
-    if (response.data?.mfaRequired) {
+    validateAuthResponse('/login', response.data);
+    if (response.data?.mfaRequired === true) {
       return {
         mfaRequired: true,
         mfaToken: response.data.mfaToken,
         email: response.data.email,
       };
     }
-    const { token, user: userData } = response.data;
-    if (token) {
-      localStorage.setItem('token', token);
-    }
-    await fetchProfile();
-    return userData;
+    return completeSignIn(response.data, '/login');
   };
 
   const verifyMfa = async (mfaToken, code, isBackupCode = false) => {
     const response = await api.post('/auth/mfa/verify', { mfaToken, code, isBackupCode });
-    const { token, user: userData } = response.data;
-    if (token) {
-      localStorage.setItem('token', token);
-    }
-    await fetchProfile();
-    return userData;
+    return completeSignIn(response.data, '/auth/mfa/verify');
   };
 
   const sendLoginOtp = async (email) => {
@@ -125,12 +132,7 @@ export const AuthProvider = ({ children }) => {
 
   const signInWithOtp = async (email, otp) => {
     const response = await api.post('/auth/otp/verify', { email, otp });
-    const { token, user: userData } = response.data;
-    if (token) {
-      localStorage.setItem('token', token);
-    }
-    await fetchProfile();
-    return userData;
+    return completeSignIn(response.data, '/auth/otp/verify');
   };
 
   const signOut = async () => {

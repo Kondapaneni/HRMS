@@ -43,7 +43,7 @@ class AuthMiddleware
         try {
             $decoded = JWT::decode($token, new Key($secret, 'HS256'));
         } catch (Exception $e) {
-            return $this->unauthorizedResponse("Invalid or expired token: " . $e->getMessage() . " (Secret empty? " . (empty($secret) ? 'yes' : 'no') . ")");
+            return $this->unauthorizedResponse("Invalid or expired session. Please sign in again.");
         }
 
         // Check roles if specified

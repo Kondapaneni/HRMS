@@ -11,6 +11,9 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use Firebase\JWT\JWT;
 
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
 require __DIR__ . '/../vendor/autoload.php';
 
 // Load environment variables
@@ -26,8 +29,61 @@ $app = AppFactory::create();
 // Add Body Parsing Middleware for JSON POST requests
 $app->addBodyParsingMiddleware();
 
-// Add error middleware
-$app->addErrorMiddleware(true, true, true);
+// Return safe JSON for uncaught API failures, never PHP/SQL details.
+$errorMiddleware = $app->addErrorMiddleware(false, true, false);
+$errorMiddleware->setDefaultErrorHandler(function (Request $request, \Throwable $exception, bool $displayErrorDetails, bool $logErrors, bool $logErrorDetails) use ($app): Response {
+    if ($exception instanceof \App\Config\DatabaseUnavailableException) {
+        $status = 503;
+    } elseif ($exception instanceof \Slim\Exception\HttpException) {
+        $status = (int) $exception->getCode();
+        if ($status < 400 || $status > 599) $status = 500;
+    } else {
+        $status = 500;
+    }
+    $message = match ($status) {
+        400 => 'Invalid request.',
+        401 => 'Please sign in again.',
+        403 => 'You do not have permission to perform this action.',
+        404 => 'The requested resource was not found.',
+        405 => 'Request method not allowed.',
+        429 => 'Too many requests. Please try again later.',
+        503 => 'Service temporarily unavailable. Please try again later.',
+        default => $status >= 500 ? 'Something went wrong. Please try again later.' : 'Unable to complete the request.',
+    };
+    if ($status >= 500) {
+        error_log('API request failed: ' . get_class($exception) . ' (code ' . $exception->getCode() . ')');
+    }
+    $response = $app->getResponseFactory()->createResponse($status);
+    $response->getBody()->write(json_encode(['error' => $message]));
+    return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
+});
+
+// Sanitize explicit 5xx API responses from legacy route-level catch blocks.
+$app->add(function (Request $request, $handler) use ($app) {
+    $path = $request->getUri()->getPath();
+    $tokenRoutes = ['/api/login', '/api/auth/otp/verify', '/api/auth/mfa/verify', '/api/candidate/login'];
+    if ($request->getMethod() === 'POST' && in_array($path, $tokenRoutes, true)) {
+        $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET');
+        if (!is_string($secret) || trim($secret) === '') {
+            error_log('Authentication configuration missing: JWT_SECRET');
+            $safe = $app->getResponseFactory()->createResponse(503);
+            $safe->getBody()->write(json_encode(['error' => 'Service temporarily unavailable. Please try again later.']));
+            return $safe->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
+        }
+    }
+    $response = $handler->handle($request);
+    if (str_starts_with($path, '/api/') && $response->getStatusCode() >= 500) {
+        $status = $response->getStatusCode();
+        $message = $status === 503
+            ? 'Service temporarily unavailable. Please try again later.'
+            : 'Something went wrong. Please try again later.';
+        error_log('API returned HTTP ' . $status);
+        $safe = $app->getResponseFactory()->createResponse($status);
+        $safe->getBody()->write(json_encode(['error' => $message]));
+        return $safe->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
+    }
+    return $response;
+});
 
 // Add custom audit middleware
 $app->add(new AuditMiddleware());

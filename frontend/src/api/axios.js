@@ -1,6 +1,7 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { Capacitor } from '@capacitor/core';
+import { SERVICE_MESSAGE, isAuthEndpoint, validateAuthResponse } from './authResponse';
 
 const DEACTIVATED_ACCOUNT_MESSAGE = 'Your account has been deactivated. Please contact your administrator.';
 let deactivationRedirectScheduled = false;
@@ -74,10 +75,15 @@ const convertDates = (obj) => {
 
 api.interceptors.response.use(
   (response) => {
+    validateAuthResponse(response.config?.url, response.data);
     convertDates(response.data);
     return response;
   },
   (error) => {
+    if (isAuthEndpoint(error.config?.url) && (!error.response || error.response.status >= 500 ||
+        typeof error.response.data?.error !== 'string')) {
+      return Promise.reject(new Error(SERVICE_MESSAGE));
+    }
     if (error.response && error.response.status === 401) {
       // 401s are expected authentication states. We pass the rejection down 
       // so AuthContext can handle it silently without generic error logging.

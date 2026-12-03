@@ -10,6 +10,7 @@ import {
 import { useNavigate, Link, Navigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { validateAuthResponse } from '../api/authResponse';
 import { useAuth } from '../contexts/AuthContext';
 import AuthSideCarousel from '../components/AuthSideCarousel';
 
@@ -89,9 +90,8 @@ const CandidateLogin = () => {
           password: formData.password
         });
 
-        if (res.data.token) {
-          localStorage.setItem('token', res.data.token);
-        }
+        const { token } = validateAuthResponse('/candidate/login', res.data);
+        localStorage.setItem('token', token);
 
         toast.success('Welcome back!');
         window.location.href = '/candidate/dashboard';
