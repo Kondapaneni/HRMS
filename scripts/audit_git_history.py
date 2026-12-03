@@ -33,6 +33,7 @@ def inventory(revs):
 def inspect(objects):
     matches = collections.Counter()
     paths = set()
+    pattern_paths = collections.defaultdict(set)
     count = binary = large = 0
     with subprocess.Popen(["git","cat-file","--batch"],stdin=subprocess.PIPE,stdout=subprocess.PIPE) as proc:
         for oid, path in objects.items():
@@ -66,11 +67,13 @@ def inspect(objects):
             for name, pattern in PATTERNS.items():
                 if pattern.search(raw):
                     matches[name]+=1
+                    pattern_paths[name].add(path or '(unnamed object)')
         proc.stdin.close()
         if proc.wait()!=0:
             raise RuntimeError("Git object scan failed")
     return {"blobs_examined":count,"binary_blobs_skipped":binary,"oversize_blobs_skipped":large,
-            "known_artifact_paths":sorted(paths),"pattern_hit_blob_counts":dict(sorted(matches.items()))}
+            "known_artifact_paths":sorted(paths),"pattern_hit_blob_counts":dict(sorted(matches.items())),
+            "pattern_hit_paths":{name:sorted(values) for name,values in sorted(pattern_paths.items())}}
 def main():
     history=inventory(["--all"])
     current={}

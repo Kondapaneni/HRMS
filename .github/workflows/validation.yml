@@ -28,15 +28,6 @@ jobs:
       - name: Audit frontend dependencies
         working-directory: frontend
         run: npm audit --audit-level=low
-      - name: Generate candidate registry lockfile remediation on audit failure
-        if: failure()
-        working-directory: frontend
-        run: |
-          cp package-lock.json /tmp/phase5-original-lock.json
-          cp package.json /tmp/phase5-original-package.json
-          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
-          node -e 'const fs=require("fs");const old=JSON.parse(fs.readFileSync("/tmp/phase5-original-lock.json"));const cur=JSON.parse(fs.readFileSync("package-lock.json"));const changed={};for(const [k,v] of Object.entries(cur.packages))if(JSON.stringify(old.packages[k])!==JSON.stringify(v))changed[k]=v;const removed=Object.keys(old.packages).filter(k=>!(k in cur.packages));console.log("PHASE5_LOCK_DELTA "+JSON.stringify({changed,removed,package:JSON.parse(fs.readFileSync("package.json"))}))'
-          npm audit --audit-level=low
       - name: Audit backend dependencies
         run: docker run --rm -v "$PWD/backend:/app:ro" -w /app composer:2 composer audit --locked --no-interaction
       - name: Build and run existing regression suites
