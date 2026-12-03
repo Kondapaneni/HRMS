@@ -62,8 +62,7 @@ export default defineConfig({
     'import.meta.env.VITE_APP_SEMVER': JSON.stringify(appSemVer),
     'import.meta.env.VITE_APP_GIT_COMMIT': JSON.stringify(gitCommitShort),
   },
-  build: { minify: 'oxc' },
-  oxc: { drop: ['console', 'debugger'] },
+  build: { rolldownOptions: { output: { minify: { compress: { dropConsole: true, dropDebugger: true } } } } },
   plugins: [
     react(),
     tailwindcss(),

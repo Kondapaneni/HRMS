@@ -59,33 +59,6 @@ $app->get('/api/admin/candidates', function (Request $request, Response $respons
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
-// Send generic email to candidate
-$app->post('/api/admin/send-email', function (Request $request, Response $response, $args) {
-    $db = new Database();
-    $conn = $db->getConnection();
-    
-    $data = json_decode($request->getBody()->getContents(), true);
-    $toEmail = $data['to'] ?? '';
-    $subject = $data['subject'] ?? '';
-    $body = $data['body'] ?? '';
-    
-    if (empty($toEmail) || empty($subject) || empty($body)) {
-        $response->getBody()->write(json_encode(['error' => 'Missing required fields']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-    
-    try {
-        $stmtQueue = $conn->prepare('INSERT INTO email_queue (to_email, subject, body) VALUES (?, ?, ?)');
-        $stmtQueue->execute([$toEmail, $subject, $body]);
-
-        $response->getBody()->write(json_encode(['message' => 'Email queued successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-    } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
-    }
-})->add(new AuthMiddleware(['admin'], 'recruitment'));
-
 // Get all jobs
 $app->get('/api/admin/jobs', function (Request $request, Response $response, $args) {
     $db = new Database();
@@ -230,8 +203,8 @@ $app->put('/api/admin/jobs/{id}/status', function (Request $request, Response $r
     $data = $request->getParsedBody();
     $status = $data['status'] ?? '';
     
-    if (!$status) {
-        $response->getBody()->write(json_encode(['error' => 'Status is required']));
+    if (!is_string($status)||!in_array($status,\App\Utils\RecruitmentNotification::STATUSES,true)||!is_string($notes)||strlen($notes)>4000) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid application status or notes.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
@@ -429,8 +402,18 @@ $app->put('/api/admin/applications/{id}/status', function (Request $request, Res
     try {
         $conn->beginTransaction();
 
-        $stmt = $conn->prepare('UPDATE applications SET status = ? WHERE id = ?');
+        $current=$conn->prepare('SELECT a.status,u.email,u."firstName",j.title FROM applications a JOIN users u ON u.id=a.candidate_id JOIN jobs j ON j.id=a.job_id WHERE a.id::text=? FOR UPDATE OF a');
+        $current->execute([(string)$appId]);
+        $candidate=$current->fetch(PDO::FETCH_ASSOC);
+        if (!$candidate) {$conn->rollBack();return $response->withStatus(404);}
+        if ($candidate['status']===$status) {$conn->commit();$response->getBody()->write(json_encode(['message'=>'Application status unchanged']));return $response->withHeader('Content-Type','application/json');}
+        $stmt = $conn->prepare('UPDATE applications SET status = ?, updated_at=now() WHERE id = ?');
         $stmt->execute([$status, $appId]);
+        if (filter_var($candidate['email'],FILTER_VALIDATE_EMAIL)) {
+            [$subject,$body]=\App\Utils\RecruitmentNotification::render($status,(string)$candidate['firstName'],(string)$candidate['title'],$notes,rtrim((string)($_ENV['FRONTEND_URL']??'https://karyahr.onrender.com'),'/'));
+            $queue=$conn->prepare('INSERT INTO email_queue(to_email,subject,body) VALUES (?,?,?)');
+            $queue->execute([$candidate['email'],$subject,$body]);
+        }
 
         $stmtTimeline = $conn->prepare('INSERT INTO application_timeline (application_id, status_change, notes) VALUES (?, ?, ?)');
         $stmtTimeline->execute([$appId, $status, $notes]);

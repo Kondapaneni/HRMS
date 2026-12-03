@@ -229,7 +229,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             LIMIT 10
         ");
         $recentLeadsStmt->execute($params);
-        $recentLeads = $recentLeadsStmt->fetchAll(PDO::FETCH_ASSOC);
+        $recentLeads = array_map([\App\Utils\PrivacyMask::class,'lead'],$recentLeadsStmt->fetchAll(PDO::FETCH_ASSOC));
 
         // 8. Recent 10 Loan Applications (or empty if sales-only)
         if ($selectedPipeline === 'sales') {
@@ -534,7 +534,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             ORDER BY l.created_at DESC
         ");
         $leadsStmt->execute($queryParamsList);
-        $leads = $leadsStmt->fetchAll(PDO::FETCH_ASSOC);
+        $leads = array_map([\App\Utils\PrivacyMask::class,'lead'],$leadsStmt->fetchAll(PDO::FETCH_ASSOC));
 
         $response->getBody()->write(json_encode([
             'success' => true,

@@ -28,7 +28,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
     }
 
     $actor=$request->getAttribute('user');
-    $salaryColumn=\App\Utils\AccessPolicy::hasAnyFeature($conn,$actor,['employees','payroll']) ? 'e.salary' : 'NULL::numeric AS salary';
+    $salaryColumn=\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll') ? 'e.salary' : 'NULL::numeric AS salary';
     // Attendance/leave delegates see only their reporting scope unless they hold a separate directory feature.
     $wide=\App\Utils\AccessPolicy::hasAnyFeature($conn,$actor,['employees','assets','payroll','expenses','recruitment','loanOrigination']);
     if (!$wide) {
@@ -127,10 +127,20 @@ $app->get('/api/admin/employees/{id}', function (Request $request, Response $res
         $balRow = $stmtBal->fetch(PDO::FETCH_ASSOC);
         $leaveBalance['paidTotal'] = $balRow ? $balRow['paidTotal'] : 12;
 
-        // Get recent payslips
+        // Payroll access is separate from the employee directory feature.
+        $actor=$request->getAttribute('user');
+        $canSeePay=\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll');
+        if (!$canSeePay) {
+            $employee['salary']=null;
+            // Historical timeline descriptions may contain compensation values.
+            unset($employee['timeline']);
+        }
+        $rawPayslips=[];
+        if ($canSeePay) {
         $stmtPayslips = $conn->prepare('SELECT id, "employeeId", year, month, "netSalary", "status", "detailsJson", "earningsJson", "deductionsJson", "createdAt" FROM payslips WHERE "employeeId" = ? ORDER BY year DESC, month DESC LIMIT 5');
         $stmtPayslips->execute([$employee['userId']]);
         $rawPayslips = $stmtPayslips->fetchAll(PDO::FETCH_ASSOC);
+        }
 
         $recentPayslips = array_map(function($p) use ($employee) {
             return [
@@ -207,6 +217,7 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
             }
         }
         unset($data['email']);
+        if (!\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll')) unset($data['salary']);
     }
     try {
         $conn->beginTransaction();
@@ -631,6 +642,10 @@ $app->post('/api/admin/employees/{id}/promote', function (Request $request, Resp
         }
 
         $actor=$request->getAttribute('user');
+        if (!\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll')) {
+            $conn->rollBack();
+            return $response->withStatus(403);
+        }
         if ($actor->role !== 'admin') {
             $target=$conn->prepare('SELECT role FROM users WHERE id=?');
             $target->execute([$emp['userId']]);

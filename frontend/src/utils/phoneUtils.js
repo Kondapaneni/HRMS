@@ -8,6 +8,7 @@
 export const maskPhoneNumber = (phone) => {
   if (!phone) return '—';
   const str = String(phone).trim();
+  if (/X/i.test(str)) return str;
   const digits = str.replace(/\D/g, '');
 
   if (digits.length === 10) {

@@ -7,14 +7,6 @@ import SplashScreen from '../components/SplashScreen';
 
 const AuthContext = createContext({});
 
-const PUBLIC_ROUTES = [
-  '/',
-  '/candidate/login',
-  '/candidate/activate',
-  '/forgot-password',
-  '/reset-password',
-];
-
 export const AuthProvider = ({ children }) => {
   const queryClient = useQueryClient();
   const location = useLocation();
