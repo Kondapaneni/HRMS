@@ -14,7 +14,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
     $params = $request->getQueryParams();
     $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
     $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    $limit = max(1,min(200,$limit));
+    $limit = max(1,min(1000,$limit));
     if ($offset < 0) $offset = 0;
     $search = $params['search'] ?? '';
 

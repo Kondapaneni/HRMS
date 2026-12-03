@@ -13,10 +13,10 @@ function getLoanDocumentsFromTable($conn, $appId, $uuidId = null, $leadId = null
     $stmt = $conn->prepare('
         SELECT slot_key, url
         FROM public.loan_documents
-        WHERE application_id = ? OR application_id = ?
+        WHERE application_id = ?
         ORDER BY created_at ASC
     ');
-    $stmt->execute([(string)$appId, (string)$uuidId]);
+    $stmt->execute([(string)($uuidId ?: $appId)]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $docsMap = [];
@@ -39,7 +39,7 @@ function getLoanDocumentsFromTable($conn, $appId, $uuidId = null, $leadId = null
 function getLoanDocumentsBatch($conn, array $rows) {
     $allIds = [];
     foreach ($rows as $r) {
-        foreach ([$r['application_id'] ?? null, $r['id'] ?? null] as $v) {
+        foreach ([$r['id'] ?? null] as $v) {
             if (!empty($v)) $allIds[(string)$v] = true;
         }
     }
@@ -69,7 +69,7 @@ function getLoanDocumentsBatch($conn, array $rows) {
  */
 function resolveLoanDocumentsForRow(array $docsByAppId, $appId, $uuidId = null, $leadId = null) {
     $matched = [];
-    foreach ([$appId, $uuidId] as $key) {
+    foreach ([$uuidId ?: $appId] as $key) {
         if (!empty($key) && isset($docsByAppId[(string)$key])) {
             foreach ($docsByAppId[(string)$key] as $d) {
                 $matched[] = $d;
@@ -170,7 +170,7 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
         // Filter out empty string, null, or whitespace-only fields from form_data json payload
         $cleanedFormData = [];
         foreach ($formData as $k => $v) {
-            if ($k === 'documents') continue; // Stored in dedicated loan_documents table
+            if (in_array(strtolower((string)$k),['documents','id','application_id','created_by','branch','signatures','edit_logs','audit_logs'],true)) continue;
             if ($v !== null && !(is_string($v) && trim($v) === '')) {
                 $cleanedFormData[$k] = $v;
             }
@@ -539,9 +539,9 @@ $app->delete('/api/loans/applications/{id}/documents/{docKey}', function (Reques
         // Delete row from dedicated public.loan_documents table
         $delStmt = $conn->prepare('
             DELETE FROM public.loan_documents
-            WHERE (application_id = ? OR application_id = ?) AND slot_key = ?
+            WHERE application_id = ? AND slot_key = ?
         ');
-        $delStmt->execute([$appId, (string)$appRow['id'], $docKey]);
+        $delStmt->execute([(string)$appRow['id'],$docKey]);
 
         // Fetch remaining documents from dedicated table
         $remainingDocs = getLoanDocumentsFromTable($conn, $appId, $appRow['id'], $appRow['lead_id']);
@@ -657,17 +657,23 @@ $app->delete('/api/loans/applications/{id}', function (Request $request, Respons
         $conn = $db->getConnection();
 
         $actor=$request->getAttribute('user');
-        $stmt=$conn->prepare('DELETE FROM public.loan_applications WHERE (id::text=? OR application_id=?) AND (created_by=? OR ?=\'admin\')');
+        $conn->beginTransaction();
+        $stmt=$conn->prepare('DELETE FROM public.loan_applications WHERE (id::text=? OR application_id=?) AND (created_by=? OR ?=\'admin\') RETURNING id');
         $stmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
 
-        if ($stmt->rowCount() > 0) {
+        $deletedId=$stmt->fetchColumn();
+        if ($deletedId) {
+            $conn->prepare('DELETE FROM public.loan_documents WHERE application_id=?')->execute([(string)$deletedId]);
+            $conn->commit();
             $response->getBody()->write(json_encode(['success' => true, 'message' => 'Loan application deleted successfully']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         } else {
+            $conn->rollBack();
             $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
     } catch (\Exception $e) {
+        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log("Error deleting loan application: " . $e->getMessage());
         $response->getBody()->write(json_encode(['error' => 'Error deleting loan application']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);

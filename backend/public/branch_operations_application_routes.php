@@ -15,10 +15,10 @@ if (!function_exists('getBranchLoanDocumentsFromTable')) {
         $stmt = $conn->prepare('
             SELECT slot_key, url
             FROM public.loan_documents
-            WHERE application_id = ? OR application_id = ?
+            WHERE application_id = ?
             ORDER BY created_at ASC
         ');
-        $stmt->execute([(string)$appId, (string)$uuidId]);
+        $stmt->execute([(string)($uuidId ?: $appId)]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $docsMap = [];
@@ -45,7 +45,7 @@ if (!function_exists('getBranchLoanDocumentsBatch')) {
     function getBranchLoanDocumentsBatch($conn, array $rows) {
         $allIds = [];
         foreach ($rows as $r) {
-            foreach ([$r['application_id'] ?? null, $r['id'] ?? null] as $v) {
+            foreach ([$r['id'] ?? null] as $v) {
                 if (!empty($v)) $allIds[(string)$v] = true;
             }
         }
@@ -73,7 +73,7 @@ if (!function_exists('getBranchLoanDocumentsBatch')) {
 if (!function_exists('resolveBranchLoanDocumentsForRow')) {
     function resolveBranchLoanDocumentsForRow(array $docsByAppId, $appId, $uuidId = null, $leadId = null) {
         $matched = [];
-        foreach ([$appId, $uuidId] as $key) {
+        foreach ([$uuidId ?: $appId] as $key) {
             if (!empty($key) && isset($docsByAppId[(string)$key])) {
                 foreach ($docsByAppId[(string)$key] as $d) {
                     $matched[] = $d;

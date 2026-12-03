@@ -40,17 +40,14 @@ $app->get('/api/employee/training/videos', function (Request $request, Response 
             FROM training_videos tv
             LEFT JOIN public.employee_training_progress etp 
                 ON etp.video_id = tv.id AND etp.employee_id = :empIdUuid
-            WHERE tv.assigned_employee_ids @> :employeeIdInt::jsonb
-               OR tv.assigned_employee_ids @> :employeeIdStr::jsonb
+            WHERE tv.assigned_employee_ids @> CAST(:employeeIdStr AS jsonb)
             ORDER BY tv.created_at DESC
         ';
         
-        $employeeIdIntJson = json_encode([(int)$employeeId]);
         $employeeIdStrJson = json_encode([(string)$employeeId]);
         
         $stmt = $conn->prepare($sql);
         $stmt->bindValue(':empIdUuid', $employeeId);
-        $stmt->bindValue(':employeeIdInt', $employeeIdIntJson);
         $stmt->bindValue(':employeeIdStr', $employeeIdStrJson);
         $stmt->execute();
         

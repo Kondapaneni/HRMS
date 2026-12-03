@@ -46,7 +46,7 @@ $app->get('/api/admin/performance', function (Request $request, Response $respon
     $periodEnd = $months[count($months) - 1]['end'];
 
     // Get company holidays
-    $holStmt = $conn->query('SELECT "holidayDate" FROM company_holidays WHERE "isActive" = 1');
+    $holStmt = $conn->query('SELECT "holidayDate" FROM company_holidays WHERE "isActive" = true');
     $holidaysRows = $holStmt->fetchAll(PDO::FETCH_ASSOC);
     $holidays = [];
     foreach ($holidaysRows as $h) {
@@ -60,7 +60,7 @@ $app->get('/api/admin/performance', function (Request $request, Response $respon
     $allowed=fn($row)=>\App\Utils\HierarchyHelper::isEmployeeAllowed($scope,(string)($row['id'] ?? '')) ||
         \App\Utils\HierarchyHelper::isEmployeeAllowed($scope,(string)($row['userId'] ?? ''));
     $peers=array_values(array_filter($peers,$allowed));
-    $reporting=array_values(array_filter($reporting,$allowed));
+    $reporting=array_values(array_map(function($row){unset($row['reports']);return $row;},array_filter($reporting,$allowed)));
 
     $allEmployeeIds = array_unique(array_merge(
         [$employee['userId']],

@@ -81,7 +81,7 @@ $app->get('/api/admin/reports/employees', function (Request $request, Response $
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control','no-store')->withStatus(200);
         }
 
         $stmt = $conn->query('
@@ -158,7 +158,7 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control','no-store')->withStatus(200);
         }
 
         $stmt = $conn->prepare('
@@ -238,7 +238,7 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control','no-store')->withStatus(200);
         }
 
         $stmt = $conn->prepare('

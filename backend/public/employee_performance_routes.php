@@ -35,7 +35,7 @@ $app->get('/api/employee/performance', function (Request $request, Response $res
     $periodEnd = $months[count($months) - 1]['end'];
 
     // Get company holidays
-    $holStmt = $conn->query('SELECT "holidayDate" FROM company_holidays WHERE "isActive" = 1');
+    $holStmt = $conn->query('SELECT "holidayDate" FROM company_holidays WHERE "isActive" = true');
     $holidaysRows = $holStmt->fetchAll(PDO::FETCH_ASSOC);
     $holidays = [];
     foreach ($holidaysRows as $h) {
@@ -46,7 +46,7 @@ $app->get('/api/employee/performance', function (Request $request, Response $res
     // Peer attendance is personal HR data; employees see only their own and reporting-team metrics.
     $peers = [];
     $subordinateTree = getSubordinateTree($conn, $employee['id']);
-    $reporting = flattenEmployeePerformanceTree($subordinateTree);
+    $reporting = array_map(function($row){unset($row['reports']);return $row;},flattenEmployeePerformanceTree($subordinateTree));
 
     $allEmployeeIds = array_unique(array_merge(
         [$employee['userId']],
