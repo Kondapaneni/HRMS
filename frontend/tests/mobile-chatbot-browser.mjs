@@ -109,10 +109,25 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
         await input(page).fill('Draft preserved');
         if(mobile){
           await page.setViewportSize({width:size[1],height:size[0]});
-          await page.locator('.orientation-warning').waitFor({state:'visible'});
+          await page.locator('.rotate-device-page').waitFor({state:'visible'});
+          await page.locator('.orientation-workspace').waitFor({state:'hidden'});
+          assert(await page.locator('.rotate-device-page').evaluate(el=>{
+            const r=el.getBoundingClientRect(),hit=document.elementFromPoint(innerWidth/2,innerHeight/2);
+            return getComputedStyle(el).position==='static'&&r.width>=innerWidth-1&&r.height>=innerHeight-1&&el.contains(hit);
+          }),'Rotation page must occupy the viewport without an overlay');
+          // Existing body-portalled dialogs must be excluded during the page switch.
+          await page.evaluate(()=>{
+            const portal=document.createElement('div');portal.id='test-body-portal';
+            portal.style.cssText='position:fixed;inset:0;z-index:999999;background:red';
+            document.body.append(portal);
+          });
+          await page.locator('#test-body-portal').waitFor({state:'hidden'});
+          await page.locator('#test-body-portal').evaluate(el=>el.remove());
           await panel(page).waitFor({state:'detached'});
           await page.setViewportSize(dimensions(size));
-          await page.locator('.orientation-warning').waitFor({state:'hidden'});
+          await page.locator('.rotate-device-page').waitFor({state:'hidden'});
+          await page.locator('.orientation-workspace main header').waitFor({state:'visible'});
+          assert.equal(await page.locator('.orientation-warning').count(),0,'Legacy overlay must not exist');
           await checkHeader(page,true);
           await tap(launcher(page));await checkPanel(page,true);
           assert.equal(await input(page).inputValue(),'Draft preserved');
