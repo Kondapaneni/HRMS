@@ -18,7 +18,7 @@ ENV VITE_API_URL=$VITE_API_URL
 # Copy backend files so Vite can resolve the raw HTML templates
 COPY backend/ /backend/
 
-RUN npm run build
+RUN node --test tests/authResponse.test.mjs && npm run build
 # Stage 2: Setup Backend and Combine
 FROM php:8.2-apache
 
@@ -56,6 +56,9 @@ COPY --from=frontend-builder /app/dist/ ./public/
 # Set COMPOSER_ALLOW_SUPERUSER to 1 to run as root during build
 ENV COMPOSER_ALLOW_SUPERUSER=1
 RUN composer install --no-dev --optimize-autoloader
+
+# Reject broken authentication code before publishing a deployment.
+RUN find public src tests -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php
 
 # Set permissions
 RUN chown -R www-data:www-data /var/www/html \

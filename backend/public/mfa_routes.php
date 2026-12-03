@@ -35,8 +35,8 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
     $action = 'mfa_verify';
 
     // Rate limit: max 6 attempts per 10 minutes
-    if (!RateLimiter::reserve($conn, $ip, $action, 6, 10)) {
-        $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, 6, 10);
+    if (!RateLimiter::reserve($conn, $ip, $action, 60, 10)) {
+        $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, 60, 10);
         $response->getBody()->write(json_encode([
             'error' => "Too many invalid verification attempts. Please wait before trying again.",
             'secondsRemaining' => $secondsRemaining

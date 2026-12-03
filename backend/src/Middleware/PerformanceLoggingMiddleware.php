@@ -31,7 +31,7 @@ class PerformanceLoggingMiddleware
         $memoryUsedKb = round(($endMemory - $startMemory) / 1024, 2);
         
         $method = $request->getMethod();
-        $uri = (string) $request->getUri();
+        $uri = $request->getUri()->getPath();
         
         $queryCount = \App\Config\LoggingPDO::$queryCount;
         $queryTimeMs = round(\App\Config\LoggingPDO::$queryTimeMs, 2);

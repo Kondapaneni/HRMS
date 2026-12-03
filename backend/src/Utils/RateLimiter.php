@@ -97,6 +97,15 @@ class RateLimiter
         return $remaining > 0 ? $remaining : null;
     }
 
+    public static function remainingFor(PDO $conn, string $ip, string $action, int $maxAttempts, int $windowMinutes, string $subject): int
+    {
+        $maxAttempts=max(1,min(100,$maxAttempts));
+        $windowMinutes=max(1,min(1440,$windowMinutes));
+        $account='account:'.hash('sha256',strtolower(trim($subject)));
+        return max(1,self::getLockoutRemainingTime($conn,$account,$action,$maxAttempts,$windowMinutes) ?? 0,
+            self::getLockoutRemainingTime($conn,$ip,$action,min(1000,$maxAttempts*10),$windowMinutes) ?? 0);
+    }
+
     /**
      * Records an attempt.
      */

@@ -50,6 +50,11 @@ $app->get('/api/admin/settings', function (Request $request, Response $response,
 // POST /api/admin/settings
 $app->post('/api/admin/settings', function (Request $request, Response $response, $args) {
     $data = $request->getParsedBody();
+    $sessionTimeout=(string)($data['session_timeout'] ?? '30');
+    if (!ctype_digit($sessionTimeout) || (int)$sessionTimeout<1 || (int)$sessionTimeout>1440) {
+        $response->getBody()->write(json_encode(['error'=>'Session lifetime must be between 1 and 1440 minutes.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
     $db = new Database();
     $conn = $db->getConnection();
 
@@ -79,7 +84,7 @@ $app->post('/api/admin/settings', function (Request $request, Response $response
                 WHERE id = ?
             ');
             $stmtUpdate->execute([
-                $data['session_timeout'] ?? '30',
+                $sessionTimeout,
                 $data['login_rate_limit_attempts'] ?? 5,
                 $data['login_rate_limit_window'] ?? 15,
                 $data['forgot_password_rate_limit_attempts'] ?? 3,
@@ -105,7 +110,7 @@ $app->post('/api/admin/settings', function (Request $request, Response $response
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ');
             $stmtInsert->execute([
-                $data['session_timeout'] ?? '30',
+                $sessionTimeout,
                 $data['login_rate_limit_attempts'] ?? 5,
                 $data['login_rate_limit_window'] ?? 15,
                 $data['forgot_password_rate_limit_attempts'] ?? 3,

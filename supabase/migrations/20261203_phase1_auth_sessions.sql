@@ -60,7 +60,7 @@ DO $do$ BEGIN
  END IF;
 END $do$;
 CREATE OR REPLACE FUNCTION public.auth_otp_digest(p_user uuid,p_code text)
-RETURNS text LANGUAGE sql SECURITY DEFINER SET search_path='' AS $f$
+RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path='' AS $f$
  SELECT 'v1:'||encode(extensions.hmac(p_user::text||':'||p_code,s.decrypted_secret,'sha256'),'hex')
  FROM vault.decrypted_secrets s WHERE s.name='auth_otp_hmac_key' AND p_code ~ '^[0-9]{6}$' LIMIT 1
 $f$;
@@ -95,3 +95,12 @@ BEGIN
 END $f$;
 REVOKE ALL ON FUNCTION public.email_worker_claim() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.email_worker_claim() TO service_role;
+
+-- Keep bounded authentication history and remove expired credentials.
+SELECT cron.schedule('auth_security_cleanup_job','17 20 * * *',$job$
+ DELETE FROM public.auth_sessions WHERE expires_at<now()-interval '7 days';
+ DELETE FROM public.rate_limits WHERE created_at<now()-interval '2 days';
+ UPDATE public.users SET otp_code=NULL,otp_expires_at=NULL WHERE otp_expires_at<now();
+ UPDATE public.users SET reset_token=NULL,reset_token_expires=NULL WHERE reset_token_expires<now();
+ UPDATE public.users SET activation_token_hash=NULL,activation_expires_at=NULL WHERE activation_expires_at<now();
+$job$);

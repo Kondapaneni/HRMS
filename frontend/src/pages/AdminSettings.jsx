@@ -52,7 +52,7 @@ const AdminSettings = () => {
   useEffect(() => {
     if (fetchedSettings && fetchedSettings.session_timeout) {
       setSettings({
-        sessionTimeout: fetchedSettings.session_timeout || '30',
+        sessionTimeout: fetchedSettings.session_timeout === 'never' ? '1440' : (fetchedSettings.session_timeout || '30'),
         trackingIntervalMinutes: fetchedSettings.tracking_interval_minutes ? Number(fetchedSettings.tracking_interval_minutes) : 15,
         loginRateLimitAttempts: fetchedSettings.login_rate_limit_attempts || 5,
         loginRateLimitWindow: fetchedSettings.login_rate_limit_window || 15,
@@ -151,7 +151,7 @@ const AdminSettings = () => {
       <div className="grid gap-[14px] grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard 
           title="Session expiry" 
-          value={settings.sessionTimeout === 'never' ? 'Indefinite' : `${settings.sessionTimeout}m`} 
+          value={`${settings.sessionTimeout}m`} 
           subtitle="Inactivity logout window" 
           icon={Clock} 
         />
@@ -208,10 +208,10 @@ const AdminSettings = () => {
                   <option value="30">30 minutes (Recommended)</option>
                   <option value="60">1 hour (Standard)</option>
                   <option value="240">4 hours (Extended)</option>
-                  <option value="never">Never (Not recommended)</option>
+                  <option value="1440">24 hours (Maximum)</option>
                 </select>
                 <p className="text-[12px] text-[var(--muted)] mt-1.5">
-                  Employees will be automatically logged out after this period of continuous inactivity.
+                  Sessions expire after this period, measured from sign-in. Sign in again when the session expires.
                 </p>
               </div>
             </div>
@@ -553,7 +553,7 @@ const AdminSettings = () => {
               <Shield className="w-4 h-4" /> Compliance recommendation
             </h3>
             <p className="text-[12px] text-[var(--warning-text)] leading-relaxed">
-              ISO/IEC 27001 and SOC 2 guidelines mandate session timeouts not exceed <strong>30 minutes</strong> for administrative portals. Selecting "Never" disables inactivity protection.
+              Shorter session lifetimes reduce the risk of stolen access tokens. A maximum lifetime of <strong>24 hours</strong> is enforced by the backend.
             </p>
           </div>
 

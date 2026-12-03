@@ -197,7 +197,7 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
     $sessionTimeout = $settings['session_timeout'] ?? '30';
 
     if (!RateLimiter::reserve($conn, $ip, $action, $maxAttempts, $windowMinutes, $email)) {
-        $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, $maxAttempts, $windowMinutes);
+        $secondsRemaining = RateLimiter::remainingFor($conn, $ip, $action, $maxAttempts, $windowMinutes, $email);
         $response->getBody()->write(json_encode([
             'error' => "Too Many Login Attempts. Please Try Again Later.",
             'secondsRemaining' => $secondsRemaining ?? 60
@@ -300,7 +300,7 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
 
     // Rate limit check: max 5 OTP requests per 10 minutes
     if (!RateLimiter::reserve($conn, $ip, $action, 5, 10, $email)) {
-        $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, 5, 10);
+        $secondsRemaining = RateLimiter::remainingFor($conn, $ip, $action, 5, 10, $email);
         $response->getBody()->write(json_encode([
             'error' => "Too many verification attempts. Please wait before requesting another code.",
             'secondsRemaining' => $secondsRemaining ?? 60
@@ -381,7 +381,7 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
 
     // Rate limit check
     if (!RateLimiter::reserve($conn, $ip, $action, 6, 15, $email)) {
-        $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, 6, 15);
+        $secondsRemaining = RateLimiter::remainingFor($conn, $ip, $action, 6, 15, $email);
         $response->getBody()->write(json_encode([
             'error' => "Too Many Login Attempts. Please Try Again Later.",
             'secondsRemaining' => $secondsRemaining ?? 60
@@ -693,7 +693,7 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
     $windowMinutes = $settings['forgot_password_rate_limit_window'] ?? 60;
 
     if (!RateLimiter::reserve($conn, $ip, $action, $maxAttempts, $windowMinutes, $email)) {
-        $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, $maxAttempts, $windowMinutes);
+        $secondsRemaining = RateLimiter::remainingFor($conn, $ip, $action, $maxAttempts, $windowMinutes, $email);
         $response->getBody()->write(json_encode([
             'error' => "Too Many Reset Attempts. Please Try Again Later.",
             'secondsRemaining' => $secondsRemaining ?? 60
