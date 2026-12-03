@@ -106,6 +106,11 @@ namespace {
     check(callGuard(new AuthMiddleware(['employee']),token($claims),'/api/employee/profile')===[503,0],'maintenance blocks employee API');
     check(callGuard(new AuthMiddleware(),token($claims),'/api/me')===[200,1],'maintenance allows identity');
     check(callGuard(new AuthMiddleware(),token($claims),'/api/logout')===[200,1],'maintenance allows logout');
+    $db->identity['role']='candidate';
+    check(callGuard(new AuthMiddleware(['candidate']),token(array_replace($claims,['role'=>'candidate'])),'/api/candidate/profile')===[503,0],'maintenance blocks candidate API');
+    $db->identity['role']='admin';
+    check(callGuard(new AuthMiddleware(['admin']),token(array_replace($claims,['role'=>'admin'])),'/api/admin/settings')===[200,1],'maintenance permits authenticated administrator');
+    $db->identity['role']='employee';
     $db->identity['maintenance_mode']='false';
     check(callGuard(new AuthMiddleware([],'unknownFeature'),token($claims),'/api/test')===[403,0],'unknown feature rejected');
     $db->identity['forcePasswordChange']=true;

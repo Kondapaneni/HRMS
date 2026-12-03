@@ -67,7 +67,7 @@ class AuthMiddleware
             if (!\App\Utils\SessionSecurity::valid($conn,$decoded,'access')) return $this->unauthorizedResponse("Session expired or revoked. Please sign in again.");
             $stmt = $conn->prepare('SELECT email, role, "isActive", "forcePasswordChange",
                 EXISTS(SELECT 1 FROM mfa_secrets m WHERE m.user_id=users.id AND m.confirmed=true) AS mfa_configured,
-                COALESCE((SELECT maintenance_mode::text FROM global_settings ORDER BY id ASC LIMIT 1), 'false') AS maintenance_mode
+                COALESCE((SELECT maintenance_mode::text FROM global_settings ORDER BY id ASC LIMIT 1), CAST(false AS text)) AS maintenance_mode
                 FROM users WHERE id = ?');
             $stmt->execute([$decoded->id]);
             $identity = $stmt->fetch();
@@ -127,7 +127,7 @@ class AuthMiddleware
                     }
                 }
             } catch (Exception $e) {
-                error_log("AuthMiddleware: Failed to check feature access: " . $e->getMessage());
+                error_log('AuthMiddleware: Feature access verification failed');
             }
         }
 

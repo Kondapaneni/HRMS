@@ -19,3 +19,6 @@ chat_backup
 supabase
 AUDIT_REPORT.md
 docs
+
+**/*.phar
+**/*.sql

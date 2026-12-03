@@ -159,7 +159,7 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
     $expStmt->execute([$userId]);
     $recentExpenses = $expStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // Build context summary for the AI prompt
+    // Resolve identity labels for the local rule engine
     $fullName = trim(($employee['firstName'] ?? '') . ' ' . ($employee['lastName'] ?? ''));
     if (empty($fullName)) $fullName = 'Employee';
 
@@ -171,99 +171,6 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
         : (!empty($employee['branch']) && !preg_match('/^[0-9a-fA-F-]{36}$/', $employee['branch'])
             ? $employee['branch']
             : 'Corporate Office');
-
-    $contextText = "CURRENT LOGGED-IN EMPLOYEE DATA (Answer all self inquiries directly from this data):\n";
-    $contextText .= "- Full Name: {$fullName}\n";
-    $contextText .= "- Employee Code / ID: {$employee['employeeId']}\n";
-    $contextText .= "- Primary / Login Email: {$employee['email']}\n";
-    if (!empty($employee['workEmail'])) {
-        $contextText .= "- Work Email: {$employee['workEmail']}\n";
-    }
-    if (!empty($employee['phone'])) {
-        $contextText .= "- Phone Number: {$employee['phone']}\n";
-    }
-    $contextText .= "- Department: {$employee['department']}\n";
-    $contextText .= "- Position / Designation / Role: {$employee['position']}\n";
-    $contextText .= "- Assigned Branch / Location: {$resolvedBranch}\n";
-    $contextText .= "- Date of Joining: {$employee['joinDate']}\n";
-    $contextText .= "- Employment Type: " . ($employee['employmentType'] ?: 'Full-Time') . "\n";
-    $contextText .= "- Employment Status: " . ($employee['status'] ?: 'Active') . "\n";
-    $contextText .= "- Shift Schedule / Timings: " . ($employee['shiftTime'] ?: 'Standard 09:30 AM - 06:30 PM') . "\n";
-    $contextText .= "- Designated Weekly Off: " . ($employee['weekOff'] ?: 'Sunday') . "\n";
-    $contextText .= "- Work Mode: " . ($employee['workMode'] ?: 'On-site') . "\n";
-    $contextText .= "- Reporting Manager: {$managerName}" . (!empty($employee['managerEmail']) ? " ({$employee['managerEmail']})" : '') . "\n";
-    if (!empty($employee['address'])) {
-        $contextText .= "- Residential Address: {$employee['address']}\n";
-    }
-    if (!empty($employee['dateOfBirth'])) {
-        $contextText .= "- Date of Birth: {$employee['dateOfBirth']}\n";
-    }
-    if (!empty($employee['gender'])) {
-        $contextText .= "- Gender: {$employee['gender']}\n";
-    }
-    if (!empty($employee['maritalStatus'])) {
-        $contextText .= "- Marital Status: {$employee['maritalStatus']}\n";
-    }
-    if (!empty($employee['bloodGroup'])) {
-        $contextText .= "- Blood Group: {$employee['bloodGroup']}\n";
-    }
-    if (!empty($employee['emergencyContact'])) {
-        $contextText .= "- Emergency Contact: {$employee['emergencyContact']}" . (!empty($employee['emergencyPhone']) ? " ({$employee['emergencyPhone']})" : '') . "\n";
-    }
-    if (!empty($employee['panNumber'])) {
-        $contextText .= "- PAN Number: {$employee['panNumber']}\n";
-    }
-
-    $contextText .= "\nLEAVE BALANCES & HISTORY:\n";
-    $contextText .= "- Paid Leave Balance: {$paidRemaining} remaining (Total Quota: {$paidTotal}, Used: {$paidUsed})\n";
-    $contextText .= "- Unpaid Leaves Used: {$unpaidUsed}\n";
-    if (!empty($recentLeaves)) {
-        $contextText .= "- Recent Leave Applications:\n";
-        foreach ($recentLeaves as $lv) {
-            $contextText .= "  * {$lv['leaveType']} ({$lv['startDate']} to {$lv['endDate']}, {$lv['days']} day(s)) - Status: {$lv['status']} (Reason: {$lv['reason']})\n";
-        }
-    } else {
-        $contextText .= "- Recent Leave Applications: None on record.\n";
-    }
-
-    $contextText .= "\nATTENDANCE SUMMARY (TODAY & THIS MONTH):\n";
-    $contextText .= "- Today ({$today}): " . ($todayAtt ? "Status: {$todayAtt['status']}, Check-in: " . ($todayAtt['checkIn'] ?: 'None') . ", Check-out: " . ($todayAtt['checkOut'] ?: 'Pending') . ", Hours: {$todayAtt['hours']}" : "Not checked in yet.") . "\n";
-    $contextText .= "- This Month (" . date('F Y') . "): {$monthPresent} days marked present, {$monthLeaves} days leave, {$monthLateCount} late arrivals, {$monthTotalHours} total logged hours.\n";
-
-    $contextText .= "\nPAYROLL & COMPENSATION:\n";
-    if ($latestPayslip) {
-        $monthName = date('F', mktime(0, 0, 0, (int)$latestPayslip['month'], 10));
-        $contextText .= "- Latest Payslip: {$monthName} {$latestPayslip['year']}\n";
-        $contextText .= "- Net Salary: ₹" . number_format((float)$latestPayslip['netSalary'], 2) . " (Status: {$latestPayslip['status']})\n";
-    } else {
-        $contextText .= "- Base Salary: " . ($employee['salary'] ? "₹" . number_format((float)$employee['salary'], 2) : "Configured by HR") . "\n";
-        $contextText .= "- Latest Payslip: No generated payslips found yet.\n";
-    }
-
-    $contextText .= "\nASSIGNED HARDWARE / ASSETS:\n";
-    if (!empty($assignedAssets)) {
-        foreach ($assignedAssets as $ast) {
-            $contextText .= "- {$ast['name']} ({$ast['category']}, Serial: {$ast['serial_number']}, Status: {$ast['status']})\n";
-        }
-    } else {
-        $contextText .= "- No company assets currently assigned.\n";
-    }
-
-    $contextText .= "\nUPCOMING COMPANY HOLIDAYS:\n";
-    if (!empty($upcomingHolidays)) {
-        foreach ($upcomingHolidays as $h) {
-            $contextText .= "- {$h['holidayDate']}: {$h['holidayName']}\n";
-        }
-    } else {
-        $contextText .= "- No upcoming company holidays scheduled for the rest of the year.\n";
-    }
-
-    if (!empty($recentExpenses)) {
-        $contextText .= "\nRECENT EXPENSE CLAIMS:\n";
-        foreach ($recentExpenses as $exp) {
-            $contextText .= "- {$exp['title']} (₹{$exp['amount']}, Category: {$exp['category']}, Status: {$exp['status']})\n";
-        }
-    }
 
     // 8. Fetch Feature Access & Business Apps Data (if permitted)
     $userRole = $user->role ?? 'employee';
@@ -421,61 +328,6 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
         'userAssessments' => $userAssessments,
         'userVideos' => $userVideos,
     ];
-
-    $contextText .= "\nBUSINESS APPS ACCESS & DATA (Scope: Authenticated User Only):\n";
-    $contextText .= "- Loans Origination: " . ($canLoanOrigination ? "ENABLED (Access Granted)" : "DISABLED (No Access)") . "\n";
-    if ($canLoanOrigination) {
-        $contextText .= "  * Total Loan Applications Created: {$loansStats['total']}\n";
-        if (!empty($loansStats['by_status'])) {
-            $contextText .= "  * Status Counts: " . json_encode($loansStats['by_status']) . "\n";
-        }
-        if (!empty($userLoans)) {
-            $contextText .= "  * Recent Applications:\n";
-            foreach ($userLoans as $l) {
-                $contextText .= "    - App ID: {$l['application_id']}, Applicant: {$l['applicant_name']}, Type: {$l['loan_type']}, Status: {$l['status']}, Date: {$l['created_at']}\n";
-            }
-        }
-    }
-
-    $contextText .= "- Sales Origination: " . ($canSalesOrigination ? "ENABLED (Access Granted)" : "DISABLED (No Access)") . "\n";
-    if ($canSalesOrigination) {
-        $contextText .= "  * Total Sales Leads: {$salesStats['total']}\n";
-        if (!empty($salesStats['by_status'])) {
-            $contextText .= "  * Status Counts: " . json_encode($salesStats['by_status']) . "\n";
-        }
-        if (!empty($userSales)) {
-            $contextText .= "  * Recent Leads:\n";
-            foreach ($userSales as $s) {
-                $contextText .= "    - Name: {$s['name']}, Product: {$s['product_type']}, Status: {$s['status']}, Date: {$s['created_at']}\n";
-            }
-        }
-    }
-
-    $contextText .= "- Branch Operations: " . ($canBranchOperations ? "ENABLED (Access Granted for branch: {$resolvedBranch})" : "DISABLED (No Access)") . "\n";
-    if ($canBranchOperations) {
-        $contextText .= "  * Total Applications at Branch: {$branchAppsStats['total']}\n";
-        if (!empty($branchAppsStats['by_status'])) {
-            $contextText .= "  * Status Counts: " . json_encode($branchAppsStats['by_status']) . "\n";
-        }
-        if (!empty($branchApps)) {
-            $contextText .= "  * Recent Branch Applications:\n";
-            foreach ($branchApps as $ba) {
-                $contextText .= "    - App ID: {$ba['application_id']}, Applicant: {$ba['applicant_name']}, Type: {$ba['loan_type']}, Status: {$ba['status']}\n";
-            }
-        }
-    }
-
-    if (!empty($userAssessments)) {
-        $contextText .= "- Assigned Assessments: " . count($userAssessments) . " active\n";
-        foreach ($userAssessments as $a) {
-            $contextText .= "  * Title: {$a['title']}, Date: " . ($a['assessment_date'] ?: 'Open') . ", Duration: {$a['duration_minutes']} min, Questions: {$a['questions_count']}\n";
-        }
-    }
-
-    if (!empty($userVideos)) {
-        $completedVids = count(array_filter($userVideos, fn($v) => !empty($v['is_completed'])));
-        $contextText .= "- Assigned Training Videos: " . count($userVideos) . " total, {$completedVids} completed.\n";
-    }
 
     // Keep all employee records, messages and history on the application server.
     $aiResponseText = fallbackLocalRuleEngine(
