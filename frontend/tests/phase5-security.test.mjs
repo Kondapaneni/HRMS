@@ -11,9 +11,11 @@ function scan(directory) {
 }
 
 test('no direct browser Supabase data or storage access and no maintenance bypass', () => {
+  const violations = [];
   for (const file of scan('src')) {
     const content = readFileSync(file, 'utf8');
-    assert.doesNotMatch(content, /dev_bypass_maintenance_session|onBypassSuccess|uploadToSupabaseWithProgress/, file);
-    assert.doesNotMatch(content, /(?:from\s*['"][^'"]*\/supabase['"]|from\s*['"]@supabase\/supabase-js['"]|VITE_SUPABASE_ANON_KEY|\/storage\/v1\/object|\/rest\/v1\/)/, file);
+    if (/dev_bypass_maintenance_session|onBypassSuccess|uploadToSupabaseWithProgress/.test(content)) violations.push(`${file}: retired maintenance or upload path`);
+    if (/(?:from\s*['"][^'"]*\/supabase['"]|from\s*['"]@supabase\/supabase-js['"]|VITE_SUPABASE_ANON_KEY|\/storage\/v1\/object|\/rest\/v1\/)/.test(content)) violations.push(`${file}: direct browser Supabase access`);
   }
+  assert.deepEqual(violations, []);
 });
