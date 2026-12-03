@@ -28,7 +28,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { supabase } from '../lib/supabase';
+import { downloadExpenseReceipt, fetchExpenseReceipt } from '../services/privateMedia';
 
 const CATEGORY_OPTIONS = ['Travel', 'Meals', 'Supplies', 'Software', 'Hardware', 'Other'];
 
@@ -53,6 +53,18 @@ const EmployeeMobileExpenses = () => {
   const [category, setCategory] = useState('Travel');
   const [billFile, setBillFile] = useState(null);
   const [selectedBillUrl, setSelectedBillUrl] = useState(null);
+  const [selectedBillMime,setSelectedBillMime]=useState('');
+  const receiptRequest=useRef(0);
+  const openReceipt=async id=>{
+    const request=++receiptRequest.current;
+    try{
+      const result=await fetchExpenseReceipt(id);
+      if(request!==receiptRequest.current){URL.revokeObjectURL(result.url);return;}
+      setSelectedBillMime(result.mime);setSelectedBillUrl(result.url);
+    }catch{toast.error('Receipt could not be opened.');}
+  };
+  useEffect(()=>()=>{if(selectedBillUrl)URL.revokeObjectURL(selectedBillUrl);},[selectedBillUrl]);
+  useEffect(()=>()=>{receiptRequest.current++;},[]);
   const controls = useDragControls();
 
   const fileInputRef = useRef(null);
@@ -83,25 +95,13 @@ const EmployeeMobileExpenses = () => {
 
   const submitExpenseMutation = useMutation({
     mutationFn: async () => {
-      let bill_url = null;
-      if (billFile) {
-        const fileExt = billFile.name.split('.').pop();
-        const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage
-          .from('expenses')
-          .upload(fileName, billFile);
-
-        if (uploadError) throw new Error('Failed to upload bill receipt');
-        bill_url = window.location.origin + "/Bills/" + fileName;
-      }
-
-      const res = await api.post('/employee/expenses', {
-        title,
-        description,
-        amount: parseFloat(amount),
-        category,
-        bill_url
-      });
+      const form=new FormData();
+      form.append('title',title);
+      form.append('description',description);
+      form.append('amount',String(parseFloat(amount)));
+      form.append('category',category);
+      if(billFile)form.append('file',billFile);
+      const res=await api.post('/employee/expenses',form,{headers:{'Content-Type':'multipart/form-data'}});
       return res.data;
     },
     onSuccess: () => {
@@ -559,7 +559,7 @@ const EmployeeMobileExpenses = () => {
                     <div className="pt-2 border-t border-[var(--line)] flex justify-end">
                       <button
                         type="button"
-                        onClick={() => setSelectedBillUrl(exp.bill_url)}
+                        onClick={() => openReceipt(exp.id)}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-[var(--brand-deep)] bg-[var(--brand-tint)] hover:opacity-90 transition-all cursor-pointer active:scale-95"
                       >
                         <FileText className="w-3.5 h-3.5" />
@@ -637,7 +637,7 @@ const EmployeeMobileExpenses = () => {
 
                 {/* Scrollable Content */}
                 <div className="p-4 sm:p-5 overflow-y-auto flex-1 bg-[var(--surface-alt)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex flex-col items-center justify-center">
-                  {selectedBillUrl.toLowerCase().endsWith('.pdf') ? (
+                  {selectedBillMime==='application/pdf' ? (
                     <div className="w-full h-full flex flex-col items-center justify-center space-y-4">
                       <div className="w-16 h-16 rounded-[14px] bg-[var(--brand-tint)] text-[var(--brand-deep)] flex items-center justify-center">
                         <FileText className="w-8 h-8" />
@@ -647,13 +647,11 @@ const EmployeeMobileExpenses = () => {
                         <p className="text-xs text-[var(--muted)]">Tap below to view or download full document</p>
                       </div>
                       <a 
-                        href={selectedBillUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer" 
+                        href={selectedBillUrl} download="receipt.pdf" 
                         className="flex items-center gap-2 px-6 py-2.5 bg-[var(--ink)] hover:bg-[var(--ink-2)] text-white rounded-full text-xs font-semibold shadow-xs active:scale-95 transition-all"
                       >
                         <ExternalLink className="w-4 h-4" />
-                        <span>Open PDF in New Window</span>
+                        <span>Download PDF</span>
                       </a>
                     </div>
                   ) : (

@@ -19,7 +19,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
-import { supabase } from '../lib/supabase';
+import { downloadExpenseReceipt, fetchExpenseReceipt } from '../services/privateMedia';
 import EmployeeMobileExpenses from './EmployeeMobileExpenses';
 import Button from '../components/ui/Button';
 
@@ -96,25 +96,13 @@ const EmployeeExpenses = () => {
 
   const submitExpenseMutation = useMutation({
     mutationFn: async () => {
-      let bill_url = null;
-      if (billFile) {
-        const fileExt = billFile.name.split('.').pop();
-        const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage
-          .from('expenses')
-          .upload(fileName, billFile);
-          
-        if (uploadError) throw new Error('Failed to upload bill');
-        bill_url = window.location.origin + "/Bills/" + fileName;
-      }
-      
-      const res = await api.post('/employee/expenses', {
-        title,
-        description,
-        amount: parseFloat(amount),
-        category,
-        bill_url
-      });
+      const form=new FormData();
+      form.append('title',title);
+      form.append('description',description);
+      form.append('amount',String(parseFloat(amount)));
+      form.append('category',category);
+      if(billFile)form.append('file',billFile);
+      const res=await api.post('/employee/expenses',form,{headers:{'Content-Type':'multipart/form-data'}});
       return res.data;
     },
     onSuccess: () => {
@@ -322,15 +310,12 @@ const EmployeeExpenses = () => {
                         <td className="p-4 text-right">
                           <div className="flex items-center justify-end gap-2">
                             {exp.bill_url && (
-                              <a 
-                                href={exp.bill_url} 
-                                target="_blank" 
-                                rel="noopener noreferrer" 
+                              <button type="button" onClick={()=>downloadExpenseReceipt(exp.id).catch(()=>toast.error('Receipt could not be downloaded.'))} 
                                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--brand-tint)] hover:bg-[var(--brand-tint)]/80 text-[var(--brand-deep)] transition-all cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                                 <span>Receipt</span>
-                              </a>
+                              </button>
                             )}
                             {isPending && (
                               <button 

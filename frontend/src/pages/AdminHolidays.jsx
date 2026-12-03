@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Loader2, X, Trash2, Plus, Sparkles, Image as ImageIcon, Archive } from 'lucide-react';
@@ -7,7 +7,7 @@ import { format, addMonths, subMonths, startOfMonth, endOfMonth, getDay, getDate
 import toast from 'react-hot-toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { supabase } from '../lib/supabase';
+import PrivateImage from '../components/PrivateImage';
 import api from '../api/axios';
 import { Button } from '../components/ui';
 
@@ -24,6 +24,7 @@ const AdminHolidays = () => {
   const [existingImage, setExistingImage] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [saving, setSaving] = useState(false);
+  useEffect(()=>()=>{if(previewUrl.startsWith('blob:'))URL.revokeObjectURL(previewUrl);},[previewUrl]);
 
   const monthStr = format(currentMonth, 'yyyy-MM');
 
@@ -52,7 +53,7 @@ const AdminHolidays = () => {
     setSelectedDate(dateStr);
     setHolidayName(existing ? existing.holidayName : '');
     setExistingImage(existing ? existing.holidayImage : '');
-    setPreviewUrl(existing ? existing.holidayImage : '');
+    setPreviewUrl(existing?.holidayImage ? '/holiday-files/'+encodeURIComponent(existing.id) : '');
     setHolidayImage(null);
     setShowModal(true);
   };
@@ -85,33 +86,12 @@ const AdminHolidays = () => {
 
     try {
       setSaving(true);
-      let imageUrl = existingImage;
-
-      // Upload image to Supabase if a new file is selected
-      if (holidayImage) {
-        const fileExt = holidayImage.name.split('.').pop();
-        const fileName = `holiday-${selectedDate}-${Math.random()}.${fileExt}`;
-        const filePath = `${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('holidays')
-          .upload(filePath, holidayImage);
-
-        if (uploadError) {
-          throw uploadError;
-        }
-
-        const proxyUrl = window.location.origin + "/Holiday/" + fileName;
-        imageUrl = proxyUrl;
-      }
-
-      // Save to backend
-      await api.post('/admin/holidays', {
-        date: selectedDate,
-        name: holidayName,
-        image: imageUrl
-      });
-
+      const form=new FormData();
+      form.append('date',selectedDate);
+      form.append('name',holidayName);
+      if(holidayImage)form.append('file',holidayImage);
+      await api.post('/admin/holidays',form,{headers:{'Content-Type':'multipart/form-data'}});
+      
       toast.success('Holiday saved successfully');
       closeModal();
       queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
@@ -269,7 +249,7 @@ const AdminHolidays = () => {
 
                   {holiday && holiday.holidayImage && (
                     <div className="mt-1.5 w-full h-10 rounded-[10px] overflow-hidden border border-[var(--line)] shadow-2xs bg-[var(--surface)]">
-                      <img src={holiday.holidayImage} alt={holiday.holidayName} className="w-full h-full object-cover" />
+                      <PrivateImage src={'/holiday-files/'+encodeURIComponent(holiday.id)} alt={holiday.holidayName} className="w-full h-full object-cover" />
                     </div>
                   )}
                 </button>
@@ -306,7 +286,7 @@ const AdminHolidays = () => {
                 <div key={i} className="flex items-center justify-between rounded-[16px] border border-[var(--line)] bg-[var(--surface-alt)] p-3.5 gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {h.holidayImage ? (
-                      <img src={h.holidayImage} alt={h.holidayName} className="h-12 w-12 rounded-[12px] border border-[var(--line)] object-cover shadow-2xs shrink-0" />
+                      <PrivateImage src={'/holiday-files/'+encodeURIComponent(h.id)} alt={h.holidayName} className="h-12 w-12 rounded-[12px] border border-[var(--line)] object-cover shadow-2xs shrink-0" />
                     ) : (
                       <div className="h-12 w-12 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] flex items-center justify-center shrink-0 text-[var(--brand-deep)]">
                         <CalendarIcon size={20} />
@@ -399,7 +379,7 @@ const AdminHolidays = () => {
                   <div className="mt-2">
                     <p className="text-xs font-medium text-[var(--muted)] mb-1.5">Banner Preview:</p>
                     <div className="w-full h-36 rounded-[14px] overflow-hidden border border-[var(--line)] shadow-xs bg-[var(--surface-alt)]">
-                      <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
+                      <PrivateImage src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                   </div>
                 )}

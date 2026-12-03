@@ -1,3 +1,4 @@
+import { downloadExpenseReceipt } from '../services/privateMedia';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
@@ -511,18 +512,15 @@ const AdminExpenses = () => {
               </div>
 
               {/* Attached Receipt */}
-              {selectedExpense.receipt_url && (
+              {(selectedExpense.bill_url || selectedExpense.receipt_url) && (
                 <div className="border border-[var(--line)] rounded-[16px] p-4 bg-[var(--surface-alt)] space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-[var(--text)]">Attached Receipt Document</span>
-                    <a
-                      href={selectedExpense.receipt_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button type="button" onClick={()=>downloadExpenseReceipt(selectedExpense.id).catch(()=>toast.error('Receipt could not be downloaded.'))}
                       className="inline-flex items-center gap-1 text-[var(--brand-deep)] hover:underline font-semibold"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" /> View Receipt
-                    </a>
+                      <ExternalLink className="w-3.5 h-3.5" /> Download Receipt
+                    </button>
                   </div>
                 </div>
               )}
