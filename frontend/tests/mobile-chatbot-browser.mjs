@@ -93,6 +93,80 @@ async function checkPanel(page,mobile) {
   }),'Input not hit-testable');
   if(mobile) await page.locator('#main-scroll-container').waitFor({state:'hidden'});
 }
+async function rotationPage(engine,browser){
+  const s=await setup(browser,'employee',[844,390]);
+  const {page}=s;
+  const warning=page.locator('.rotate-device-page');
+  const dialog=page.getByRole('dialog').filter({hasText:'Sign out of your account?'});
+  const assertWarning=async()=>{
+    await warning.waitFor({state:'visible'});
+    assert(await warning.evaluate(el=>{
+      const b=el.getBoundingClientRect();
+      return getComputedStyle(el).position==='static'&&el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+    }),'Rotation page not exclusive');
+    assert.equal(await page.locator('.orientation-warning').count(),0);
+  };
+  try {
+    await page.goto(BASE+'/employee/profile',{waitUntil:'domcontentloaded'});
+    await assertWarning();
+    const originalURL=page.url();
+    // Repeated transitions, including the exact width boundary.
+    for(const size of [[1024,768],[1025,768],[390,844],[844,390],[390,844]]){
+      await page.setViewportSize(dimensions(size));
+      if(landscapeBlocked(size))await assertWarning();
+      else{
+        await warning.waitFor({state:'hidden'});
+        await checkHeader(page,size[0]<768);
+      }
+      assert.equal(page.url(),originalURL);
+    }
+    await tap(page.getByRole('button',{name:'Sign out',exact:true}));
+    await dialog.waitFor({state:'visible'});
+    await page.setViewportSize({width:844,height:390});
+    await assertWarning();
+    await dialog.waitFor({state:'hidden'});
+    await page.setViewportSize({width:390,height:844});
+    await warning.waitFor({state:'hidden'});
+    await dialog.waitFor({state:'visible'});
+    await tap(dialog.getByRole('button',{name:'Cancel',exact:true}));
+    await dialog.waitFor({state:'detached'});
+    await tap(page.getByRole('button',{name:'Change theme appearance'}));
+    await page.getByText('APPEARANCE',{exact:true}).waitFor({state:'visible'});
+    await tap(page.getByRole('button',{name:'Change theme appearance'}));
+    await tap(page.locator('[data-mobile-nav]').getByRole('link',{name:'Pay',exact:true}));
+    await page.waitForURL('**/employee/payroll');
+    await page.goBack();
+    await page.waitForURL('**/employee/profile');
+    await checkHeader(page,true);
+    assert.deepEqual(s.errors,[]);
+    report(engine,'employee','844x390 / 1024x768 / 1025x768 / 390x844','initial landscape; exact boundary; repeated rotation; actual logout portal; theme and navigation touch; history preserved','passed');
+  }catch(e){
+    await page.screenshot({path:out+'/'+engine+'-rotate-page.png'}).catch(()=>{});
+    report(engine,'employee','rotation page','exclusive page and portal recovery','failed',e);
+  }finally{await s.context.close();}
+}
+async function adminRestriction(engine,browser){
+  const s=await setup(browser,'admin',[390,844]);
+  const {page}=s;
+  try{
+    await page.goto(BASE+'/admin/audit-logs',{waitUntil:'domcontentloaded'});
+    await page.locator('.mobile-restriction-overlay').waitFor({state:'visible'});
+    await page.setViewportSize({width:844,height:390});
+    await page.locator('.rotate-device-page').waitFor({state:'visible'});
+    await page.locator('.mobile-restriction-overlay').waitFor({state:'hidden'});
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('.rotate-device-page').waitFor({state:'hidden'});
+    await page.locator('.mobile-restriction-overlay').waitFor({state:'visible'});
+    await page.setViewportSize({width:1280,height:720});
+    await page.locator('.mobile-restriction-overlay').waitFor({state:'hidden'});
+    await tap(page.getByRole('button',{name:'Change theme appearance'}));
+    await page.getByText('APPEARANCE',{exact:true}).waitFor({state:'visible'});
+    assert.deepEqual(s.errors,[]);
+    report(engine,'admin','390x844 / 844x390 / 1280x720','admin restriction retained and desktop touch recovered','passed');
+  }catch(e){report(engine,'admin','rotation page','admin restriction','failed',e);}
+  finally{await s.context.close();}
+}
+
 for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
   const browser=await browserType.launch();
   try{
@@ -110,7 +184,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
         if(mobile){
           await page.setViewportSize({width:size[1],height:size[0]});
           await page.locator('.rotate-device-page').waitFor({state:'visible'});
-          await page.locator('.orientation-workspace').waitFor({state:'hidden'});
+          await page.locator('.orientation-workspace main header').waitFor({state:'hidden'});
           assert(await page.locator('.rotate-device-page').evaluate(el=>{
             const r=el.getBoundingClientRect(),hit=document.elementFromPoint(innerWidth/2,innerHeight/2);
             return getComputedStyle(el).position==='static'&&r.width>=innerWidth-1&&r.height>=innerHeight-1&&el.contains(hit);
@@ -161,6 +235,8 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
         report(engine,'employee',size.join('x'),'header and panel','failed',e);
       }finally{s.release();await s.context.close();}
     }
+    await rotationPage(engine,browser);
+    await adminRestriction(engine,browser);
   }finally{await browser.close();}
 }
 await writeFile(out+'/results.json',JSON.stringify(result,null,2));
