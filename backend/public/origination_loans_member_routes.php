@@ -90,8 +90,8 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {
-        error_log("Error fetching members: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'Error fetching members: ' . $e->getMessage()]));
+        error_log('Request failed: '.get_class($e));
+        $response->getBody()->write(json_encode(['error' => 'Error fetching members: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
@@ -191,8 +191,8 @@ $app->get('/api/members/{phone}', function (Request $request, Response $response
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {
-        error_log("Error fetching member details: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'Error fetching member details: ' . $e->getMessage()]));
+        error_log('Request failed: '.get_class($e));
+        $response->getBody()->write(json_encode(['error' => 'Error fetching member details: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));

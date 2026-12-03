@@ -66,12 +66,12 @@ namespace {
     $uid='11111111-1111-4111-8111-111111111111';
     $db=new TestPDO();
     Database::$connection=$db;
-    $claims=['iss'=>'acme_hrms','id'=>$uid,'role'=>'employee','email'=>'test@example.invalid','iat'=>time(),'exp'=>time()+300,'type'=>'access','jti'=>str_repeat('a',64),'ver'=>'1','mfa'=>false];
+    $claims=['iss'=>'acme_hrms','id'=>$uid,'role'=>'employee','email'=>'test@example.invalid','iat'=>time(),'exp'=>time()+300,'type'=>'access','transport'=>'cookie','jti'=>str_repeat('a',64),'ver'=>'1','mfa'=>false];
     function token(array $claims): string {return JWT::encode($claims,$_ENV['JWT_SECRET'],'HS256');}
     function check(bool $pass,string $name): void {if (!$pass) throw new \RuntimeException('FAIL: '.$name); echo 'PASS: '.$name.PHP_EOL;}
     function callGuard(AuthMiddleware $guard, ?string $token, string $path='/api/me'): array {
         $req=(new ServerRequestFactory())->createServerRequest('GET','https://test.invalid'.$path);
-        if ($token!==null) $req=$req->withHeader('Authorization','Bearer '.$token);
+        if ($token!==null) $req=$req->withCookieParams([\App\Utils\BrowserSession::COOKIE=>$token]);
         $handler=new class implements RequestHandlerInterface {
             public int $calls=0;
             public function handle(ServerRequestInterface $request): ResponseInterface {$this->calls++;return new Response(200);}

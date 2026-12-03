@@ -373,12 +373,12 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\PDOException $e) {
-        error_log("Database error fetching branch operations applications: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'Database error while fetching branch applications: ' . $e->getMessage()]));
+        error_log('Request failed: '.get_class($e));
+        $response->getBody()->write(json_encode(['error' => 'Database error while fetching branch applications: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
-        error_log("Error fetching branch operations applications: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching branch applications: ' . $e->getMessage()]));
+        error_log('Request failed: '.get_class($e));
+        $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching branch applications: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
@@ -479,11 +479,11 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
         $response->getBody()->write(json_encode(['success' => true]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\PDOException $e) {
-        error_log('Database error saving Branch Operations application read state: ' . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Database error while saving application read state']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
-        error_log('Error saving Branch Operations application read state: ' . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'An error occurred while saving application read state']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
@@ -833,7 +833,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
                     }
                 }
             } catch (\Exception $e) {
-                error_log("Error fetching loan audit logs: " . $e->getMessage());
+                error_log('Request failed: '.get_class($e));
             }
             $updatedRecord['audit_logs'] = $auditLogs;
         }
@@ -851,13 +851,13 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
 
     } catch (\PDOException $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-        error_log("Database error updating loan application: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'Database error while updating application: ' . $e->getMessage()]));
+        error_log('Request failed: '.get_class($e));
+        $response->getBody()->write(json_encode(['error' => 'Database error while updating application: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-        error_log("Error updating loan application: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while updating application: ' . $e->getMessage()]));
+        error_log('Request failed: '.get_class($e));
+        $response->getBody()->write(json_encode(['error' => 'An error occurred while updating application: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));

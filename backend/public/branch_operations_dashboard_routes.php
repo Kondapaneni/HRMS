@@ -229,7 +229,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             LIMIT 10
         ");
         $recentLeadsStmt->execute($params);
-        $recentLeads = $recentLeadsStmt->fetchAll(PDO::FETCH_ASSOC);
+        $recentLeads = array_map([\App\Utils\PrivacyMask::class,'lead'],$recentLeadsStmt->fetchAll(PDO::FETCH_ASSOC));
 
         // 8. Recent 10 Loan Applications (or empty if sales-only)
         if ($selectedPipeline === 'sales') {
@@ -321,11 +321,11 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\PDOException $e) {
-        error_log("Database error fetching branch operations dashboard: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Database error while fetching branch dashboard data']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
-        error_log("Error fetching branch operations dashboard: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching branch dashboard data']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
@@ -534,7 +534,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             ORDER BY l.created_at DESC
         ");
         $leadsStmt->execute($queryParamsList);
-        $leads = $leadsStmt->fetchAll(PDO::FETCH_ASSOC);
+        $leads = array_map([\App\Utils\PrivacyMask::class,'lead'],$leadsStmt->fetchAll(PDO::FETCH_ASSOC));
 
         $response->getBody()->write(json_encode([
             'success' => true,
@@ -549,11 +549,11 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\PDOException $e) {
-        error_log("Database error fetching branch operations leads: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Database error while fetching leads']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
-        error_log("Error fetching branch operations leads: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching leads']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }

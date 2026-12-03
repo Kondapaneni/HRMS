@@ -33,43 +33,13 @@
       background-color: #0B0B0D;
     }
   </style>
-  <script>
-    // Apply saved theme or system preference immediately to prevent flash
-    (function() {
-      try {
-        var savedPref = localStorage.getItem('themePreference') || localStorage.getItem('theme');
-        var theme = 'light';
-        if (savedPref === 'dark') {
-          theme = 'dark';
-        } else if (savedPref === 'light') {
-          theme = 'light';
-        } else {
-          // system default
-          theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-        }
-        document.documentElement.setAttribute('data-theme', theme);
-        document.documentElement.setAttribute('data-theme-preference', savedPref || 'system');
-      } catch (e) {}
-    })();
-  </script>
+  <script src="/theme-init.js"></script>
 </head>
 
 <body>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/service-worker.js')
-          .then((registration) => {
-            console.log('ServiceWorker registration successful with scope: ', registration.scope);
-          })
-          .catch((error) => {
-            console.log('ServiceWorker registration failed: ', error);
-          });
-      });
-    }
-  </script>
+  
 </body>
 
 </html>

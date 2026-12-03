@@ -358,12 +358,7 @@ const EmployeeAssessmentEngine = () => {
         try {
           const payload = JSON.stringify({ answers: answersRef.current });
           const url = `${api.defaults.baseURL}/employee/assessments/attempts/${examDataRef.current.attempt_id}/save`;
-          if (navigator.sendBeacon) {
-            const blob = new Blob([payload], { type: 'application/json' });
-            navigator.sendBeacon(url, blob);
-          } else {
-            fetch(url, { method: 'PUT', body: payload, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
-          }
+          fetch(url, { method: 'PUT', body: payload, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-KaryaHR-Request': '1' }, keepalive: true }).catch(() => {});
         } catch (err) { /* ignore */ }
         e.preventDefault();
         e.returnValue = '';

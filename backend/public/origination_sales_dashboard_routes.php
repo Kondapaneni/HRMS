@@ -101,11 +101,11 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
         } catch (\PDOException $e) {
-            error_log("Database error fetching sales dashboard data: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Database error while fetching sales dashboard data']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         } catch (\Exception $e) {
-            error_log("Error fetching sales dashboard data: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching sales dashboard data']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }

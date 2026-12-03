@@ -472,7 +472,7 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
         return $response->withHeader('Content-Type', 'application/json');
     } catch (\Exception $e) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => 'Failed to approve leave: ' . $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => 'Failed to approve leave: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'leave'));

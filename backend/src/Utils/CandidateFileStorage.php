@@ -19,6 +19,7 @@ final class CandidateFileStorage
     }
     public static function validPdf(string $bytes): bool
     {
+        try {UploadSecurity::pdf($bytes);} catch (\InvalidArgumentException $e) {return false;}
         return strlen($bytes)>8 && strlen($bytes)<=self::MAX_BYTES &&
             str_starts_with($bytes,'%PDF-') && preg_match('/%%EOF\s*\z/D',substr($bytes,-2048))===1 &&
             (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes)==='application/pdf';

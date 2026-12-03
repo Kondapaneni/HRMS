@@ -1,3 +1,4 @@
+import SafeEmailPreview from './SafeEmailPreview';
 import React from 'react';
 import templateHtml from '../../../../backend/src/Templates/welcome_email.html?raw';
 
@@ -8,7 +9,7 @@ const WelcomeEmailTemplate = () => {
     .replace(/\{\{invitationLink\}\}/g, '#')
     .replace(/\{\{currentYear\}\}/g, new Date().getFullYear());
 
-  return <div dangerouslySetInnerHTML={{ __html: htmlContent }} />;
+  return <SafeEmailPreview html={htmlContent} />;
 };
 
 export default WelcomeEmailTemplate;

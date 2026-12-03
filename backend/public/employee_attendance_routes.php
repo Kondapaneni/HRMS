@@ -72,6 +72,29 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(410);
     }
 
+    // Reject malformed coordinates before using them in the geocoding URL or database.
+    if (($lat!==null || $lng!==null) && !\App\Utils\AttendanceLocation::coordinates($lat,$lng)) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid location coordinates.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
+    if ($lat!==null && $lng!==null) {$lat=(float)$lat;$lng=(float)$lng;}
+    $conn=(new Database())->getConnection();
+    $policy=$conn->prepare('SELECT "geoFenceEnabled" FROM employee WHERE "userId"=?');
+    $policy->execute([$decodedToken->id]);
+    $employee=$policy->fetch(PDO::FETCH_ASSOC);
+    if (!$employee) return $response->withStatus(403);
+    // Current schema contains company-wide fences, not branch-specific assignments.
+    // Check-in and check-out require a fence when enabled; intermediate location
+    // reports are intentionally allowed outside the fence (field-work workflow).
+    if (in_array($action,['check-in','check-out'],true) &&
+        in_array($employee['geoFenceEnabled'],[true,1,'1','t','true'],true)) {
+        $fences=$conn->query('SELECT latitude, longitude, radius FROM geofences')->fetchAll(PDO::FETCH_ASSOC);
+        if (!\App\Utils\AttendanceLocation::inside($lat,$lng,$fences)) {
+            $response->getBody()->write(json_encode(['error'=>'You must be inside an authorized attendance location.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(403);
+        }
+    }
+
     // If no photo provided (web attendance), store descriptive text label
     if (empty($photoUrl)) {
         if ($action === 'check-in') {
@@ -84,10 +107,10 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     }
     
     // Only fetch Google Geocoding API if address is empty and API key is present
-    if ($lat && $lng && empty($address)) {
+    if ($lat!==null && $lng!==null && empty($address)) {
         $apiKey = $_ENV['GOOGLE_GEOCODING_API_KEY'] ?? '';
         if ($apiKey) {
-            $ctx = stream_context_create(['http' => ['timeout' => 1.5]]);
+            $ctx = stream_context_create(['http'=>['timeout'=>1.5,'follow_location'=>0,'max_redirects'=>0],'ssl'=>['verify_peer'=>true,'verify_peer_name'=>true]]);
             $url = "https://maps.googleapis.com/maps/api/geocode/json?latlng={$lat},{$lng}&key={$apiKey}";
             $geocodeResponse = @file_get_contents($url, false, $ctx);
             if ($geocodeResponse) {
@@ -102,9 +125,6 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     $today = date('Y-m-d');
     $now = date('Y-m-d H:i:s');
     
-    $db = new Database();
-    $conn = $db->getConnection();
-    
     // Store a validated camera image only through the authenticated request.
     try {
         if ($file) {
@@ -112,7 +132,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             $photoUrl=\App\Utils\PrivateMedia::upload($conn,'attendance',$decodedToken->id,$file);
         }
     } catch (\InvalidArgumentException $e) {
-        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        $response->getBody()->write(json_encode(['error'=>\App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
     } catch (\Throwable $e) {
         return $response->withStatus(503);
@@ -143,7 +163,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             $stmtLeave = $conn->prepare('SELECT id FROM leaves WHERE "employeeId" = ? AND status = \'approved\' AND "startDate" <= ? AND "endDate" >= ? LIMIT 1');
             $stmtLeave->execute([$decodedToken->id, $today, $today]);
             if ($stmtLeave->fetch()) {
-                throw new Exception('You Are On An Approved Leave Today. Cannot Check In.');
+                throw new \InvalidArgumentException('You Are On An Approved Leave Today. Cannot Check In.');
             }
 
             $status = 'present';
@@ -162,7 +182,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
                     ');
                     $stmtUpdate->execute([$now, $status, $lat, $lng, $address, $photoUrl, $record['id']]);
                 } else {
-                    throw new Exception('Already checked in for today.');
+                    throw new \InvalidArgumentException('Already checked in for today.');
                 }
             } else {
                 $stmtInsert = $conn->prepare('
@@ -174,10 +194,10 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
 
         } else if ($action === 'check-out') {
             if (!$record || !$record['checkIn']) {
-                throw new Exception('Cannot check out without checking in first.');
+                throw new \InvalidArgumentException('Cannot check out without checking in first.');
             }
             if ($record['checkOut']) {
-                throw new Exception('Already checked out for today.');
+                throw new \InvalidArgumentException('Already checked out for today.');
             }
 
             $currentStatus = strtolower($record['status']);
@@ -209,10 +229,10 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             
         } else if ($action === 'punch') {
             if (!$record || !$record['checkIn']) {
-                throw new Exception('Cannot punch without checking in first.');
+                throw new \InvalidArgumentException('Cannot punch without checking in first.');
             }
             if ($record['checkOut']) {
-                throw new Exception('Cannot punch after checking out.');
+                throw new \InvalidArgumentException('Cannot punch after checking out.');
             }
 
             // Record intermediate punch
@@ -220,7 +240,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             $stmtPunch->execute([$record['id'], $decodedToken->id, $now, $lat, $lng, $address, $photoUrl]);
             
         } else {
-            throw new Exception('Invalid action.');
+            throw new \InvalidArgumentException('Invalid action.');
         }
 
         // Fetch the fresh updated record for immediate UI sync
@@ -238,7 +258,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
 
     } catch (Exception $e) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -264,7 +284,7 @@ $app->get('/api/employee/maps-rate-limit-status', function (Request $request, Re
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -307,7 +327,7 @@ $app->get('/api/employee/geofences', function (Request $request, Response $respo
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -340,7 +360,7 @@ $app->get('/api/employee/holidays', function (Request $request, Response $respon
         $response->getBody()->write(json_encode($holidays));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));

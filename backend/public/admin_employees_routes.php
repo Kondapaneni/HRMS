@@ -28,7 +28,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
     }
 
     $actor=$request->getAttribute('user');
-    $salaryColumn=\App\Utils\AccessPolicy::hasAnyFeature($conn,$actor,['employees','payroll']) ? 'e.salary' : 'NULL::numeric AS salary';
+    $salaryColumn=\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll') ? 'e.salary' : 'NULL::numeric AS salary';
     // Attendance/leave delegates see only their reporting scope unless they hold a separate directory feature.
     $wide=\App\Utils\AccessPolicy::hasAnyFeature($conn,$actor,['employees','assets','payroll','expenses','recruitment','loanOrigination']);
     if (!$wide) {
@@ -68,7 +68,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], ['employees', 'assets', 'attendance', 'leave', 'payroll', 'expenses', 'recruitment', 'loanOrigination']));
@@ -85,7 +85,7 @@ $app->get('/api/branches', function (Request $request, Response $response, $args
         $response->getBody()->write(json_encode(['branches' => $branches]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin', 'employee']));
@@ -127,10 +127,20 @@ $app->get('/api/admin/employees/{id}', function (Request $request, Response $res
         $balRow = $stmtBal->fetch(PDO::FETCH_ASSOC);
         $leaveBalance['paidTotal'] = $balRow ? $balRow['paidTotal'] : 12;
 
-        // Get recent payslips
+        // Payroll access is separate from the employee directory feature.
+        $actor=$request->getAttribute('user');
+        $canSeePay=\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll');
+        if (!$canSeePay) {
+            $employee['salary']=null;
+            // Historical timeline descriptions may contain compensation values.
+            unset($employee['timeline']);
+        }
+        $rawPayslips=[];
+        if ($canSeePay) {
         $stmtPayslips = $conn->prepare('SELECT id, "employeeId", year, month, "netSalary", "status", "detailsJson", "earningsJson", "deductionsJson", "createdAt" FROM payslips WHERE "employeeId" = ? ORDER BY year DESC, month DESC LIMIT 5');
         $stmtPayslips->execute([$employee['userId']]);
         $rawPayslips = $stmtPayslips->fetchAll(PDO::FETCH_ASSOC);
+        }
 
         $recentPayslips = array_map(function($p) use ($employee) {
             return [
@@ -163,13 +173,14 @@ $app->get('/api/admin/employees/{id}', function (Request $request, Response $res
 
         $response->getBody()->write(json_encode([
             'employee' => $employee,
+            'canViewSalary' => $canSeePay,
             'leaveBalance' => $leaveBalance,
             'recentPayslips' => $recentPayslips,
             'assets' => $assets
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'employees'));
@@ -181,10 +192,20 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
     $conn = $db->getConnection();
     try {
         if (!is_array($data)) throw new \InvalidArgumentException('Invalid employee details.');
+        $actor=$request->getAttribute('user');
+        $canEditSalary=\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll');
+        if (!$canEditSalary) {
+            $salaryStmt=$conn->prepare('SELECT salary FROM employee WHERE id=?');
+            $salaryStmt->execute([$args['id']]);
+            $existingSalary=$salaryStmt->fetchColumn();
+            if ($existingSalary===false) return $response->withStatus(404);
+            $data['salary']=$existingSalary??'0';
+        }
         $data=\App\Utils\EmployeeProfile::validate($data);
+        if (!$canEditSalary) unset($data['salary']);
         \App\Utils\EmployeeProfile::validateReferences($conn,$data,$args['id']);
     } catch (\InvalidArgumentException $e) {
-        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        $response->getBody()->write(json_encode(['error'=>\App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
     }
     
@@ -207,6 +228,7 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
             }
         }
         unset($data['email']);
+        if (!\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll')) unset($data['salary']);
     }
     try {
         $conn->beginTransaction();
@@ -327,7 +349,7 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'employees'));
@@ -437,7 +459,7 @@ $app->put('/api/admin/employees/{id}/settings', function (Request $request, Resp
         if (isset($conn) && $conn->inTransaction()) {
             $conn->rollBack();
         }
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin']));
@@ -510,7 +532,7 @@ $app->post('/api/admin/employees/convert', function (Request $request, Response 
 
     } catch (\Exception $e) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while converting the candidate: ' . $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => 'An error occurred while converting the candidate: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'employees'));
@@ -557,7 +579,7 @@ $app->post('/api/employees', function (Request $request, Response $response) {
         return $response->withHeader('Content-Type','application/json')->withStatus(201);
     } catch (\InvalidArgumentException $e) {
         if ($conn->inTransaction()) $conn->rollBack();
-        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        $response->getBody()->write(json_encode(['error'=>\App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
     } catch (\Throwable $e) {
         if ($conn->inTransaction()) $conn->rollBack();
@@ -631,6 +653,10 @@ $app->post('/api/admin/employees/{id}/promote', function (Request $request, Resp
         }
 
         $actor=$request->getAttribute('user');
+        if (!\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll')) {
+            $conn->rollBack();
+            return $response->withStatus(403);
+        }
         if ($actor->role !== 'admin') {
             $target=$conn->prepare('SELECT role FROM users WHERE id=?');
             $target->execute([$emp['userId']]);
@@ -864,7 +890,7 @@ $app->post('/api/admin/employees/{id}/promote', function (Request $request, Resp
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        $response->getBody()->write(json_encode(['error' => 'Failed to promote employee: ' . $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => 'Failed to promote employee: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'employees'));

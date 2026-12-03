@@ -1,6 +1,6 @@
 # Consolidated original audit status
 
-Original report: AUDIT_REPORT.md at 8136ba4b842a3bea378db9537fe6249430cf3cd8. Phase 01–04 evidence: docs/database-security.md, docs/storage-security.md and PR #135. Phase 05 staging evidence: docs/phase-05-security.md. This is an implementation ledger, not a production acceptance certificate.
+Original report: AUDIT_REPORT.md at 8136ba4b842a3bea378db9537fe6249430cf3cd8. Phase 01–04 evidence: docs/database-security.md, docs/storage-security.md and PR #135. Phase 05 evidence: docs/phase-05-security.md; merged main a64cd17, CI 47154982370 passed, Render and old key deletion confirmed by owner. Historical cleanup waived (residual risk). Phase 06 implementation evidence: docs/phase-06-security.md. This is an implementation ledger, not a production acceptance certificate.
 
 ## Completed or removed in prior implementation (10)
 | ID | Issue |
@@ -53,4 +53,4 @@ Original report: AUDIT_REPORT.md at 8136ba4b842a3bea378db9537fe6249430cf3cd8. Ph
 |---|---|---|
 | SEC-023 | Dependency vulnerabilities | 05 (patched versions and audit gate staged; actual registry install and audit outstanding) |
 
-Original total remains 39, with no duplicate count for additional sub-issues. Do not promote staged Phase 05 findings until the final automated gate passes. All live workflow and deployment checks remain deferred to Phase 10 as requested.
+Original total remains 39, with no duplicate count for additional sub-issues. Phase 05 is accepted; Phase 06 remains subject to CI, residual malware risk and manual Phase 10 acceptance. All live workflow and deployment checks remain deferred to Phase 10 as requested.

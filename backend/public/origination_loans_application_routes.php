@@ -260,12 +260,12 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
 
     } catch (\PDOException $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-        error_log("Database error submitting loan application: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'Database error while saving to DB: ' . $e->getMessage()]));
+        error_log('Request failed: '.get_class($e));
+        $response->getBody()->write(json_encode(['error' => 'Database error while saving to DB: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-        error_log("Error submitting loan application: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'An error occurred while saving to database']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
@@ -400,7 +400,7 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {
-        error_log("Error fetching loan applications: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Error fetching loan applications']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
@@ -547,7 +547,7 @@ $app->delete('/api/loans/applications/{id}', function (Request $request, Respons
         }
     } catch (\Exception $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-        error_log("Error deleting loan application: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Error deleting loan application']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }

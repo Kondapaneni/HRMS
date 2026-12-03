@@ -74,7 +74,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
 # Reject broken authentication code before publishing a deployment.
-RUN find public src tests bin -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php && php tests/authorization_security.php && php tests/database_security.php && php tests/storage_security.php && php tests/employee_profile.php && php tests/phase5_security.php
+RUN find public src tests bin -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php && php tests/authorization_security.php && php tests/database_security.php && php tests/storage_security.php && php tests/employee_profile.php && php tests/phase5_security.php && php tests/phase6_security.php
 
 # Set permissions
 RUN chown -R www-data:www-data /var/www/html \

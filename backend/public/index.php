@@ -61,7 +61,7 @@ $errorMiddleware->setDefaultErrorHandler(function (Request $request, \Throwable 
 // Sanitize explicit 5xx API responses from legacy route-level catch blocks.
 $app->add(function (Request $request, $handler) use ($app) {
     $path = $request->getUri()->getPath();
-    $tokenRoutes = ['/api/login', '/api/auth/otp/verify', '/api/auth/mfa/verify', '/api/candidate/login'];
+    $tokenRoutes = ['/api/login', '/api/auth/otp/verify', '/api/auth/mfa/verify', '/api/candidate/login', '/api/mfa/confirm'];
     if ($request->getMethod() === 'POST' && in_array($path, $tokenRoutes, true)) {
         $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET');
         if (!is_string($secret) || trim($secret) === '') {
@@ -72,6 +72,17 @@ $app->add(function (Request $request, $handler) use ($app) {
         }
     }
     $response = $handler->handle($request);
+    if ($request->getMethod()==='POST' && in_array($path,$tokenRoutes,true)) {
+        try {
+            $response=\App\Utils\BrowserSession::establish($response,(string)($_ENV['JWT_SECRET']??getenv('JWT_SECRET')));
+        } catch (\Throwable $e) {
+            error_log('Browser session establishment failed');
+            $response=$app->getResponseFactory()->createResponse(503);
+            $response->getBody()->write(json_encode(['error'=>'Unable to establish a secure session. Please sign in again.']));
+            $response=$response->withHeader('Content-Type','application/json');
+        }
+    }
+    if ($path==='/api/logout' && in_array($response->getStatusCode(),[200,401],true)) $response=\App\Utils\BrowserSession::clear($response);
     if (str_starts_with($path, '/api/') && $response->getStatusCode() >= 500) {
         $status = $response->getStatusCode();
         $message = $status === 503
@@ -85,7 +96,7 @@ $app->add(function (Request $request, $handler) use ($app) {
     if (in_array($path,$tokenRoutes,true) || in_array($path,['/api/me','/api/logout','/api/change-password','/api/forgot-password','/api/reset-password','/api/accept-employee-invitation','/api/auth/otp/send','/api/candidate/activate','/api/candidate/register'],true) || str_starts_with($path,'/api/mfa/')) {
         return $response->withHeader('Cache-Control','no-store');
     }
-    return $response;
+    return str_starts_with($path,'/api/') ? $response->withHeader('Cache-Control','private, no-store') : $response;
 });
 
 // Add custom audit middleware
@@ -97,45 +108,30 @@ $app->add(new \App\Middleware\PerformanceLoggingMiddleware());
 // Add GZIP compression middleware
 $app->add(new \App\Middleware\GzipMiddleware());
 
-// Security & CORS Middleware
-$app->add(function (Request $request, $handler) {
-    $response = $handler->handle($request);
-    
-    // Ensure origin matches configured FRONTEND_URL or local browser environments
-    $configuredFrontend = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
-    $origin = $request->getHeaderLine('Origin');
-    
-    $allowedOrigin = $configuredFrontend;
-    if (!empty($origin)) {
-        $allowedOrigins = [
-            $configuredFrontend,
-            'https://localhost',
-            'http://localhost',
-            'http://localhost:5173',
-            'http://localhost:3000'
-        ];
-        
-        if (
-            in_array($origin, $allowedOrigins) || 
-            str_starts_with($origin, 'http://localhost:') || 
-            str_starts_with($origin, 'https://localhost:')
-        ) {
-            $allowedOrigin = $origin;
-        } else {
-            $allowedOrigin = 'null'; // Invalidate unknown origins
-        }
+// Browser boundary: reject cross-origin requests before any business operation.
+$app->add(function (Request $request, $handler) use ($app) {
+    $origin=$request->getHeaderLine('Origin');
+    $path=$request->getUri()->getPath();
+    if (str_starts_with($path,'/api/') && !\App\Utils\BrowserSession::csrfAllowed($request)) {
+        $response=$app->getResponseFactory()->createResponse(403);
+        $response->getBody()->write(json_encode(['error'=>'Request origin or verification header is not permitted.']));
+        $response=$response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store');
+    } else {
+        $response=$handler->handle($request);
     }
-    
-    return $response
-        ->withHeader('Access-Control-Allow-Origin', $allowedOrigin)
-        ->withHeader('Access-Control-Allow-Credentials', 'true')
-        ->withHeader('Access-Control-Allow-Headers', 'X-Requested-With, Content-Type, Accept, Origin, Authorization')
-        ->withHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
-        ->withHeader('X-Frame-Options', 'SAMEORIGIN')
-        ->withHeader('X-XSS-Protection', '1; mode=block')
-        ->withHeader('X-Content-Type-Options', 'nosniff')
-        ->withHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
-        ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    $response=$response->withoutHeader('Access-Control-Allow-Origin')->withoutHeader('Access-Control-Allow-Credentials');
+    if ($origin!=='' && \App\Utils\BrowserSession::allowedOrigin($origin)) {
+        $response=$response->withHeader('Access-Control-Allow-Origin',$origin)
+            ->withHeader('Access-Control-Allow-Credentials','true')
+            ->withHeader('Access-Control-Allow-Headers','Content-Type, Accept, Authorization, X-KaryaHR-Request')
+            ->withHeader('Access-Control-Allow-Methods','GET, HEAD, POST, PUT, DELETE, PATCH, OPTIONS')
+            ->withAddedHeader('Vary','Origin');
+    }
+    return $response->withHeader('X-Frame-Options','SAMEORIGIN')
+        ->withHeader('X-Content-Type-Options','nosniff')
+        ->withHeader('Strict-Transport-Security','max-age=31536000; includeSubDomains')
+        ->withHeader('Referrer-Policy','strict-origin-when-cross-origin')
+        ->withHeader('Permissions-Policy','camera=(self), geolocation=(self), microphone=(), payment=()');
 });
 
 // Handle preflight OPTIONS requests for CORS
@@ -164,7 +160,6 @@ $app->get('/version.json', function (Request $request, Response $response, $args
     }
     return $response
         ->withHeader('Content-Type', 'application/json')
-        ->withHeader('Access-Control-Allow-Origin', '*')
         ->withHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
 });
 
@@ -569,7 +564,7 @@ $app->put('/api/user/theme', function (Request $request, Response $response, $ar
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware());
@@ -870,7 +865,7 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
         }
     } catch (\InvalidArgumentException $e) {
         if ($conn->inTransaction()) $conn->rollBack();
-        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        $response->getBody()->write(json_encode(['error'=>\App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
     } catch (\Throwable $e) {
         if ($conn->inTransaction()) $conn->rollBack();
@@ -924,7 +919,6 @@ function streamSupabaseFile($supabaseUrl, Response $response, $filename, $dispos
     
     return $response
         ->withBody($slimStream)
-        ->withHeader('Access-Control-Allow-Origin', '*')
         ->withHeader('Content-Type', getMimeType($filename))
         ->withHeader('Content-Disposition', $disposition . '; filename="' . basename($filename) . '"')
         ->withHeader('Cache-Control', 'private, no-store')

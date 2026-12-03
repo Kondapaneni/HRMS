@@ -75,7 +75,7 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -174,7 +174,7 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -195,7 +195,7 @@ $app->delete('/api/admin/assessments/attempts/{attemptId}', function (Request $r
         $response->getBody()->write(json_encode(['message' => 'Attempt record and video deleted successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -230,7 +230,7 @@ $app->get('/api/admin/assessments/{id}', function (Request $request, Response $r
         $response->getBody()->write(json_encode($assessment));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -282,7 +282,7 @@ function queueAssessmentAssignedEmail($conn, $assessmentId, $employeeIds) {
             $stmtQueue->execute([$u['email'], $subject, $body]);
         }
     } catch (\Exception $e) {
-        error_log('Failed to queue assessment assigned email: ' . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
     }
 }
 
@@ -329,7 +329,7 @@ $app->post('/api/admin/assessments', function (Request $request, Response $respo
         $response->getBody()->write(json_encode(['message' => 'Assessment created successfully', 'id' => $assessmentId]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -383,7 +383,7 @@ $app->put('/api/admin/assessments/{id}', function (Request $request, Response $r
         $response->getBody()->write(json_encode(['message' => 'Assessment updated successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -403,7 +403,7 @@ $app->delete('/api/admin/assessments/{id}', function (Request $request, Response
         $response->getBody()->write(json_encode(['message' => 'Assessment deleted successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
 
     }
@@ -494,7 +494,7 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -535,7 +535,7 @@ $app->post('/api/admin/questions', function (Request $request, Response $respons
         $response->getBody()->write(json_encode(['message' => 'Question created successfully', 'id' => $questionId]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -575,7 +575,7 @@ $app->put('/api/admin/questions/{id}', function (Request $request, Response $res
         $response->getBody()->write(json_encode(['message' => 'Question updated successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -593,7 +593,7 @@ $app->delete('/api/admin/questions/{id}', function (Request $request, Response $
         $response->getBody()->write(json_encode(['message' => 'Question deleted successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));

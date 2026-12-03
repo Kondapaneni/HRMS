@@ -55,9 +55,12 @@ const AdminEmployeeEdit = () => {
     setFormData(cleanData);
   }, [employeeQuery.data]);
 
+  const canViewSalary = employeeQuery.data?.canViewSalary === true;
   const updateEmployeeMutation = useMutation({
     mutationFn: async () => {
-      return api.put(`/admin/employees/${id}`, formData);
+      const payload = {...formData};
+      if (!canViewSalary) delete payload.salary;
+      return api.put(`/admin/employees/${id}`, payload);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'employee', id] });
@@ -84,7 +87,7 @@ const AdminEmployeeEdit = () => {
     e.preventDefault();
     if (saving) return;
     const required = ["firstName","lastName","email","phone","department","position","branch","joinDate","salary","gender","maritalStatus","nationality","address","panNumber","dateOfBirth","bloodGroup","workEmail","employmentType","noticePeriod","shiftTime","workMode","weekOff","emergencyContact","emergencyPhone"];
-    if (required.some(key => !String(formData[key] ?? '').trim())) { toast.error('Please complete all required fields.'); return; }
+    if (required.filter(key => key !== 'salary' || canViewSalary).some(key => !String(formData[key] ?? '').trim())) { toast.error('Please complete all required fields.'); return; }
     setSaving(true);
     try {
       await updateEmployeeMutation.mutateAsync();
@@ -419,7 +422,7 @@ const AdminEmployeeEdit = () => {
                 required />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Monthly salary (₹) *</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Monthly salary (₹) {canViewSalary ? '*' : '(restricted)'}</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)] text-xs font-medium pointer-events-none">
                     ₹
@@ -428,10 +431,12 @@ const AdminEmployeeEdit = () => {
                     type="number"
                     step="0.01"
                     min="0" name="salary"
-                    value={formData.salary}
+                    value={canViewSalary ? (formData.salary ?? '') : ''}
+                    disabled={!canViewSalary}
+                    placeholder={canViewSalary ? '' : 'Restricted'}
                     onChange={handleChange}
                     className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] pl-8 pr-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                  required />
+                  required={canViewSalary} />
                 </div>
               </div>
             </div>

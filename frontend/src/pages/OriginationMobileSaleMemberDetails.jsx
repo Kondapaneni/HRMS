@@ -21,13 +21,13 @@ import { maskPhoneNumber } from '../utils/phoneUtils';
 const OriginationMobileSaleMemberDetails = ({ member: propMember }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { phone } = useParams();
+  const memberId = new URLSearchParams(location.search).get('id') || location.state?.member?.lead_id;
 
   // Fetch leads if propMember or location.state.member is missing
   const { data: response, isLoading: isLoadingLeads } = useQuery({
-    queryKey: ['sales', 'leads', 'member-details', phone],
+    queryKey: ['sales', 'leads', 'member-details', memberId],
     queryFn: () => getSalesLeads(),
-    enabled: !propMember && !location.state?.member
+    enabled: !propMember && !!memberId
   });
 
   const { data: appsResponse, isLoading: isLoadingApps } = useQuery({
@@ -46,19 +46,10 @@ const OriginationMobileSaleMemberDetails = ({ member: propMember }) => {
 
   const member = React.useMemo(() => {
     if (propMember) return propMember;
-    if (location.state?.member) {
-      try {
-        sessionStorage.setItem('current_sale_member', JSON.stringify(location.state.member));
-      } catch (e) {}
-      return location.state.member;
-    }
-    try {
-      const saved = sessionStorage.getItem('current_sale_member');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    if ((response?.leads || response?.data) && phone) {
-      const leads = response?.leads || response?.data || [];
-      const converted = leads.filter(l => l.status === 'Converted' && String(l.phone) === String(phone));
+    const leads = response?.leads || response?.data || [];
+    const selected = leads.find(l => String(l.id) === String(memberId) && l.status === 'Converted');
+    if (selected) {
+      const converted = leads.filter(l => l.status === 'Converted' && String(l.phone) === String(selected.phone));
       if (converted.length > 0) {
         const lead = converted[0];
         return {
@@ -74,7 +65,7 @@ const OriginationMobileSaleMemberDetails = ({ member: propMember }) => {
       }
     }
     return null;
-  }, [propMember, location.state?.member, response, phone]);
+  }, [propMember, response, memberId]);
 
   if (isLoadingLeads && !member) {
     return (

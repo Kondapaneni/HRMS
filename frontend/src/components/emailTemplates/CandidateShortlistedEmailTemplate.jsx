@@ -1,3 +1,4 @@
+import SafeEmailPreview from './SafeEmailPreview';
 import templateHtml from '../../../../backend/src/Templates/candidate_shortlisted_email.html?raw';
 
 const CandidateShortlistedEmailTemplate = () => {
@@ -9,10 +10,7 @@ const CandidateShortlistedEmailTemplate = () => {
     .replace(/{{currentYear}}/g, new Date().getFullYear());
 
   return (
-    <div 
-      className="email-template-preview"
-      dangerouslySetInnerHTML={{ __html: previewHtml }} 
-    />
+    <SafeEmailPreview html={previewHtml} />
   );
 };
 

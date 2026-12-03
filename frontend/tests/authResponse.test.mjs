@@ -32,7 +32,7 @@ const cases = [
     "missing user",
     "/login",
     {
-      "token": "token"
+      "sessionEstablished": true
     },
     false
   ],
@@ -40,7 +40,7 @@ const cases = [
     "missing flag",
     "/login",
     {
-      "token": "token",
+      "sessionEstablished": true,
       "user": {
         "id": "id",
         "email": "x@example.invalid",
@@ -66,7 +66,7 @@ const cases = [
     "valid login",
     "/login",
     {
-      "token": "token",
+      "sessionEstablished": true,
       "user": {
         "id": "id",
         "email": "x@example.invalid",
@@ -143,7 +143,7 @@ const cases = [
     "wrong candidate role",
     "/candidate/login",
     {
-      "token": "token",
+      "sessionEstablished": true,
       "user": {
         "id": "id",
         "email": "x@example.invalid",
@@ -165,4 +165,9 @@ test('email OTP requires MFA without returning an access token', () => {
 });
 test('email OTP challenge without a challenge token is rejected', () => {
  assert.throws(()=>validateAuthResponse('/auth/otp/verify',{mfaRequired:true,email:'x@example.invalid'}),/Service temporarily unavailable/);
+});
+
+test('access tokens must not appear in login responses', () => {
+ const user={id:'id',email:'x@example.invalid',role:'employee',forcePasswordChange:false};
+ assert.throws(()=>validateAuthResponse('/login',{sessionEstablished:true,token:'legacy',user}));
 });

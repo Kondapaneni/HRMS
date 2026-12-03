@@ -239,7 +239,7 @@ const EmployeeMobileMap = () => {
         setIsInsideGeofence(isInsideAny);
         setDistanceToNearest(minDistance);
       } else {
-        setIsInsideGeofence(true);
+        setIsInsideGeofence(false);
       }
     };
 

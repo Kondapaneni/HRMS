@@ -272,14 +272,14 @@ const AdminEmployeeView = () => {
 
         {/* Action Buttons */}
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-          <Button
+          {data.canViewSalary && <Button
             variant="secondary"
             onClick={openPromoteModal}
             className="h-9 px-4 rounded-full font-medium text-xs justify-center"
           >
             <TrendingUp size={14} className="text-[#1F9D55]" />
             <span>Promote employee</span>
-          </Button>
+          </Button>}
           <Button
             variant="primary"
             onClick={() => navigate(`/admin/employees/${id}/edit`)}

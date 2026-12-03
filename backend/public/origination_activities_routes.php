@@ -214,11 +214,11 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
         } catch (\PDOException $e) {
-            error_log("Database error fetching activities: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Database error while fetching activities']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         } catch (\Exception $e) {
-            error_log("Error fetching activities: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching activities']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
@@ -392,11 +392,11 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
 
         } catch (\PDOException $e) {
-            error_log("Database error creating activity: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Database error while scheduling activity']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         } catch (\Exception $e) {
-            error_log("Error creating activity: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'An error occurred while scheduling activity']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
@@ -518,12 +518,12 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
 
         } catch (\PDOException $e) {
             if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-            error_log("Database error reassigning activity: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Database error while reassigning activity']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         } catch (\Exception $e) {
             if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-            error_log("Error reassigning activity: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'An error occurred while reassigning activity']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
@@ -614,11 +614,11 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
         } catch (\PDOException $e) {
-            error_log("Database error updating activity status: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Database error while updating status']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         } catch (\Exception $e) {
-            error_log("Error updating activity status: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'An error occurred while updating status']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }

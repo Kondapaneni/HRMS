@@ -76,10 +76,10 @@ export default function MfaSecurityCard() {
   const confirmSetupMutation = useMutation({
     mutationFn: async (code) => {
       const res = await api.post('/mfa/confirm', { code });
+      if (res.data?.sessionEstablished !== true) throw new Error('Secure session unavailable. Please sign in again.');
       return res.data;
     },
     onSuccess: (data) => {
-      if (typeof data.token === 'string' && data.token) localStorage.setItem('token',data.token);
       setBackupCodes(data.backupCodes || []);
       setSetupStep(3);
       queryClient.invalidateQueries(['mfa', 'status']);

@@ -1,3 +1,4 @@
+import SafeEmailPreview from './SafeEmailPreview';
 import React from 'react';
 import templateHtml from '../../../../backend/src/Templates/assessment_assigned_email.html?raw';
 
@@ -12,7 +13,7 @@ const AssessmentAssignedEmailTemplate = () => {
     .replace(/\{\{assessmentLink\}\}/g, '#')
     .replace(/\{\{currentYear\}\}/g, new Date().getFullYear());
 
-  return <div dangerouslySetInnerHTML={{ __html: htmlContent }} />;
+  return <SafeEmailPreview html={htmlContent} />;
 };
 
 export default AssessmentAssignedEmailTemplate;

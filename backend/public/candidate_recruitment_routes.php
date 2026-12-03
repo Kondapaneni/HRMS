@@ -28,7 +28,7 @@ $app->get('/api/candidate/profile', function (Request $request, Response $respon
         $response->getBody()->write(json_encode(['profile' => $profile ?: null]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
@@ -171,7 +171,7 @@ $app->put('/api/candidate/profile/documents-seen', function (Request $request, R
         $response->getBody()->write(json_encode(['message' => 'Documents tab seen timestamp updated']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
@@ -191,7 +191,7 @@ $app->get('/api/candidate/documents', function (Request $request, Response $resp
         $response->getBody()->write(json_encode(['documents' => $documents]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
@@ -339,7 +339,7 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
@@ -416,7 +416,7 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
@@ -490,14 +490,14 @@ $app->post('/api/candidate/applications', function (Request $request, Response $
             
             $body = str_replace(
                 ['{{firstName}}', '{{jobTitle}}', '{{dashboardLink}}', '{{currentYear}}'],
-                [$user['firstName'] ?? 'Candidate', $job['title'] ?? 'Job', $dashboardLink, date('Y')],
+                [htmlspecialchars($user['firstName'] ?? 'Candidate', ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'), htmlspecialchars($job['title'] ?? 'Job',ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'), htmlspecialchars($dashboardLink,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'), date('Y')],
                 $body
             );
         } else {
-            $body = "Thank you for applying for the " . ($job['title'] ?? 'Job') . " position. We have received your application.";
+            $body = "Thank you for applying for the " . htmlspecialchars($job['title'] ?? 'Job',ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8') . " position. We have received your application.";
         }
 
-        $subject = 'Application Received Successfully - ' . ($job['title'] ?? 'Position');
+        $subject = 'Application Received Successfully - ' . str_replace(["\r","\n"],' ',($job['title'] ?? 'Position'));
         
         $stmtQueue = $conn->prepare('INSERT INTO email_queue (to_email, subject, body) VALUES (?, ?, ?)');
         $stmtQueue->execute([$user['email'], $subject, $body]);

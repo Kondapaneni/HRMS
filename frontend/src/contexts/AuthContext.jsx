@@ -7,14 +7,6 @@ import SplashScreen from '../components/SplashScreen';
 
 const AuthContext = createContext({});
 
-const PUBLIC_ROUTES = [
-  '/',
-  '/candidate/login',
-  '/candidate/activate',
-  '/forgot-password',
-  '/reset-password',
-];
-
 export const AuthProvider = ({ children }) => {
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -23,26 +15,28 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
-  const fetchInProgress = useRef(false);
+  const fetchInProgress = useRef(null);
+  const clearLegacyStorage = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE');
+    for (const key of ['current_loan_lead','current_sale_lead','current_loan_member','current_sale_member']) sessionStorage.removeItem(key);
+  };
 
-  const fetchProfile = useCallback(async () => {
-    if (fetchInProgress.current) return;
-    
-    fetchInProgress.current = true;
+  const fetchProfile = useCallback(() => {
+    if (fetchInProgress.current) return fetchInProgress.current;
+    const task = async () => {
     setProfileLoading(true);
     try {
-      if (!localStorage.getItem('token')) {
-        throw new Error('No token found');
-      }
       const response = await api.get('/me');
       const profileData = validateAuthResponse('/me', response.data);
       setProfile(profileData);
       setUser({ email: profileData.email, id: profileData.id });
       return true;
     } catch (error) {
-      if (error.message === 'No token found' || (error.response && (error.response.status === 401 || error.response.status === 403))) {
+      if ((error.response && (error.response.status === 401 || error.response.status === 403))) {
         // User is simply not logged in or session expired
-        localStorage.removeItem('token');
+        await queryClient.cancelQueries();
+        queryClient.clear();
         setProfile(null);
         setUser(null);
       } else {
@@ -51,32 +45,19 @@ export const AuthProvider = ({ children }) => {
       return false;
     } finally {
       setProfileLoading(false);
-      fetchInProgress.current = false;
+      fetchInProgress.current = null;
     }
-  }, []);
+    };
+    fetchInProgress.current = task();
+    return fetchInProgress.current;
+  }, [queryClient]);
 
   useEffect(() => {
     if (isInitialized) return;
 
-    // Check if the current route is exactly a public route
-    const isPublicRoute = PUBLIC_ROUTES.includes(location.pathname);
-    const hasToken = !!localStorage.getItem('token');
-
-    if (isPublicRoute && !hasToken) {
-      // Don't fetch on public routes if no token exists, finish initialization immediately
-      setLoading(false);
-      setIsInitialized(true);
-      return;
-    }
-
-    // On protected routes or if returning with a token, fetch profile with minimum 1200ms splash delay
+    // Remove legacy browser-stored credentials and recover the HttpOnly session via /me.
+    clearLegacyStorage();
     const initializeAuth = async () => {
-      if (!hasToken) {
-        setLoading(false);
-        setIsInitialized(true);
-        return;
-      }
-
       const startTime = Date.now();
       
       await fetchProfile();
@@ -96,10 +77,11 @@ export const AuthProvider = ({ children }) => {
   }, [fetchProfile, isInitialized, location.pathname]);
 
   const completeSignIn = async (data, endpoint) => {
-    const { token, user: userData } = validateAuthResponse(endpoint, data);
-    localStorage.setItem('token', token);
+    const { user: userData } = validateAuthResponse(endpoint, data);
+    await queryClient.cancelQueries();
+    queryClient.clear();
     if (!(await fetchProfile())) {
-      localStorage.removeItem('token');
+      try { await api.post('/logout'); } catch { /* no usable session */ }
       setUser(null);
       setProfile(null);
       throw new Error(SERVICE_MESSAGE);
@@ -141,12 +123,15 @@ export const AuthProvider = ({ children }) => {
     try {
       await api.post('/logout');
     } catch (err) {
-      console.error('Logout error', err);
+      // Do not claim sign-out if the server could not revoke the HttpOnly session.
+      if (err.response?.status !== 401) throw err;
     }
-    localStorage.removeItem('token');
+    clearLegacyStorage();
     setProfile(null);
     setUser(null);
+    await queryClient.cancelQueries();
     queryClient.clear();
+    try { if ('caches' in window) await Promise.all((await caches.keys()).map(key=>caches.delete(key))); } catch { /* Browser cache unavailable */ }
   };
 
   const value = {
