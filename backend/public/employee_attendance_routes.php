@@ -95,10 +95,15 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     try {
         $conn->beginTransaction();
 
-        // Fetch employee's shift details
-        $stmtEmp = $conn->prepare('SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ?');
-        $stmtEmp->execute([$decodedToken->id]);
+        // An invitation can be accepted before employment starts, but attendance cannot.
+        $stmtEmp = $conn->prepare('SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ? AND e."joinDate" IS NOT NULL AND CAST(e."joinDate" AS DATE) <= CAST(? AS DATE)');
+        $stmtEmp->execute([$decodedToken->id, $today]);
         $empShift = $stmtEmp->fetch(PDO::FETCH_ASSOC);
+        if (!$empShift) {
+            $conn->rollBack();
+            $response->getBody()->write(json_encode(['error' => 'Attendance is available from your joining date.']));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus(422);
+        }
 
         $shiftStartTime = $empShift && !empty($empShift['startTime']) ? $empShift['startTime'] : null;
         $shiftEndTime = $empShift && !empty($empShift['endTime']) ? $empShift['endTime'] : null;
