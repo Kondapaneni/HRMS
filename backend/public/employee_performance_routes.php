@@ -35,7 +35,7 @@ $app->get('/api/employee/performance', function (Request $request, Response $res
     $periodEnd = $months[count($months) - 1]['end'];
 
     // Get company holidays
-    $holStmt = $conn->query('SELECT "holidayDate" FROM company_holidays WHERE "isActive" = true');
+    $holStmt = $conn->query('SELECT "holidayDate" FROM company_holidays WHERE "isActive" = 1');
     $holidaysRows = $holStmt->fetchAll(PDO::FETCH_ASSOC);
     $holidays = [];
     foreach ($holidaysRows as $h) {
