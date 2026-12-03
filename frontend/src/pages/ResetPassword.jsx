@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, RefreshCw, ArrowLeft } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import AuthLayout from '../components/AuthLayout';
@@ -15,16 +15,11 @@ const ResetPassword = () => {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState('');
 
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const isInvitation = searchParams.get('invite') === '1';
 
-  useEffect(() => {
-    if (!token) {
-      setError('No token provided. Please use the link sent to your email.');
-    }
-  }, [token]);
+  const displayedError = !token ? 'No token provided. Please use the link sent to your email.' : error;
 
   const passwordRequirements = [
     { id: 'length', text: 'At least 8 characters', regex: /.{8,}/ },
@@ -126,7 +121,7 @@ const ResetPassword = () => {
 
             {/* Error alert */}
             <AnimatePresence>
-              {error && (
+              {displayedError && (
                 <motion.div
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -134,7 +129,7 @@ const ResetPassword = () => {
                   className="mb-5 p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5 shadow-2xs font-medium"
                 >
                   <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-500" />
-                  <span>{error}</span>
+                  <span>{displayedError}</span>
                 </motion.div>
               )}
             </AnimatePresence>

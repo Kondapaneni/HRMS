@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, AlertCircle, LogOut, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -17,9 +17,8 @@ const ChangePassword = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const navigate = useNavigate();
-  const { profile, fetchProfile, signOut } = useAuth();
+  const { profile, signOut } = useAuth();
 
-  const ADMIN_ROLES = ['admin'];
 
   const passwordRequirements = [
     { id: 'length', text: 'At least 8 characters', regex: /.{8,}/ },

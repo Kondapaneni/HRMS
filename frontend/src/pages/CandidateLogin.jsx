@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Eye,
@@ -7,7 +7,7 @@ import {
   CheckCircle2,
   RefreshCw
 } from 'lucide-react';
-import { useNavigate, Link, Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { validateAuthResponse } from '../api/authResponse';
@@ -29,7 +29,6 @@ const CandidateLogin = () => {
     password: ''
   });
 
-  const navigate = useNavigate();
   const { user, profile } = useAuth();
 
   useEffect(() => {

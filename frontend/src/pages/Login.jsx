@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Eye, 
@@ -6,10 +6,7 @@ import {
   AlertCircle, 
   CheckCircle2, 
   ArrowLeft, 
-  RefreshCw, 
-  KeyRound,
-  ShieldCheck,
-  Shield
+  RefreshCw
 } from 'lucide-react';
 import { useNavigate, Navigate, Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
@@ -84,7 +81,7 @@ const Login = () => {
     };
   }, [loginMethod]);
 
-  const { user, profile, profileLoading, signIn, verifyMfa, sendLoginOtp, signInWithOtp, signOut } = useAuth();
+  const { user, profile, profileLoading, signIn, verifyMfa, sendLoginOtp, signInWithOtp } = useAuth();
   const ADMIN_ROLES = ['admin'];
 
   // Redirect if already authenticated
