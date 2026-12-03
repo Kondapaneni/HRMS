@@ -473,7 +473,7 @@ $app->get('/api/news', function (Request $request, Response $response, $args) {
     $stmt = $conn->query('SELECT news_headlines, maintenance_mode, maintenance_message FROM global_settings ORDER BY id ASC LIMIT 1');
     $settings = $stmt->fetch(PDO::FETCH_ASSOC);
     $headlines = isset($settings['news_headlines']) ? json_decode($settings['news_headlines'], true) : [];
-    $maintenanceMode = isset($settings['maintenance_mode']) && $settings['maintenance_mode'] ? true : false;
+    $maintenanceMode = \App\Middleware\AuthMiddleware::maintenanceEnabled($settings['maintenance_mode'] ?? false);
     $maintenanceMessage = $settings['maintenance_message'] ?? '';
     
     $response->getBody()->write(json_encode([

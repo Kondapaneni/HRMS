@@ -1,5 +1,4 @@
 import api from '../api/axios';
-import { supabase } from '../lib/supabase';
 import { getBranchOperationsReceivedAt } from '../utils/branchOperationsApplicationReadState';
 
 /**
@@ -200,20 +199,13 @@ export const updateBranchLoanApplication = async (appId, formData, loanType) => 
 };
 
 /**
- * Fetches all company branches from the Supabase branches table.
+ * Fetches company branches through the authenticated HRMS API.
  * @returns {Promise<Array>} List of { id, name }
  */
 export const getBranches = async () => {
   try {
-    const { data, error } = await supabase
-      .from('branches')
-      .select('id, name')
-      .order('name');
-    if (error) {
-      console.warn('Could not fetch branches from Supabase:', error);
-      return [];
-    }
-    return data || [];
+    const { data } = await api.get('/branches');
+    return [...(data.branches || [])].sort((a,b) => String(a.name).localeCompare(String(b.name)));
   } catch (e) {
     console.warn('Error fetching branches:', e);
     return [];

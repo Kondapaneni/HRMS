@@ -25,5 +25,10 @@ jobs:
       - name: Verify npm lockfile
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Audit backend dependencies
+        run: docker run --rm -v "$PWD/backend:/app:ro" -w /app composer:2 composer audit --locked --no-interaction
       - name: Build and run existing regression suites
         run: docker build --tag hrms-validation .

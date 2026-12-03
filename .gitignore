@@ -10,4 +10,12 @@ build/
 ngrok.log
 *.zip
 *.apk
-!frontend/public/downloads/*.apk
+
+*.log
+chat_backup/
+**/scratch_queries.txt
+*.sql.dump
+*.dump
+*.bak
+*.pem
+*.key

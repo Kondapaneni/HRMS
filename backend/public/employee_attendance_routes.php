@@ -294,7 +294,7 @@ $app->get('/api/employee/geofences', function (Request $request, Response $respo
         $stmt = $conn->query('SELECT id, name, latitude, longitude, radius FROM geofences ORDER BY id ASC');
         $geofences = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
-        $apiKey = $_ENV['GOOGLE_GEOCODING_API_KEY'] ?? '';
+        $apiKey = \App\Utils\MapsBrowserKey::value();
         
         $stmtEmp = $conn->prepare('SELECT "geoFenceEnabled" FROM employee WHERE "userId" = ?');
         $stmtEmp->execute([$decodedToken->id]);

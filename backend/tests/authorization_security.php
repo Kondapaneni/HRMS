@@ -44,7 +44,7 @@ namespace {
             if (str_contains($q,'FROM auth_sessions s JOIN users')) {
                 $this->result=($p[1]===$d->uid && $p[4]===$d->role)?1:false;
             } elseif (str_contains($q,'FROM users WHERE id = ?') && str_contains($q,'mfa_configured')) {
-                $this->result=['email'=>'test@example.invalid','role'=>$d->role,'isActive'=>true,'forcePasswordChange'=>false,'mfa_configured'=>false];
+                $this->result=['email'=>'test@example.invalid','role'=>$d->role,'isActive'=>true,'forcePasswordChange'=>false,'mfa_configured'=>false,'maintenance_mode'=>'false'];
             } elseif (preg_match('/SELECT "([^"]+)" FROM (?:public\.)?user_feature_access/',$q,$m)) {
                 $value=$d->features[$m[1]]??false;
                 $this->result=str_contains($q,'FROM public.')?$value:[$m[1]=>$value];

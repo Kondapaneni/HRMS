@@ -534,6 +534,14 @@ $app->get('/api/admin/candidate-profiles', function (Request $request, Response 
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 // Fetch candidate documents for Admin
+$app->get('/api/admin/recruitment/pending-documents-count', function (Request $request, Response $response) {
+    $conn = (new Database())->getConnection();
+    $stmt = $conn->prepare("SELECT count(*) FROM public.candidate_documents WHERE status = ?");
+    $stmt->execute(['pending']);
+    $response->getBody()->write(json_encode(['count'=>(int)$stmt->fetchColumn()]));
+    return $response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store');
+})->add(new AuthMiddleware(['admin']));
+
 $app->get('/api/admin/candidate-documents', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();

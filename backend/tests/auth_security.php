@@ -29,7 +29,7 @@ namespace {
         public bool $feature=false;
         public ?int $step=null;
         public function __construct() {
-            $this->identity=['email'=>'test@example.invalid','role'=>'employee','isActive'=>true,'forcePasswordChange'=>false,'mfa_configured'=>false,'auth_version'=>'1'];
+            $this->identity=['email'=>'test@example.invalid','role'=>'employee','isActive'=>true,'forcePasswordChange'=>false,'mfa_configured'=>false,'maintenance_mode'=>'false','auth_version'=>'1'];
         }
         public function prepare(string $query, array $options=[]): PDOStatement|false { return new TestStatement($this,$query); }
     }
@@ -102,6 +102,12 @@ namespace {
     check(callGuard(new AuthMiddleware(),token($claims))===[401,0],'MFA required but not completed');
     check(callGuard(new AuthMiddleware(),token(array_replace($claims,['mfa'=>true])))===[200,1],'MFA completed session accepted');
     $db->identity['mfa_configured']=false;
+    $db->identity['maintenance_mode']='true';
+    check(callGuard(new AuthMiddleware(['employee']),token($claims),'/api/employee/profile')===[503,0],'maintenance blocks employee API');
+    check(callGuard(new AuthMiddleware(),token($claims),'/api/me')===[200,1],'maintenance allows identity');
+    check(callGuard(new AuthMiddleware(),token($claims),'/api/logout')===[200,1],'maintenance allows logout');
+    $db->identity['maintenance_mode']='false';
+    check(callGuard(new AuthMiddleware([],'unknownFeature'),token($claims),'/api/test')===[403,0],'unknown feature rejected');
     $db->identity['forcePasswordChange']=true;
     check(callGuard(new AuthMiddleware(),token($claims),'/api/admin/reports')===[403,0],'mandatory password update enforced');
     check(callGuard(new AuthMiddleware(),token($claims),'/api/change-password')===[200,1],'password change remains available');

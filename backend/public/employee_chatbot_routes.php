@@ -477,37 +477,27 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
         $contextText .= "- Assigned Training Videos: " . count($userVideos) . " total, {$completedVids} completed.\n";
     }
 
-    // Try Gemini API first if configured
-    $geminiApiKey = $_ENV['GEMINI_API_KEY'] ?? $_SERVER['GEMINI_API_KEY'] ?? getenv('GEMINI_API_KEY') ?? '';
-    $aiResponseText = null;
-
-    if (!empty($geminiApiKey)) {
-        $aiResponseText = callGeminiAssistant($geminiApiKey, $contextText, $message, $history);
-    }
-
-    // If Gemini wasn't called or failed, fall back to our rich local rule-based intent engine
-    if (empty($aiResponseText)) {
-        $aiResponseText = fallbackLocalRuleEngine(
-            $message,
-            $employee,
-            $fullName,
-            $paidRemaining,
-            $paidTotal,
-            $paidUsed,
-            $unpaidUsed,
-            $recentLeaves,
-            $todayAtt,
-            $monthPresent,
-            $monthTotalHours,
-            $monthLateCount,
-            $latestPayslip,
-            $assignedAssets,
-            $upcomingHolidays,
-            $managerName,
-            $resolvedBranch,
-            $businessAppsData
-        );
-    }
+    // Keep all employee records, messages and history on the application server.
+    $aiResponseText = fallbackLocalRuleEngine(
+        $message,
+        $employee,
+        $fullName,
+        $paidRemaining,
+        $paidTotal,
+        $paidUsed,
+        $unpaidUsed,
+        $recentLeaves,
+        $todayAtt,
+        $monthPresent,
+        $monthTotalHours,
+        $monthLateCount,
+        $latestPayslip,
+        $assignedAssets,
+        $upcomingHolidays,
+        $managerName,
+        $resolvedBranch,
+        $businessAppsData
+    );
 
     // Dynamic suggested follow-up chips based on permissions
     $suggestedActions = [
@@ -536,102 +526,6 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
     ]));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 })->add(new AuthMiddleware(['employee']));
-
-/**
- * Call Gemini models with prompt grounding and multi-model fallback
- */
-function callGeminiAssistant($apiKey, $contextText, $userMessage, array $history = []) {
-    $models = [
-        'gemini-3.5-flash-lite',
-        'gemini-3.6-flash',
-        'gemini-3.1-flash-lite',
-        'gemini-3.8-flash'
-    ];
-
-    $systemInstruction = "You are the Acme HRMS AI Assistant. You are currently chatting with the logged-in employee inside their corporate portal.
-
-CORE SCOPE & SELF DATA INSTRUCTION:
-- You answer all questions regarding THIS authenticated employee's data only.
-- When they ask about themselves (such as \"what is my name\", \"who am I\", \"what is my employee ID\", \"what is my email\", \"what is my phone number\", \"what is my designation / role\", \"what is my department\", \"who is my manager\", \"what branch do I work in\", \"what is my shift / week off\", \"what is my salary\", \"how many leaves do I have\", \"what is my attendance today\", \"what hardware/laptop is assigned to me\", etc.), answer immediately, directly, and accurately using the employee data provided below.
-
-STRICT PRIVACY & DATA ISOLATION (THIS EMPLOYEE ONLY):
-- You ONLY have authorization to answer questions about THIS authenticated employee.
-- Under NO circumstances disclose, speculate, or answer questions about other employees (e.g., if asked \"what is Rahul's salary?\", \"tell me about John\", \"show all employees\", etc., politely refuse). State: \"For data security and confidentiality, I can only provide information directly concerning your own employee records.\"
-- CRITICAL: Never display or mention database UUIDs, technical codes, internal hash IDs, or \"branch code\" (e.g. 55b41227-9025-4204-9088-e1762f3096e0). Always use friendly human-readable names (e.g. for branch, simply state the branch name such as 'Corporate Office'). Do NOT refer to it as a 'branch code' or output any alphanumeric IDs.
-- CRITICAL FORMATTING RULE: Do NOT include any emojis, emoticons, or symbol icons in your responses. Keep headers, lists, and status indicators purely textual, professional, and clean.
-- BUSINESS APPS ACCESS PERMISSIONS:
-  * When the employee inquires about Business Apps (Loan Origination, Sales Origination, Branch Operations, Assessments, Training Videos):
-    - If the feature is ENABLED / Access Granted for them, give comprehensive answers, status breakdowns, counts, and recent records strictly from the data provided in their context.
-    - If the feature is DISABLED / No Access, politely inform them that their user account does not currently have permission to access that business app, and advise them to contact an administrator if they require access.
-    - If asked \"what business apps do I have access to\" or \"my apps\", summarize the apps they have permission for.
-- Be concise, professional, friendly, and structured. Use markdown formatting (bold text, bullet points, numbers) for readability.
-- If the employee asks how to take an action (e.g. apply for leave, punch attendance, download payslip, claim expense, view business apps), guide them to the appropriate portal page (e.g. Leaves > Apply Leave, Attendance punch button, Payroll > Download Payslip, Business Apps section in sidebar).
-
-" . $contextText;
-
-    $payload = [
-        "system_instruction" => [
-            "parts" => [["text" => $systemInstruction]]
-        ],
-        "contents" => []
-    ];
-
-    // Append history (last 6 turns max to keep token cost low and latency fast)
-    $slicedHistory = array_slice($history, -6);
-    foreach ($slicedHistory as $h) {
-        $role = ($h['role'] ?? '') === 'user' ? 'user' : 'model';
-        $text = trim($h['content'] ?? '');
-        if (!empty($text)) {
-            $payload['contents'][] = [
-                "role" => $role,
-                "parts" => [["text" => $text]]
-            ];
-        }
-    }
-
-    // Current user message
-    $payload['contents'][] = [
-        "role" => "user",
-        "parts" => [["text" => $userMessage]]
-    ];
-
-    $jsonPayload = json_encode($payload);
-
-    foreach ($models as $modelName) {
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$modelName}:generateContent?key=" . $apiKey;
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonPayload);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            "Content-Type: application/json",
-            "x-goog-api-key: " . $apiKey
-        ]);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 8);
-
-        $raw = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode === 200 && !empty($raw)) {
-            $res = json_decode($raw, true);
-            $parts = $res['candidates'][0]['content']['parts'] ?? [];
-            $textParts = [];
-            foreach ($parts as $p) {
-                if (!empty($p['text']) && empty($p['thought'])) {
-                    $textParts[] = $p['text'];
-                }
-            }
-            if (!empty($textParts)) {
-                return trim(implode("\n", $textParts));
-            }
-        }
-    }
-
-    return null;
-}
 
 /**
  * Built-in fallback intent and rule engine for offline or API limit scenarios
