@@ -61,8 +61,8 @@ $app->post('/api/candidate/register', function (Request $request, Response $resp
     $activationToken = bin2hex(random_bytes(32));
     
     $stmt = $conn->prepare('
-        INSERT INTO users ("firstName", "lastName", email, password, role, "isActive", reset_token) 
-        VALUES (:first, :last, :email, :pass, :role, :active, :token)
+        INSERT INTO users ("firstName", "lastName", email, password, role, "isActive", activation_token_hash, activation_expires_at) 
+        VALUES (:first, :last, :email, :pass, :role, :active, :token, now()+interval \'24 hours\')
         RETURNING id
     ');
     
@@ -73,7 +73,7 @@ $app->post('/api/candidate/register', function (Request $request, Response $resp
         'pass' => $passwordHash,
         'role' => 'candidate',
         'active' => 'false', // Requires email confirmation
-        'token' => $activationToken // Repurposing reset_token for activation to avoid schema changes
+        'token' => hash('sha256',$activationToken)
     ]);
 
     $userId = $stmt->fetchColumn();
@@ -120,17 +120,12 @@ $app->post('/api/candidate/activate', function (Request $request, Response $resp
     $db = new Database();
     $conn = $db->getConnection();
 
-    $stmt = $conn->prepare("SELECT id FROM users WHERE reset_token = :token AND role = 'candidate'");
-    $stmt->execute(['token' => $token]);
-    $user = $stmt->fetch();
-
-    if (!$user) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid or expired activation token']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    $stmt=$conn->prepare('UPDATE users SET "isActive"=true, activation_token_hash=NULL,activation_expires_at=NULL WHERE activation_token_hash=? AND activation_expires_at>now() AND role=? AND "isActive"=false RETURNING id');
+    $stmt->execute([hash('sha256',(string)$token),'candidate']);
+    if (!$stmt->fetchColumn()) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid or expired activation token']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
     }
-
-    $updateStmt = $conn->prepare("UPDATE users SET \"isActive\" = 'true', reset_token = NULL WHERE id = :id");
-    $updateStmt->execute(['id' => $user['id']]);
 
     $response->getBody()->write(json_encode(['message' => 'Account activated successfully! You can now sign in.']));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
@@ -158,7 +153,7 @@ $app->post('/api/candidate/login', function (Request $request, Response $respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
 
-    $stmt = $conn->prepare('SELECT id, email, password, "firstName", "lastName", role, department, position, "isActive", "forcePasswordChange" FROM users WHERE email = ? AND role = \'candidate\'');
+    $stmt = $conn->prepare('SELECT id, email, password, "firstName", "lastName", role, department, position, "isActive", "forcePasswordChange",auth_version FROM users WHERE email = ? AND role = \'candidate\'');
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
@@ -170,17 +165,14 @@ $app->post('/api/candidate/login', function (Request $request, Response $respons
             return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
         }
         
-        $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?? '';
-        $payload = [
-            'iss' => 'acme_hrms',
-            'iat' => time(),
-            'exp' => time() + (60 * 60 * 24), // 24 hours for candidate
-            'id' => $user['id'],
-            'email' => $user['email'],
-            'role' => $user['role']
-        ];
-        
-        $jwt = JWT::encode($payload, $secret, 'HS256');
+        $mfaCheck=$conn->prepare('SELECT 1 FROM mfa_secrets WHERE user_id=? AND confirmed=true');
+        $mfaCheck->execute([$user['id']]);
+        if ($mfaCheck->fetchColumn()) {
+            $response->getBody()->write(json_encode(['error'=>'Use the main sign-in page to complete MFA.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(403);
+        }
+        $jwt = \App\Utils\SessionSecurity::issue($conn,$user,1440);
+        unset($user['auth_version']);
         unset($user['password']);
 
         $response->getBody()->write(json_encode([

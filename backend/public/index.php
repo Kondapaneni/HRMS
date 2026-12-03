@@ -203,7 +203,7 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
     }
 
     $stmt = $conn->prepare('
-        SELECT u.id, u.email, u.password, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference", u."mfaEnabled"
+        SELECT u.id, u.email, u.password, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference", u."mfaEnabled", u.auth_version
         FROM users u
         WHERE u.email = ?
     ');
@@ -224,16 +224,7 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
             $hasConfirmedMfa = (bool)$mfaStmt->fetchColumn();
 
             if ($hasConfirmedMfa) {
-                $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?? '';
-                $mfaPayload = [
-                    'iss' => 'acme_hrms',
-                    'iat' => time(),
-                    'exp' => time() + 300, // 5 minutes
-                    'type' => 'mfa_pending',
-                    'id' => $user['id'],
-                    'email' => $user['email']
-                ];
-                $mfaToken = JWT::encode($mfaPayload, $secret, 'HS256');
+                $mfaToken = \App\Utils\SessionSecurity::issue($conn,$user,5,false,true);
 
                 $response->getBody()->write(json_encode([
                     'mfaRequired' => true,
@@ -246,18 +237,8 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
             }
         }
         
-        $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?? '';
-        
-        $payload = [
-            'iss' => 'acme_hrms',
-            'iat' => time(),
-            'exp' => ($sessionTimeout === 'never') ? time() + (60 * 60 * 24 * 365 * 10) : time() + ((int)$sessionTimeout * 60), // Dynamic expiration
-            'id' => $user['id'],
-            'email' => $user['email'],
-            'role' => $user['role']
-        ];
-        
-        $jwt = JWT::encode($payload, $secret, 'HS256');
+        $jwt = \App\Utils\SessionSecurity::issue($conn,$user,$sessionTimeout);
+        unset($user['auth_version']);
 
         unset($user['password']); // Don't return password hash
 
@@ -402,7 +383,7 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     }
 
     $stmt = $conn->prepare('
-        SELECT u.id, u.email, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference", u.otp_code, u.otp_expires_at
+        SELECT u.id, u.email, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference", u.otp_code, u.otp_expires_at, u.auth_version
         FROM users u
         WHERE LOWER(u.email) = LOWER(?)
     ');
@@ -440,8 +421,8 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     }
 
     // OTP matched! Clear OTP immediately
-    $clearStmt = $conn->prepare('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ? AND otp_code = ? AND otp_expires_at > CURRENT_TIMESTAMP AND "isActive" = true');
-    $clearStmt->execute([$user['id'], $otp]);
+    $clearStmt = $conn->prepare('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ? AND otp_code = ? AND otp_expires_at > CURRENT_TIMESTAMP AND "isActive" = true AND auth_version = ?');
+    $clearStmt->execute([$user['id'], $otp,$user['auth_version']]);
     if ($clearStmt->rowCount() !== 1) {
         $response->getBody()->write(json_encode(['error'=>'Invalid or expired verification code.']));
         return $response->withHeader('Content-Type','application/json')->withStatus(401);
@@ -449,9 +430,7 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     $mfaStmt = $conn->prepare('SELECT 1 FROM mfa_secrets WHERE user_id = ? AND confirmed = true');
     $mfaStmt->execute([$user['id']]);
     if ($mfaStmt->fetchColumn()) {
-        $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?? '';
-        $pending = JWT::encode(['iss'=>'acme_hrms','iat'=>time(),'exp'=>time()+300,
-            'type'=>'mfa_pending','id'=>$user['id'],'email'=>$user['email']],$secret,'HS256');
+        $pending = \App\Utils\SessionSecurity::issue($conn,$user,5,false,true);
         $response->getBody()->write(json_encode(['mfaRequired'=>true,'mfaToken'=>$pending,'email'=>$user['email']]));
         return $response->withHeader('Content-Type','application/json')->withStatus(200);
     }
@@ -461,18 +440,8 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     $settings = $settingsStmt->fetch(PDO::FETCH_ASSOC);
     $sessionTimeout = $settings['session_timeout'] ?? '30';
 
-    $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?? '';
-
-    $payload = [
-        'iss' => 'acme_hrms',
-        'iat' => time(),
-        'exp' => ($sessionTimeout === 'never') ? time() + (60 * 60 * 24 * 365 * 10) : time() + ((int)$sessionTimeout * 60),
-        'id' => $user['id'],
-        'email' => $user['email'],
-        'role' => $user['role']
-    ];
-
-    $jwt = JWT::encode($payload, $secret, 'HS256');
+    $jwt = \App\Utils\SessionSecurity::issue($conn,$user,$sessionTimeout);
+    unset($user['auth_version']);
 
     unset($user['otp_code'], $user['otp_expires_at']);
 
@@ -507,11 +476,15 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
 });
 
 $app->post('/api/logout', function (Request $request, Response $response, $args) {
+    $token=$request->getAttribute('user');
+    $conn=(new Database())->getConnection();
+    $stmt=$conn->prepare('UPDATE auth_sessions SET revoked_at=now() WHERE token_id=? AND user_id=? AND revoked_at IS NULL');
+    $stmt->execute([$token->jti,$token->id]);
     $response->getBody()->write(json_encode(['message' => 'Logged out']));
     return $response
         ->withHeader('Content-Type', 'application/json')
         ->withStatus(200);
-});
+})->add(new AuthMiddleware());
 
 // Get global news headlines & maintenance status (Public)
 $app->get('/api/news', function (Request $request, Response $response, $args) {
@@ -640,10 +613,22 @@ $app->put('/api/change-password', function (Request $request, Response $response
     $conn = $db->getConnection();
     
     try {
+        $check=$conn->prepare('SELECT password,"forcePasswordChange" FROM users WHERE id=?');
+        $check->execute([$decodedToken->id]);
+        $current=$check->fetch(PDO::FETCH_ASSOC);
+        if (!$current || (!in_array($current['forcePasswordChange'],[true,1,'1','t','true'],true) &&
+            !password_verify((string)($data['currentPassword'] ?? ''),$current['password']))) {
+            $response->getBody()->write(json_encode(['error'=>'Current password is required.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(400);
+        }
         $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
         
-        $stmt = $conn->prepare('UPDATE users SET password = ?, "forcePasswordChange" = false WHERE id = ?');
-        $stmt->execute([$hashedPassword, $decodedToken->id]);
+        $stmt = $conn->prepare('UPDATE users SET password = ?, "forcePasswordChange" = false WHERE id = ? AND auth_version = ?');
+        $stmt->execute([$hashedPassword, $decodedToken->id,$decodedToken->ver]);
+        if ($stmt->rowCount() !== 1) {
+            $response->getBody()->write(json_encode(['error'=>'Session changed. Sign in again.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(401);
+        }
         
         $userStmt = $conn->prepare('SELECT role FROM users WHERE id = ?');
         $userStmt->execute([$decodedToken->id]);
@@ -734,7 +719,7 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
     RateLimiter::recordAttempt($conn, $ip, $action);
 
     // Check if user exists
-    $stmt = $conn->prepare('SELECT id, "firstName", "lastName" FROM users WHERE email = :email');
+    $stmt = $conn->prepare('SELECT id, "firstName", "lastName" FROM users WHERE email = :email AND "isActive" = true');
     $stmt->execute(['email' => $email]);
     $user = $stmt->fetch();
 
@@ -795,7 +780,7 @@ $app->post('/api/reset-password', function (Request $request, Response $response
     $conn = $db->getConnection();
 
     // Find valid token
-    $stmt = $conn->prepare("SELECT id, role FROM users WHERE reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP");
+    $stmt = $conn->prepare("SELECT id, role FROM users WHERE reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP AND \"isActive\" = true");
     $stmt->execute(['token' => $token]);
     $user = $stmt->fetch();
 
@@ -813,7 +798,7 @@ $app->post('/api/reset-password', function (Request $request, Response $response
     $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
 
     // Update password and clear token
-    $updateStmt = $conn->prepare("UPDATE users SET password = :hash, reset_token = NULL, reset_token_expires = NULL, \"forcePasswordChange\" = false WHERE id = :id AND reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP");
+    $updateStmt = $conn->prepare("UPDATE users SET password = :hash, reset_token = NULL, reset_token_expires = NULL, \"forcePasswordChange\" = false WHERE id = :id AND reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP AND \"isActive\" = true");
     $updateStmt->execute([
         'hash' => $passwordHash,
         'id' => $user['id'],

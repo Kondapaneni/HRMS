@@ -60,11 +60,15 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
     }
 
+    if (!\App\Utils\SessionSecurity::valid($conn,$decoded,'mfa_pending')) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid or expired MFA challenge.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(401);
+    }
     $userId = $decoded->id;
 
     // Fetch user details
     $stmt = $conn->prepare('
-        SELECT u.id, u.email, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference"
+        SELECT u.id, u.email, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference",u.auth_version
         FROM users u WHERE u.id = ?
     ');
     $stmt->execute([$userId]);
@@ -139,18 +143,13 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
     $settings = $stmtSettings->fetch(PDO::FETCH_ASSOC);
     $sessionTimeout = $settings['session_timeout'] ?? '30';
 
-    $payload = [
-        'iss' => 'acme_hrms',
-        'iat' => time(),
-        'exp' => ($sessionTimeout === 'never') ? time() + (60 * 60 * 24 * 365 * 10) : time() + ((int)$sessionTimeout * 60),
-        'id' => $user['id'],
-        'email' => $user['email'],
-        'role' => $user['role'],
-        'type' => 'access',
-        'mfa' => true
-    ];
-
-    $jwt = JWT::encode($payload, $secret, 'HS256');
+    if (!\App\Utils\SessionSecurity::valid($conn,$decoded,'mfa_pending',true)) {
+        $response->getBody()->write(json_encode(['error'=>'MFA challenge already used.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(401);
+    }
+    $user['auth_version'] = $decoded->ver;
+    $jwt = \App\Utils\SessionSecurity::issue($conn,$user,$sessionTimeout,true);
+    unset($user['auth_version']);
 
     // Attach feature access
     $faStmt = $conn->prepare('SELECT "canAttendance", "canLeave", "canPayroll", "canExpenses", "canEmployees", "canRecruitment", "canAssets", "canLoanOrigination", "canSalesOrigination", "canBranchOperations", "canAdminAssessments" FROM user_feature_access WHERE "userId" = ?');

@@ -64,14 +64,9 @@ const ChangePassword = () => {
 
     try {
       await api.put('/change-password', { newPassword });
-      await fetchProfile();
-      toast.success('Password updated successfully!');
-
-      if (profile && ADMIN_ROLES.includes(profile.role)) {
-        navigate('/admin');
-      } else {
-        navigate('/employee');
-      }
+      toast.success('Password updated successfully. Please sign in again.');
+      await signOut();
+      navigate('/', { replace: true });
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'Failed to update password');
     } finally {

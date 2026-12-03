@@ -47,7 +47,7 @@ class AuthMiddleware
         }
 
         // A challenge token is never an API access token.
-        if (isset($decoded->type) && $decoded->type !== 'access') {
+        if (($decoded->type ?? '') !== 'access') {
             return $this->unauthorizedResponse("Complete authentication before accessing the application.");
         }
         if (!is_string($decoded->id ?? null) || !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $decoded->id) ||
@@ -58,6 +58,7 @@ class AuthMiddleware
         try {
             $conn = (new Database())->getConnection();
             if (!$conn) throw new \RuntimeException('Identity unavailable');
+            if (!\App\Utils\SessionSecurity::valid($conn,$decoded,'access')) return $this->unauthorizedResponse("Session expired or revoked. Please sign in again.");
             $stmt = $conn->prepare('SELECT email, role, "isActive", "forcePasswordChange",
                 EXISTS(SELECT 1 FROM mfa_secrets m WHERE m.user_id=users.id AND m.confirmed=true) AS mfa_configured
                 FROM users WHERE id = ?');
