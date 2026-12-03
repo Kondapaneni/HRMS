@@ -1,3 +1,4 @@
+import { downloadResume } from '../utils/resumeFiles';
 import React from 'react';
 import { 
   Camera, 
@@ -239,15 +240,12 @@ const CandidateMobileProfile = ({
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-[var(--text)] truncate">{resume.name}</p>
-                        <a
-                          href={resume.url}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button type="button" onClick={() => downloadResume(resume.id,{name:resume.name})}
                           className="text-[10px] font-semibold text-[var(--brand-deep)] hover:underline inline-flex items-center gap-0.5 mt-0.5"
                         >
-                          <span>Preview document</span>
+                          <span>Download document</span>
                           <ExternalLink size={9} />
-                        </a>
+                        </button>
                       </div>
                     </div>
 

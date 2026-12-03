@@ -18,6 +18,7 @@ import {
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import api from '../api/axios';
+import { downloadResume } from '../utils/resumeFiles';
 import CandidateMobileProfile from './CandidateMobileProfile';
 
 const CandidateProfile = () => {
@@ -74,7 +75,6 @@ const CandidateProfile = () => {
         address: updatedData.address,
         currentTitle: updatedData.currentTitle,
         experience: updatedData.experience,
-        resumes: updatedData.resumes,
         avatar: updatedData.avatarUrl
       });
     },
@@ -98,63 +98,46 @@ const CandidateProfile = () => {
     saveMutation.mutate(formData);
   };
 
+  const updateResumes = (resumes) => {
+    setFormData(prev => ({ ...prev, resumes }));
+    queryClient.invalidateQueries({ queryKey: ['candidate', 'profile'], refetchType: 'none' });
+    queryClient.invalidateQueries({ queryKey: ['candidate', 'jobs_page'] });
+    queryClient.invalidateQueries({ queryKey: ['candidate', 'dashboard'] });
+  };
   const handleFileUpload = async (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (formData.resumes.length >= 3) {
-        toast.error('You can only upload a maximum of 3 resumes.');
-        return;
-      }
-      
-      setIsUploadingResume(true);
-
-      try {
-        const fileExt = file.name.split('.').pop();
-        const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-');
-        const fileName = `Resume-${Date.now()}-${safeName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('resumes')
-          .upload(fileName, file);
-
-        if (uploadError) throw uploadError;
-
-        const proxyUrl = window.location.origin + "/Resume/" + fileName;
-
-        const newResume = {
-          name: file.name,
-          url: proxyUrl,
-          isPrimary: formData.resumes.length === 0
-        };
-
-        const newResumes = [...formData.resumes, newResume];
-        setFormData(prev => {
-          const newData = { ...prev, resumes: newResumes };
-          saveMutation.mutate(newData);
-          return newData;
-        });
-      } catch (error) {
-        console.error('Upload error:', error);
-        toast.error('Failed to upload resume file.');
-      } finally {
-        setIsUploadingResume(false);
-      }
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (formData.resumes.length >= 3 || !file.size || file.size > 5 * 1024 * 1024) {
+      toast.error('Upload up to three resumes, each at most 5 MiB.');
+      return;
     }
+    setIsUploadingResume(true);
+    try {
+      const form = new FormData();
+      form.append('file',file);
+      const {data} = await api.post('/candidate/resumes',form,{headers:{'Content-Type':'multipart/form-data'}});
+      updateResumes(data.resumes);
+      toast.success('Resume uploaded.');
+    } catch {
+      toast.error('Unable to upload resume. Use a valid PDF, DOC or DOCX.');
+    } finally { setIsUploadingResume(false); }
   };
-
-  const handleSetPrimaryResume = (index) => {
-    const updated = formData.resumes.map((r, i) => ({ ...r, isPrimary: i === index }));
-    setFormData(prev => ({ ...prev, resumes: updated }));
-    saveMutation.mutate({ ...formData, resumes: updated });
+  const handleSetPrimaryResume = async (index) => {
+    const id = formData.resumes[index]?.id;
+    if (!id) return;
+    try {
+      const {data} = await api.put('/candidate/resumes/'+encodeURIComponent(id)+'/primary');
+      updateResumes(data.resumes);
+    } catch { toast.error('Unable to update primary resume.'); }
   };
-
-  const handleDeleteResume = (index) => {
-    const updatedResumes = formData.resumes.filter((_, i) => i !== index);
-    if (updatedResumes.length > 0 && formData.resumes[index].isPrimary) {
-      updatedResumes[0].isPrimary = true;
-    }
-    setFormData(prev => ({ ...prev, resumes: updatedResumes }));
-    saveMutation.mutate({ ...formData, resumes: updatedResumes });
+  const handleDeleteResume = async (index) => {
+    const id = formData.resumes[index]?.id;
+    if (!id) return;
+    try {
+      const {data} = await api.delete('/candidate/resumes/'+encodeURIComponent(id));
+      updateResumes(data.resumes);
+    } catch { toast.error('Unable to remove resume.'); }
   };
 
   const handleAvatarUpload = async (e) => {
@@ -438,15 +421,12 @@ const CandidateProfile = () => {
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-[var(--text)] truncate">{resume.name}</p>
-                          <a 
-                            href={resume.url} 
-                            target="_blank" 
-                            rel="noreferrer" 
+                          <button type="button" onClick={() => downloadResume(resume.id,{name:resume.name})} 
                             className="text-[11px] font-semibold text-[var(--brand-deep)] hover:underline inline-flex items-center gap-1 mt-0.5"
                           >
-                            <span>Preview document</span>
+                            <span>Download document</span>
                             <ExternalLink size={11} />
-                          </a>
+                          </button>
                         </div>
                       </div>
 

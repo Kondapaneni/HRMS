@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { downloadOfferLetter } from '../utils/offerLetterFiles';
+import { downloadResume } from '../utils/resumeFiles';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { downloadJobDescription } from '../utils/jobDescriptionFiles';
@@ -705,14 +706,11 @@ const AdminRecruitment = () => {
                           <button type="button" onClick={() => downloadOfferLetter(app.id,true)} className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-medium bg-[var(--surface-alt)] text-[var(--text)]"><FileText size={13}/> Offer letter</button>
                         )}
                         {app.resume_url && (
-                          <a 
-                            href={app.resume_url} 
-                            target="_blank" 
-                            rel="noreferrer" 
+                          <button type="button" onClick={() => downloadResume(app.id,{application:true,admin:true,name:app.resume_name})} 
                             className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-medium bg-[var(--surface-alt)] hover:bg-[var(--line)] text-[var(--text)] transition-colors"
                           >
                             <FileText className="w-3.5 h-3.5 text-[var(--muted)]" /> Resume
-                          </a>
+                          </button>
                         )}
 
                         {(isHired || isConverted) && (

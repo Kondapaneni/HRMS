@@ -14,6 +14,7 @@ import {
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { downloadOfferLetter } from '../utils/offerLetterFiles';
+import { downloadResume } from '../utils/resumeFiles';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import CandidateMobileApplications from './CandidateMobileApplications';
@@ -31,13 +32,7 @@ const CandidateApplications = () => {
 
       return apps.map(app => {
         const timeline = Array.isArray(app.application_timeline) ? app.application_timeline.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)) : [];
-        let resumeName = 'Primary Resume';
-        if (app.resume_url) {
-           try {
-             const urlParts = app.resume_url.split('/');
-             resumeName = urlParts[urlParts.length - 1];
-           } catch(e) {}
-        }
+        const resumeName = app.resume_name || 'No resume';
         
         return {
           id: app.id,
@@ -210,6 +205,7 @@ const CandidateApplications = () => {
                         <p className="text-xs font-semibold text-[var(--text)] mt-0.5 truncate flex items-center gap-1.5" title={app.resumeName}>
                           <FileText size={13} className="text-[var(--accent-pink-deep)] shrink-0" />
                           <span className="truncate">{app.resumeName}</span>
+                          {app.resumeUrl && <button type="button" onClick={() => downloadResume(app.id,{application:true,name:app.resumeName})} className="text-[var(--brand-deep)] underline shrink-0">Download</button>}
                         </p>
                       </div>
 
@@ -328,14 +324,11 @@ const CandidateApplications = () => {
                       <FileText size={12} className="text-[var(--accent-pink-deep)]" />
                       {timelineApp.resumeName}
                     </span>
-                    <a
-                      href={timelineApp.resumeUrl}
-                      target="_blank"
-                      rel="noreferrer"
+                    <button type="button" onClick={() => downloadResume(timelineApp.id,{application:true,name:timelineApp.resumeName})}
                       className="text-[11px] font-semibold text-[var(--brand-deep)] hover:underline"
                     >
                       View Resume
-                    </a>
+                    </button>
                   </div>
                 )}
 

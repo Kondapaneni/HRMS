@@ -65,3 +65,24 @@ check(!array_key_exists('offer_letter_key',OfferLetterFiles::present($offer,true
 check(!OfferLetterFiles::present(array_merge($offer,['status'=>'Rejected']),false)['offer_letter_available'],'rejected candidate offer denied');
 check(!OfferLetterFiles::present(array_merge($offer,['candidate_id'=>'22222222-2222-4222-8222-222222222222']),false)['offer_letter_available'],'foreign offer key denied');
 check(OfferLetterFiles::canIssue('Final Round Interview')&&!OfferLetterFiles::canIssue('Rejected')&&!OfferLetterFiles::canIssue('Hired'),'offer issuance restricted to eligible stage');
+
+use App\Utils\ResumeFilePolicy;
+use App\Utils\ResumeFiles;
+check(PrivateMedia::mime('resumes',$prefix.'.doc')==='application/msword','legacy Word resume key allowed');
+check(PrivateMedia::mime('resumes',$prefix.'.docx')==='application/vnd.openxmlformats-officedocument.wordprocessingml.document','DOCX resume key allowed');
+check(PrivateMedia::mime('resumes',$prefix.'.webp')===null,'image resume denied');
+check(PrivateMedia::mime('expenses',$prefix.'.docx')===null,'Word denied in expense storage');
+check(rejectsMedia('resumes','<html>fake resume</html>'),'fake resume denied');
+check(ResumeFilePolicy::extension($jd)==='pdf','PDF resume validated');
+check(ResumeFilePolicy::safeName('../../bad.txt','pdf')==='bad.pdf','resume name sanitized');
+$tmp=tempnam(sys_get_temp_dir(),'resume-test-');$zip=new ZipArchive();
+check($zip->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)===true,'create isolated DOCX test fixture');
+$zip->addFromString('[Content_Types].xml','<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+$zip->addFromString('_rels/.rels','<Relationships/>');
+$zip->addFromString('word/document.xml','<document/>');$zip->close();
+$docx=file_get_contents($tmp);
+check(ResumeFilePolicy::extension($docx)==='docx','valid DOCX structure accepted');
+$zip->open($tmp);$zip->addFromString('word/vbaProject.bin','unsafe');$zip->close();
+check(rejectsMedia('resumes',file_get_contents($tmp)),'DOCX macro project rejected');
+unlink($tmp);
+check(ResumeFiles::presentApplication(['id'=>$owner,'resume_id'=>$owner,'resume_name'=>'resume.pdf','resume_url'=>'https://example.invalid/a'],true)['resume_url']==='/api/admin/applications/'.$owner.'/resume','application uses record-scoped resume link');

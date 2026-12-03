@@ -6,6 +6,9 @@ use App\Middleware\AuthMiddleware;
 use App\Config\Database;
 use App\Utils\JobDescriptionFiles;
 use App\Utils\OfferLetterFiles;
+use App\Utils\PrivateMedia;
+use App\Utils\ResumeFiles;
+use App\Utils\ResumeFilePolicy;
 
 // Get Candidate Profile
 /** @var \Slim\App $app */
@@ -20,10 +23,7 @@ $app->get('/api/candidate/profile', function (Request $request, Response $respon
         $stmt->execute([$decodedToken->id]);
         $profile = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        // Decode jsonb fields so they are returned as arrays, not double-encoded strings
-        if ($profile && isset($profile['resume_url']) && is_string($profile['resume_url'])) {
-            $profile['resume_url'] = json_decode($profile['resume_url'], true);
-        }
+        if ($profile) $profile['resume_url']=ResumeFiles::listing($conn,(string)$decodedToken->id);
 
         $response->getBody()->write(json_encode(['profile' => $profile ?: null]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
@@ -33,58 +33,107 @@ $app->get('/api/candidate/profile', function (Request $request, Response $respon
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
 
-// Upsert Candidate Profile
+// Upsert Candidate Profile (resume metadata is managed by dedicated routes).
 $app->put('/api/candidate/profile', function (Request $request, Response $response, $args) {
-    $decodedToken = $request->getAttribute('user');
-    $data = $request->getParsedBody();
-    
-    $db = new Database();
-    $conn = $db->getConnection();
-    
+    $actor=$request->getAttribute('user');
+    $data=$request->getParsedBody()??[];
+    $conn=(new Database())->getConnection();
     try {
-        $stmt = $conn->prepare('SELECT id FROM candidate_profiles WHERE user_id = ?');
-        $stmt->execute([$decodedToken->id]);
-        $exists = $stmt->fetch();
-
-        if ($exists) {
-            $stmtUpdate = $conn->prepare('
-                UPDATE candidate_profiles 
-                SET phone = ?, address = ?, current_title = ?, experience = ?, resume_url = ?, avatar_url = ?, updated_at = CURRENT_TIMESTAMP
-                WHERE user_id = ?
-            ');
-            $stmtUpdate->execute([
-                $data['phone'] ?? null,
-                $data['address'] ?? null,
-                $data['currentTitle'] ?? null,
-                $data['experience'] ?? null,
-                isset($data['resumes']) ? json_encode($data['resumes']) : null,
-                $data['avatar'] ?? null,
-                $decodedToken->id
-            ]);
-        } else {
-            $stmtInsert = $conn->prepare('
-                INSERT INTO candidate_profiles (user_id, phone, address, current_title, experience, resume_url, avatar_url) 
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ');
-            $stmtInsert->execute([
-                $decodedToken->id,
-                $data['phone'] ?? null,
-                $data['address'] ?? null,
-                $data['currentTitle'] ?? null,
-                $data['experience'] ?? null,
-                isset($data['resumes']) ? json_encode($data['resumes']) : null,
-                $data['avatar'] ?? null
-            ]);
-        }
-
-
-        $response->getBody()->write(json_encode(['message' => 'Profile updated successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-    } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        $stmt=$conn->prepare('INSERT INTO public.candidate_profiles (user_id,phone,address,current_title,experience,avatar_url) VALUES (?,?,?,?,?,?)
+            ON CONFLICT(user_id) DO UPDATE SET phone=EXCLUDED.phone,address=EXCLUDED.address,current_title=EXCLUDED.current_title,experience=EXCLUDED.experience,avatar_url=EXCLUDED.avatar_url,updated_at=now()');
+        $stmt->execute([$actor->id,$data['phone']??null,$data['address']??null,$data['currentTitle']??null,$data['experience']??null,$data['avatar']??null]);
+        $response->getBody()->write(json_encode(['message'=>'Profile updated successfully']));
+        return $response->withHeader('Content-Type','application/json');
+    } catch (\Throwable $e) {
+        error_log('Candidate profile update failed');
+        $response->getBody()->write(json_encode(['error'=>'Unable to update profile.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware(['candidate', 'employee']));
+})->add(new AuthMiddleware(['candidate','employee']));
+
+$app->post('/api/candidate/resumes', function (Request $request, Response $response, $args) {
+    $owner=(string)$request->getAttribute('user')->id;
+    $file=$request->getUploadedFiles()['file']??null;
+    if (!($file instanceof \Psr\Http\Message\UploadedFileInterface)) return $response->withStatus(400);
+    $conn=(new Database())->getConnection();
+    try {
+        $count=$conn->prepare('SELECT count(*) FROM public.candidate_resumes WHERE candidate_id=? AND active');
+        $count->execute([$owner]);
+        if ((int)$count->fetchColumn()>=3) return $response->withStatus(409);
+        $key=PrivateMedia::upload($conn,'resumes',$owner,$file);
+        $name=ResumeFilePolicy::safeName((string)$file->getClientFilename(),pathinfo($key,PATHINFO_EXTENSION));
+        $conn->beginTransaction();
+        ResumeFiles::lockOwner($conn,$owner);
+        $count->execute([$owner]);
+        $n=(int)$count->fetchColumn();
+        if ($n>=3) {$conn->rollBack();return $response->withStatus(409);}
+        $stmt=$conn->prepare('INSERT INTO public.candidate_resumes(candidate_id,storage_key,display_name,is_primary) VALUES (?,?,?,?::boolean)');
+        $stmt->execute([$owner,$key,$name,$n===0?'true':'false']);
+        $profile=$conn->prepare('INSERT INTO public.candidate_profiles(user_id) VALUES (?) ON CONFLICT(user_id) DO NOTHING');
+        $profile->execute([$owner]);
+        $conn->commit();
+        $response->getBody()->write(json_encode(['resumes'=>ResumeFiles::listing($conn,$owner)]));
+        return $response->withHeader('Content-Type','application/json')->withStatus(201);
+    } catch (\InvalidArgumentException $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        $response->getBody()->write(json_encode(['error'=>'Upload a valid PDF, DOC or DOCX up to 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('Private resume upload failed');
+        return $response->withStatus(503);
+    }
+})->add(new AuthMiddleware(['candidate','employee']));
+
+$app->get('/api/candidate/resumes/{id}', function (Request $request, Response $response, $args) {
+    try {return ResumeFiles::download((new Database())->getConnection(),$response,(string)$args['id'],(string)$request->getAttribute('user')->id);}
+    catch (\Throwable $e) {error_log('Private resume retrieval failed');return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
+})->add(new AuthMiddleware(['candidate','employee']));
+
+$app->put('/api/candidate/resumes/{id}/primary', function (Request $request, Response $response, $args) {
+    $owner=(string)$request->getAttribute('user')->id;
+    $conn=(new Database())->getConnection();
+    try {
+        $conn->beginTransaction();
+        ResumeFiles::lockOwner($conn,$owner);
+        $find=$conn->prepare('SELECT 1 FROM public.candidate_resumes WHERE id::text=? AND candidate_id=? AND active');
+        $find->execute([(string)$args['id'],$owner]);
+        if (!$find->fetchColumn()) {$conn->rollBack();return $response->withStatus(404);}
+        $clear=$conn->prepare('UPDATE public.candidate_resumes SET is_primary=false WHERE candidate_id=? AND active AND is_primary');
+        $clear->execute([$owner]);
+        $set=$conn->prepare('UPDATE public.candidate_resumes SET is_primary=true WHERE id::text=? AND candidate_id=? AND active');
+        $set->execute([(string)$args['id'],$owner]);
+        $conn->commit();
+        $response->getBody()->write(json_encode(['resumes'=>ResumeFiles::listing($conn,$owner)]));
+        return $response->withHeader('Content-Type','application/json');
+    } catch (\Throwable $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('Primary resume update failed');
+        return $response->withStatus(503);
+    }
+})->add(new AuthMiddleware(['candidate','employee']));
+
+$app->delete('/api/candidate/resumes/{id}', function (Request $request, Response $response, $args) {
+    $owner=(string)$request->getAttribute('user')->id;
+    $conn=(new Database())->getConnection();
+    try {
+        $conn->beginTransaction();
+        ResumeFiles::lockOwner($conn,$owner);
+        $stmt=$conn->prepare('UPDATE public.candidate_resumes SET active=false,is_primary=false WHERE id::text=? AND candidate_id=? AND active');
+        $stmt->execute([(string)$args['id'],$owner]);
+        if ($stmt->rowCount()!==1) {$conn->rollBack();return $response->withStatus(404);}
+        // A submitted application keeps its immutable resume even when the profile copy is removed.
+        $set=$conn->prepare('UPDATE public.candidate_resumes SET is_primary=true WHERE id=(SELECT id FROM public.candidate_resumes WHERE candidate_id=? AND active ORDER BY created_at,id LIMIT 1) AND NOT EXISTS(SELECT 1 FROM public.candidate_resumes WHERE candidate_id=? AND active AND is_primary)');
+        $set->execute([$owner,$owner]);
+        $conn->commit();
+        $response->getBody()->write(json_encode(['resumes'=>ResumeFiles::listing($conn,$owner)]));
+        return $response->withHeader('Content-Type','application/json');
+    } catch (\Throwable $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('Resume removal failed');
+        return $response->withStatus(503);
+    }
+})->add(new AuthMiddleware(['candidate','employee']));
 
 // Mark Documents Tab as Seen
 $app->put('/api/candidate/profile/documents-seen', function (Request $request, Response $response, $args) {
@@ -301,9 +350,10 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
     try {
         // Fetch applications with job details and timeline
         $stmt = $conn->prepare('
-            SELECT a.*, j.title as job_title, j.department as job_department 
+            SELECT a.*, r.display_name AS resume_name, j.title as job_title, j.department as job_department 
             FROM applications a 
-            JOIN jobs j ON a.job_id = j.id 
+            JOIN jobs j ON a.job_id = j.id
+            LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             WHERE a.candidate_id = ? 
             ORDER BY a.applied_date DESC
             LIMIT ? OFFSET ?
@@ -338,7 +388,7 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
                 'department' => $app['job_department']
             ];
             unset($app['job_title'], $app['job_department']);
-            $app = OfferLetterFiles::present($app,false);
+            $app = ResumeFiles::presentApplication(OfferLetterFiles::present($app,false),false);
         }
         unset($app);
 
@@ -358,18 +408,23 @@ $app->get('/api/candidate/applications/{id}/offer-letter', function (Request $re
     catch (\Throwable $e) { error_log('Private offer download failed'); return $response->withStatus(503)->withHeader('Cache-Control','no-store'); }
 })->add(new AuthMiddleware(['candidate','employee']));
 
+$app->get('/api/candidate/applications/{id}/resume', function (Request $request, Response $response, $args) {
+    try {return ResumeFiles::downloadApplication((new Database())->getConnection(),$response,(string)$args['id'],(string)$request->getAttribute('user')->id);}
+    catch (\Throwable $e) {error_log('Private resume retrieval failed');return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
+})->add(new AuthMiddleware(['candidate','employee']));
+
 // Apply for a Job
 $app->post('/api/candidate/applications', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
     $data = $request->getParsedBody();
     
     $jobId = $data['job_id'] ?? null;
-    $resumeUrl = $data['resume_url'] ?? null;
+    $resumeId = $data['resume_id'] ?? null;
     $noticePeriod = $data['notice_period'] ?? null;
     $coverNote = $data['cover_note'] ?? null;
     
-    if (!$jobId) {
-        $response->getBody()->write(json_encode(['error' => 'Job ID is required']));
+    if (!is_string($jobId)||!is_string($resumeId)||$jobId===''||$resumeId===''||!empty($data['resume_url'])) {
+        $response->getBody()->write(json_encode(['error' => 'A published job and one of your resumes are required.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
     
@@ -378,12 +433,22 @@ $app->post('/api/candidate/applications', function (Request $request, Response $
     
     try {
         $conn->beginTransaction();
+        ResumeFiles::lockOwner($conn,(string)$decodedToken->id);
+        $resume=$conn->prepare('SELECT 1 FROM public.candidate_resumes WHERE id::text=? AND candidate_id=? AND active');
+        $resume->execute([$resumeId,$decodedToken->id]);
+        $published=$conn->prepare("SELECT 1 FROM public.jobs WHERE id::text=? AND status='Published' FOR SHARE");
+        $published->execute([$jobId]);
+        if (!$resume->fetchColumn() || !$published->fetchColumn()) {
+            $conn->rollBack();
+            $response->getBody()->write(json_encode(['error'=>'Job or resume not available.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(404);
+        }
 
         $stmtInsertApp = $conn->prepare('
-            INSERT INTO applications (job_id, candidate_id, resume_url, status, notice_period, cover_note) 
+            INSERT INTO applications (job_id, candidate_id, resume_id, status, notice_period, cover_note) 
             VALUES (?, ?, ?, \'Applied\', ?, ?) RETURNING id
         ');
-        $stmtInsertApp->execute([$jobId, $decodedToken->id, $resumeUrl, $noticePeriod, $coverNote]);
+        $stmtInsertApp->execute([$jobId, $decodedToken->id, $resumeId, $noticePeriod, $coverNote]);
         $newAppId = $stmtInsertApp->fetchColumn();
 
         $stmtTimeline = $conn->prepare('INSERT INTO application_timeline (application_id, status_change, notes) VALUES (?, \'Applied\', \'Application submitted successfully.\')');
@@ -422,15 +487,16 @@ $app->post('/api/candidate/applications', function (Request $request, Response $
         $conn->commit();
 
         // Get the inserted app
-        $stmtGet = $conn->prepare('SELECT id, job_id, candidate_id, resume_url, status, notice_period, cover_note, applied_date, updated_at FROM applications WHERE id = ?');
+        $stmtGet = $conn->prepare('SELECT a.id,a.job_id,a.candidate_id,a.resume_id,a.status,a.notice_period,a.cover_note,a.applied_date,a.updated_at,r.display_name AS resume_name FROM public.applications a JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id WHERE a.id = ?');
         $stmtGet->execute([$newAppId]);
         $newApp = $stmtGet->fetch(PDO::FETCH_ASSOC);
 
-        $response->getBody()->write(json_encode(['message' => 'Application submitted', 'application' => $newApp]));
+        $response->getBody()->write(json_encode(['message' => 'Application submitted', 'application' => ResumeFiles::presentApplication($newApp,false)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('Job application submission failed');
+        $response->getBody()->write(json_encode(['error' => 'Unable to submit application.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));

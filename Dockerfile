@@ -28,13 +28,14 @@ RUN apt-get update && apt-get install -y \
     libwebp-dev \
     libjpeg62-turbo-dev \
     libpng-dev \
+    libzip-dev \
     ca-certificates \
     curl \
     openssl \
     unzip \
     git \
     && docker-php-ext-configure gd --with-webp --with-jpeg \
-    && docker-php-ext-install pdo pdo_pgsql gd \
+    && docker-php-ext-install pdo pdo_pgsql gd zip \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

@@ -1,4 +1,5 @@
 import { downloadOfferLetter } from '../utils/offerLetterFiles';
+import { downloadResume } from '../utils/resumeFiles';
 import React from 'react';
 import { 
   FileText, 
@@ -130,6 +131,7 @@ const CandidateMobileApplications = ({
                       <p className="text-xs font-semibold text-[var(--text)] mt-0.5 truncate flex items-center gap-1" title={app.resumeName}>
                         <FileText size={12} className="text-[var(--accent-pink-deep)] shrink-0" />
                         <span className="truncate">{app.resumeName}</span>
+                        {app.resumeUrl && <button type="button" onClick={() => downloadResume(app.id,{application:true,name:app.resumeName})} className="text-[var(--brand-deep)] underline shrink-0">Download</button>}
                       </p>
                     </div>
                   )}

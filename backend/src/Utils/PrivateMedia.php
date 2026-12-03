@@ -8,14 +8,19 @@ use Psr\Http\Message\ResponseInterface;
 final class PrivateMedia
 {
     public const LIMIT=5242880;
-    private const TYPES=['jpg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp','pdf'=>'application/pdf'];
+    private const TYPES=['jpg'=>'image/jpeg','png'=>'image/png','webp'=>'image/webp','pdf'=>'application/pdf','doc'=>'application/msword','docx'=>'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
 
     public static function mime(string $bucket,string $key): ?string
     {
-        if (!in_array($bucket,['holidays','expenses','attendance','job_descriptions','offer_letters'],true) ||
-            !preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{48}\.(jpg|png|webp|pdf)\z/',$key,$m)) return null;
-        if (in_array($bucket,['job_descriptions','offer_letters'],true)) return $m[1]==='pdf'?self::TYPES['pdf']:null;
-        return $bucket!=='expenses'&&$m[1]==='pdf'?null:self::TYPES[$m[1]];
+        $extensions=match($bucket){
+            'holidays','attendance'=>['jpg','png','webp'],
+            'expenses'=>['jpg','png','webp','pdf'],
+            'job_descriptions','offer_letters'=>['pdf'],
+            'resumes'=>['pdf','doc','docx'],
+            default=>[]
+        };
+        if (!preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{48}\.(jpg|png|webp|pdf|doc|docx)\z/',$key,$m) || !in_array($m[1],$extensions,true)) return null;
+        return self::TYPES[$m[1]];
     }
     public static function owned(string $bucket,string $key,string $owner): bool
     {
@@ -24,6 +29,7 @@ final class PrivateMedia
     public static function sanitize(string $bucket,string $bytes): array
     {
         if (strlen($bytes)<1 || strlen($bytes)>self::LIMIT) throw new \InvalidArgumentException('File must be at most 5 MiB.');
+        if ($bucket==='resumes') return [$bytes,ResumeFilePolicy::extension($bytes)];
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         if ($mime==='application/pdf' && in_array($bucket,['expenses','job_descriptions','offer_letters'],true)) {
             if (!CandidateFileStorage::validPdf($bytes)) throw new \InvalidArgumentException('Invalid PDF.');
@@ -75,7 +81,9 @@ final class PrivateMedia
             $out=stream_get_contents($stream,self::LIMIT+1);
             if (!is_string($out)||strlen($out)>self::LIMIT||strlen($out)<1) throw new \RuntimeException('Invalid storage response.');
             if ($op==='download') {
-                if ((new \finfo(FILEINFO_MIME_TYPE))->buffer($out)!==$mime) throw new \RuntimeException('Invalid storage response.');
+                if ($bucket==='resumes') {
+                    if (self::TYPES[ResumeFilePolicy::extension($out)]!==$mime) throw new \RuntimeException('Invalid storage response.');
+                } elseif ((new \finfo(FILEINFO_MIME_TYPE))->buffer($out)!==$mime) throw new \RuntimeException('Invalid storage response.');
             } elseif ((json_decode($out,true)['ok']??false)!==true) throw new \RuntimeException('Storage operation failed.');
             return $out;
         } finally {fclose($stream);}

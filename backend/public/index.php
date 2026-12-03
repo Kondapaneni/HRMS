@@ -880,9 +880,7 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
 
 // Resume proxy route for clean URLs
 $app->get('/Resume/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/resumes/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Job Description proxy route for clean URLs

@@ -7,6 +7,7 @@ use App\Config\Database;
 use App\Utils\PrivateMedia;
 use App\Utils\JobDescriptionFiles;
 use App\Utils\OfferLetterFiles;
+use App\Utils\ResumeFiles;
 
 // Get all candidate users
 /** @var \Slim\App $app */
@@ -271,10 +272,11 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         }
 
         $sql = "
-            SELECT a.*, j.title as job_title, j.department as job_department,
+            SELECT a.*, r.display_name AS resume_name, j.title as job_title, j.department as job_department,
                    (SELECT COUNT(*) FROM candidate_documents cd WHERE cd.candidate_id = a.candidate_id AND (cd.status = 'pending' OR cd.status IS NULL)) as pending_documents_count
             FROM applications a 
             JOIN jobs j ON a.job_id = j.id
+            LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             LEFT JOIN users u ON a.candidate_id = u.id
             {$where}
             ORDER BY a.applied_date DESC
@@ -325,7 +327,7 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
                 'department' => $app['job_department']
             ];
             unset($app['job_title'], $app['job_department']);
-            $app = OfferLetterFiles::present($app,true);
+            $app = ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true);
         }
         unset($app);
 
@@ -404,6 +406,11 @@ $app->get('/api/admin/applications/{id}/offer-letter', function (Request $reques
     catch (\Throwable $e) { error_log('Private offer download failed'); return $response->withStatus(503)->withHeader('Cache-Control','no-store'); }
 })->add(new AuthMiddleware(['admin'],'recruitment'));
 
+$app->get('/api/admin/applications/{id}/resume', function (Request $request, Response $response, $args) {
+    try {return ResumeFiles::downloadApplication((new Database())->getConnection(),$response,(string)$args['id'],null);}
+    catch (\Throwable $e) {error_log('Private resume retrieval failed');return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
+})->add(new AuthMiddleware(['admin'],'recruitment'));
+
 // Update application status
 $app->put('/api/admin/applications/{id}/status', function (Request $request, Response $response, $args) {
     $appId = $args['id'];
@@ -447,7 +454,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
 
     try {
         $sql = "
-            SELECT a.*, 
+            SELECT a.*, r.display_name AS resume_name,
                    j.title as job_title, 
                    j.department as job_department,
                    j.location as job_location,
@@ -457,6 +464,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
                    u.email
             FROM applications a 
             LEFT JOIN jobs j ON a.job_id = j.id
+            LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             LEFT JOIN users u ON a.candidate_id = u.id
             WHERE a.id = ?
         ";
@@ -487,7 +495,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
             'email' => $app['email'] ?? ''
         ];
 
-        $response->getBody()->write(json_encode(['application' => OfferLetterFiles::present($app,true)]));
+        $response->getBody()->write(json_encode(['application' => ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));

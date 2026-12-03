@@ -1,6 +1,8 @@
 import {createClient} from "npm:@supabase/supabase-js@2.89.0";
 const MAX=5242880;
-const types:Record<string,string>={jpg:"image/jpeg",png:"image/png",webp:"image/webp",pdf:"application/pdf"};
+const types:Record<string,string>={jpg:"image/jpeg",png:"image/png",webp:"image/webp",pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
+const images=[types.jpg,types.png,types.webp];
+const allowed:Record<string,string[]>={holidays:images,expenses:[...images,types.pdf],attendance:images,job_descriptions:[types.pdf],offer_letters:[types.pdf],resumes:[types.pdf,types.doc,types.docx]};
 const reply=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function readExact(req:Request,size:number){
  if(!req.body||!Number.isInteger(size)||size<1||size>MAX)throw Error("size");
@@ -11,6 +13,8 @@ async function readExact(req:Request,size:number){
 function signature(b:Uint8Array,mime:string){
  const str=(i:number,n:number)=>new TextDecoder().decode(b.subarray(i,i+n));
  if(mime==="application/pdf")return str(0,5)==="%PDF-"&&/%%EOF\s*$/.test(str(Math.max(0,b.length-2048),2048));
+ if(mime===types.doc)return b.length>=512&&[208,207,17,224,161,177,26,225].every((v,i)=>b[i]===v);
+ if(mime===types.docx)return b.length>=22&&[80,75,3,4].every((v,i)=>b[i]===v);
  if(mime==="image/jpeg")return b[0]===255&&b[1]===216&&b[2]===255&&b[b.length-2]===255&&b[b.length-1]===217;
  if(mime==="image/png")return b.length>20&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v);
  return mime==="image/webp"&&str(0,4)==="RIFF"&&str(8,4)==="WEBP";
@@ -23,7 +27,7 @@ Deno.serve(async req=>{
  const client=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
  const claim=await client.rpc("claim_media_file_ticket",{p_token:token,p_operation:op});
  const t=claim.data?.[0];
- if(claim.error||!t||!["holidays","expenses","attendance","job_descriptions","offer_letters"].includes(t.bucket)||!/^[a-f0-9-]{36}\/[a-f0-9]{48}\.(jpg|png|webp|pdf)$/.test(t.object_key)||types[t.object_key.split(".").pop()]!==t.mime||(["holidays","attendance"].includes(t.bucket)&&t.mime==="application/pdf")||(["job_descriptions","offer_letters"].includes(t.bucket)&&t.mime!=="application/pdf"))return reply(401,{error:"unauthorized"});
+ if(claim.error||!t||!allowed[t.bucket]?.includes(t.mime)||!/^[a-f0-9-]{36}\/[a-f0-9]{48}\.(jpg|png|webp|pdf|doc|docx)$/.test(t.object_key)||types[t.object_key.split(".").pop()]!==t.mime)return reply(401,{error:"unauthorized"});
  const store=client.storage.from(t.bucket);
  if(op==="upload"){
  let b:Uint8Array;try{b=await readExact(req,Number(t.byte_count));}catch{return reply(400,{error:"invalid_length"});}

@@ -15,6 +15,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { downloadJobDescription } from '../utils/jobDescriptionFiles';
+import { downloadResume } from '../utils/resumeFiles';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -89,9 +90,9 @@ const CandidateJobs = () => {
   const isLoading = isLoadingJobs || isLoadingProfile;
 
   React.useEffect(() => {
-    if (resumes.length > 0 && !selectedResumeUrl) {
+    if (resumes.length > 0 && !resumes.some(r => r.id === selectedResumeUrl)) {
       const primary = resumes.find(r => r.isPrimary);
-      setSelectedResumeUrl(primary ? primary.url : resumes[0].url);
+      setSelectedResumeUrl(primary ? primary.id : resumes[0].id);
     }
   }, [resumes, selectedResumeUrl]);
 
@@ -106,7 +107,7 @@ const CandidateJobs = () => {
     mutationFn: async ({ job, resumeUrl, noticePeriod, coverNote }) => {
       const res = await api.post('/candidate/applications', {
         job_id: job.id,
-        resume_url: resumeUrl,
+        resume_id: resumeUrl,
         notice_period: noticePeriod,
         cover_note: coverNote
       });
@@ -121,7 +122,7 @@ const CandidateJobs = () => {
           id: 'temp-' + Date.now(),
           job_id: job.id,
           candidate_id: profile?.id,
-          resume_url: resumeUrl,
+          resume_id: resumeUrl,
           notice_period: noticePeriod,
           cover_note: coverNote,
           status: 'Applied',
@@ -600,7 +601,7 @@ const CandidateJobs = () => {
                         <label 
                           key={index} 
                           className={`flex items-center justify-between p-3.5 rounded-[14px] border cursor-pointer transition-all ${
-                            selectedResumeUrl === resume.url 
+                            selectedResumeUrl === resume.id 
                               ? 'border-[var(--brand)] bg-[var(--brand-tint)]/60 shadow-xs' 
                               : 'border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-alt)]'
                           }`}
@@ -609,13 +610,13 @@ const CandidateJobs = () => {
                             <input 
                               type="radio" 
                               name="resumeSelection" 
-                              value={resume.url}
-                              checked={selectedResumeUrl === resume.url}
+                              value={resume.id}
+                              checked={selectedResumeUrl === resume.id}
                               onChange={(e) => setSelectedResumeUrl(e.target.value)}
                               className="w-4 h-4 text-[var(--brand)] focus:ring-[var(--brand)] border-[var(--line)]"
                             />
                             <div className="min-w-0">
-                              <p className={`text-xs font-semibold truncate ${selectedResumeUrl === resume.url ? 'text-[var(--brand-deep)]' : 'text-[var(--text)]'}`}>
+                              <p className={`text-xs font-semibold truncate ${selectedResumeUrl === resume.id ? 'text-[var(--brand-deep)]' : 'text-[var(--text)]'}`}>
                                 {resume.name}
                               </p>
                               {resume.isPrimary && (
@@ -627,16 +628,12 @@ const CandidateJobs = () => {
                           </div>
                           
                           <div className="flex items-center gap-2 shrink-0">
-                            <a
-                              href={resume.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={(e) => e.stopPropagation()}
+                            <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); downloadResume(resume.id,{name:resume.name}); }}
                               className="text-[10px] font-semibold text-[var(--brand-deep)] hover:underline"
                             >
                               Preview
-                            </a>
-                            <FileText className={`w-4 h-4 ${selectedResumeUrl === resume.url ? 'text-[var(--brand-deep)]' : 'text-[var(--muted)]'}`} />
+                            </button>
+                            <FileText className={`w-4 h-4 ${selectedResumeUrl === resume.id ? 'text-[var(--brand-deep)]' : 'text-[var(--muted)]'}`} />
                           </div>
                         </label>
                       ))}

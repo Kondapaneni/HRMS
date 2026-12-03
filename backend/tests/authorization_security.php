@@ -76,6 +76,12 @@ namespace {
                 $this->result=['id'=>$d->other,'created_by'=>$d->owner,'assigned_to'=>$d->other];
             } elseif (str_contains($q,'FROM assessments WHERE id = ?')) {
                 $this->result=['id'=>$d->other,'assigned_employee_ids'=>json_encode([$d->owner])];
+            } elseif (str_contains($q,'SELECT storage_key FROM public.candidate_resumes')) {
+                if (count($p)!==2||$p[1]!==$d->uid||!str_contains($q,'candidate_id::text=?')||!str_contains($q,'active')) throw new \RuntimeException('Unscoped resume download');
+                $this->result=false;
+            } elseif (str_contains($q,'SELECT r.storage_key,r.candidate_id FROM public.applications')) {
+                if ($d->role!=='admin'&&(count($p)!==2||$p[1]!==$d->uid||!str_contains($q,'a.candidate_id::text=?'))) throw new \RuntimeException('Unscoped application resume');
+                $this->result=false;
             } elseif (str_contains($q,'SELECT candidate_id,offer_letter_key FROM public.applications')) {
                 if ($d->role!=='admin' && (!str_contains($q,'candidate_id::text=?') || count($p)!==2 || $p[1]!==$d->uid || !str_contains($q,'status IN'))) throw new \RuntimeException('Unscoped candidate offer access');
                 $this->result=false;
@@ -159,6 +165,11 @@ namespace {
     check(callApi($app,$db,'GET','/api/admin/applications/'.$id.'/offer-letter')===403,'candidate denied admin offer route');
     check(callApi($app,$db,'POST','/api/admin/applications/'.$id.'/offer-letter')===403,'candidate cannot issue offer');
     check(callApi($app,$db,'GET','/api/candidate/applications/'.$id.'/offer-letter')===404,'candidate denied missing or foreign offer');
+    check(callApi($app,$db,'GET','/api/candidate/resumes/'.$id,[],false)===401,'resume requires login');
+    check(callApi($app,$db,'GET','/api/candidate/resumes/'.$id)===404,'candidate denied foreign or missing resume');
+    check(callApi($app,$db,'GET','/api/admin/applications/'.$id.'/resume')===403,'candidate denied admin resume route');
+    check(callApi($app,$db,'GET','/api/candidate/applications/'.$id.'/resume')===404,'candidate denied foreign application resume');
+    check(callApi($app,$db,'POST','/api/candidate/applications',['job_id'=>$id,'resume_url'=>'https://example.invalid/resume.pdf'])===400,'untrusted resume URL rejected');
     check(!$db->tx,'denied routes close transactions');
     // The delete predicate is executed, but the fake database returns zero matching rows.
     check($db->writes===['scoped-delete'],'denied requests performed no unscoped writes');
