@@ -5,6 +5,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
 use App\Utils\JobDescriptionFiles;
+use App\Utils\OfferLetterFiles;
 
 // Get Candidate Profile
 /** @var \Slim\App $app */
@@ -337,6 +338,7 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
                 'department' => $app['job_department']
             ];
             unset($app['job_title'], $app['job_department']);
+            $app = OfferLetterFiles::present($app,false);
         }
         unset($app);
 
@@ -350,6 +352,11 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
+
+$app->get('/api/candidate/applications/{id}/offer-letter', function (Request $request, Response $response, $args) {
+    try { return OfferLetterFiles::download((new Database())->getConnection(),$response,(string)$args['id'],(string)$request->getAttribute('user')->id); }
+    catch (\Throwable $e) { error_log('Private offer download failed'); return $response->withStatus(503)->withHeader('Cache-Control','no-store'); }
+})->add(new AuthMiddleware(['candidate','employee']));
 
 // Apply for a Job
 $app->post('/api/candidate/applications', function (Request $request, Response $response, $args) {

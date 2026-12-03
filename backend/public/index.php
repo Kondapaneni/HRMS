@@ -892,9 +892,7 @@ $app->get('/Job-Description/{filename:.+}', function (Request $request, Response
 
 // Offer Letter proxy route for clean URLs
 $app->get('/Offer-Letter/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/offer_letters/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'attachment');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 function getMimeType($filename) {

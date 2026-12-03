@@ -53,3 +53,15 @@ $job=['id'=>$owner,'description_pdf_url'=>$prefix.'.pdf'];
 check(JobDescriptionFiles::present($job,true)['description_pdf_url']==='/api/admin/jobs/'.$owner.'/description','admin job link contains record ID, not storage key');
 check(JobDescriptionFiles::present($job,false)['description_pdf_url']==='/api/candidate/jobs/'.$owner.'/description','candidate job link contains record ID, not storage key');
 check(JobDescriptionFiles::present(['id'=>$owner,'description_pdf_url'=>'https://example.invalid/file.pdf'],false)['description_pdf_url']===null,'arbitrary job file URL denied');
+
+use App\Utils\OfferLetterFiles;
+check(PrivateMedia::mime('offer_letters',$prefix.'.pdf')==='application/pdf','offer letter PDF allowed');
+check(PrivateMedia::mime('offer_letters',$prefix.'.webp')===null,'offer image key denied');
+check(rejectsMedia('offer_letters',$png),'offer image payload denied');
+check(rejectsMedia('offer_letters','<html>fake PDF</html>'),'fake offer PDF denied');
+$offer=['candidate_id'=>$owner,'offer_letter_key'=>$prefix.'.pdf','status'=>'Hired'];
+check(OfferLetterFiles::present($offer,false)['offer_letter_available'],'hired candidate offer available');
+check(!array_key_exists('offer_letter_key',OfferLetterFiles::present($offer,true)),'raw offer key hidden');
+check(!OfferLetterFiles::present(array_merge($offer,['status'=>'Rejected']),false)['offer_letter_available'],'rejected candidate offer denied');
+check(!OfferLetterFiles::present(array_merge($offer,['candidate_id'=>'22222222-2222-4222-8222-222222222222']),false)['offer_letter_available'],'foreign offer key denied');
+check(OfferLetterFiles::canIssue('Final Round Interview')&&!OfferLetterFiles::canIssue('Rejected')&&!OfferLetterFiles::canIssue('Hired'),'offer issuance restricted to eligible stage');

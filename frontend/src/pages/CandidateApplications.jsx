@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
+import { downloadOfferLetter } from '../utils/offerLetterFiles';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import CandidateMobileApplications from './CandidateMobileApplications';
@@ -47,6 +48,7 @@ const CandidateApplications = () => {
           deadline: app.jobs?.deadline,
           appliedDate: app.applied_date,
           status: app.status,
+          offerLetterAvailable: app.offer_letter_available === true,
           resumeName: resumeName,
           resumeUrl: app.resume_url,
           noticePeriod: app.notice_period,
@@ -237,6 +239,9 @@ const CandidateApplications = () => {
                       {app.timeline.length} stage {app.timeline.length === 1 ? 'event' : 'events'} recorded
                     </span>
                     <div className="flex items-center gap-2">
+                      {app.offerLetterAvailable && (
+                        <button type="button" onClick={() => downloadOfferLetter(app.id)} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[var(--line)] text-xs font-semibold text-[var(--text)]">Offer letter</button>
+                      )}
                       {['Hired'].includes(app.status) && (
                         <Link 
                           to="/candidate/documents"

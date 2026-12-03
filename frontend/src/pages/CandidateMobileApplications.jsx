@@ -1,3 +1,4 @@
+import { downloadOfferLetter } from '../utils/offerLetterFiles';
 import React from 'react';
 import { 
   FileText, 
@@ -136,6 +137,9 @@ const CandidateMobileApplications = ({
 
                 {/* Actions Footer */}
                 <div className={`pt-2 border-t border-[var(--line)] ${app.status === 'Hired' ? 'grid grid-cols-2 gap-2' : 'flex'}`}>
+                  {app.offerLetterAvailable && (
+                    <button type="button" onClick={() => downloadOfferLetter(app.id)} className="h-10 rounded-full border border-[var(--line)] text-xs font-semibold text-[var(--text)]">Offer letter</button>
+                  )}
                   {app.status === 'Hired' && (
                     <Link 
                       to="/candidate/documents"

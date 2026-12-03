@@ -4,7 +4,7 @@ import SearchBar from '../components/ui/SearchBar';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '../lib/supabase';
+import { downloadOfferLetter } from '../utils/offerLetterFiles';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { downloadJobDescription } from '../utils/jobDescriptionFiles';
@@ -35,7 +35,6 @@ import toast from 'react-hot-toast';
 import shortlistedEmailTemplateHtml from "../../../backend/src/Templates/candidate_shortlisted_email.html?raw";
 import rejectedEmailTemplateHtml from "../../../backend/src/Templates/candidate_rejected_email.html?raw";
 import interviewEmailTemplateHtml from "../../../backend/src/Templates/candidate_interview_email.html?raw";
-import offerEmailTemplateHtml from "../../../backend/src/Templates/candidate_offer_email.html?raw";
 import { pdf, PDFViewer } from '@react-pdf/renderer';
 import OfferLetterPDF from '../components/offerLetter/OfferLetterPDF';
 import StatCard from '../components/ui/StatCard';
@@ -182,7 +181,7 @@ const AdminRecruitment = () => {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ app, userInfo, newStatus, additionalNotes = '', offerLetterUrl = null }) => {
+    mutationFn: async ({ app, userInfo, newStatus, additionalNotes = '' }) => {
       await api.put(`/admin/applications/${app.id}/status`, { 
         status: newStatus, 
         notes: additionalNotes || `Application status updated to ${newStatus}` 
@@ -216,14 +215,6 @@ const AdminRecruitment = () => {
             .replace(/{{jobTitle}}/g, app.jobs?.title)
             .replace(/{{interviewRound}}/g, newStatus)
             .replace(/{{additionalNotes}}/g, additionalNotes || `You have been invited for a ${newStatus}.`)
-            .replace(/{{dashboardLink}}/g, dashboardLink)
-            .replace(/{{currentYear}}/g, new Date().getFullYear().toString());
-        } else if ((newStatus === 'Selected' || newStatus === 'Hired') && offerLetterUrl) {
-          subject = `Job Offer: ${app.jobs?.title}`;
-          emailBody = offerEmailTemplateHtml
-            .replace(/{{firstName}}/g, userInfo.firstName || 'Candidate')
-            .replace(/{{jobTitle}}/g, app.jobs?.title)
-            .replace(/{{offerLetterUrl}}/g, offerLetterUrl)
             .replace(/{{dashboardLink}}/g, dashboardLink)
             .replace(/{{currentYear}}/g, new Date().getFullYear().toString());
         } else {
@@ -393,32 +384,13 @@ const AdminRecruitment = () => {
 
       const blob = await pdf(<OfferLetterPDF data={pdfData} />).toBlob();
       
-      const safeFirstName = pdfData.firstName.trim().replace(/\s+/g, '-');
-      const safeLastName = pdfData.lastName.trim().replace(/\s+/g, '-');
-      const fileName = `${safeFirstName}-${safeLastName}.pdf`;
-      
-      const { error: uploadError } = await supabase.storage.from('offer_letters').upload(fileName, blob, {
-        contentType: 'application/pdf',
-        upsert: true
-      });
-      
-      if (uploadError) throw uploadError;
-      
-      const proxyUrl = window.location.origin + "/Offer-Letter/" + fileName;
-      
-      const userInfo = candidatesInfo.find(u => u.id === selectedApp.candidate_id);
-      updateStatusMutation.mutate({ 
-        app: selectedApp, 
-        userInfo, 
-        newStatus: 'Hired',
-        additionalNotes: `Candidate hired and offer letter generated.`,
-        offerLetterUrl: proxyUrl
-      }, {
-        onSuccess: () => {
-          setIsOfferModalOpen(false);
-          toast.success('Offer letter generated and sent successfully!');
-        }
-      });
+      if (!blob.size || blob.size > 5 * 1024 * 1024) throw new Error('Offer letter exceeds 5 MiB.');
+      const form = new FormData();
+      form.append('file', blob, 'offer-letter.pdf');
+      await api.post('/admin/applications/' + encodeURIComponent(selectedApp.id) + '/offer-letter', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      setIsOfferModalOpen(false);
+      toast.success('Offer letter saved and notification queued.');
     } catch (error) {
       console.error("Error generating/uploading offer letter:", error);
       toast.error("Failed to generate and send offer letter");
@@ -729,6 +701,9 @@ const AdminRecruitment = () => {
                       
                       {/* Action Buttons */}
                       <div className="flex flex-wrap items-center justify-start md:justify-end gap-2">
+                        {app.offer_letter_available && (
+                          <button type="button" onClick={() => downloadOfferLetter(app.id,true)} className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-medium bg-[var(--surface-alt)] text-[var(--text)]"><FileText size={13}/> Offer letter</button>
+                        )}
                         {app.resume_url && (
                           <a 
                             href={app.resume_url} 
