@@ -5,6 +5,7 @@ import { ArrowLeft, User, Briefcase, Mail, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import Button from '../components/ui/Button';
+import ReportingManagerSelect from '../components/ReportingManagerSelect';
 
 const inputClass = 'w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all';
 const fieldGroups = [
@@ -38,6 +39,7 @@ const additionalGroups = [
   ] }
 ];
 const requiredKeys = fieldGroups.flatMap(group => group.fields.map(([name]) => name));
+const additionalRequiredKeys = additionalGroups.flatMap(group => group.fields.map(([name]) => name)).filter(name => name !== 'managerId');
 const initialForm = Object.fromEntries([...fieldGroups, ...additionalGroups].flatMap(group => group.fields.map(([name]) => [name, ''])));
 
 
@@ -52,18 +54,11 @@ export default function AdminEmployeeCreate() {
     queryKey: ['admin', 'branches'],
     queryFn: async () => (await api.get('/branches')).data.branches || [],
   });
-  const managersQuery = useQuery({
-    queryKey: ['admin', 'employees-dropdown'],
-    queryFn: async () => (await api.get('/admin/employees?limit=500')).data.employees || [],
-    enabled: step === 2
-  });
   const shiftsQuery = useQuery({
     queryKey: ['admin', 'shifttimes'],
     queryFn: async () => (await api.get('/admin/shifttimes')).data || [],
     enabled: step === 2
   });
-  const [managerSearch, setManagerSearch] = useState('');
-  const managers = managersQuery.data || [];
   const shifts = shiftsQuery.data || [];
   const change = (event) => setForm(previous => ({ ...previous, [event.target.name]: event.target.value }));
   const back = () => navigate('/admin/employees');
@@ -79,15 +74,16 @@ export default function AdminEmployeeCreate() {
       return;
     }
     if (step === 1) { changeStep(2); return; }
+    if (additionalRequiredKeys.some(key => !String(form[key]).trim()) || !shifts.some(s => s.shiftLabel === form.shiftTime)) { setError('Complete all required additional fields and select a valid shift.'); return; }
     setSaving(true);
     try {
-      const { data } = await api.post('/employees', { ...form, salary });
+      await api.post('/employees', { ...form, salary });
       queryClient.invalidateQueries({ queryKey: ['admin', 'employees'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'employees-dropdown'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'employees-dropdown-regularize'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'attendance'] });
-      toast.success('Employee created. Invitation queued for delivery.');
-      navigate(data.id ? '/admin/employees/' + data.id : '/admin/employees');
+      toast.success('Invitation queued. Employee account will be created after acceptance.');
+      navigate('/admin/employees');
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to create employee.');
     } finally {
@@ -118,36 +114,29 @@ export default function AdminEmployeeCreate() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {fields.map(([name, label, type, options]) => (
                 <div key={name}>
-                  <label htmlFor={name} className="block text-xs font-medium text-[var(--text)] mb-1.5">{label}{step === 1 ? ' *' : ''}</label>
+                  <label htmlFor={name} className="block text-xs font-medium text-[var(--text)] mb-1.5">{label}{name === 'managerId' ? ' (optional)' : ' *'}</label>
                   {type === 'branch' ? (
                     <select id={name} name={name} required value={form[name]} onChange={change} className={inputClass} disabled={isLoading || isError}>
                       <option value="">{isLoading ? 'Loading branches...' : 'Select branch'}</option>
                       {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                     </select>
                   ) : type === 'manager' ? (
-                    <div className="space-y-2">
-                      <input aria-label="Search reporting manager" value={managerSearch} onChange={e => setManagerSearch(e.target.value)} placeholder="Search manager by name or ID" className={inputClass} />
-                      <select id={name} name={name} value={form[name]} onChange={change} className={inputClass} disabled={managersQuery.isLoading || managersQuery.isError}>
-                        <option value="">{managersQuery.isLoading ? 'Loading managers...' : 'No manager (Direct executive)'}</option>
-                        {managers.filter(m => m.id === form.managerId || (m.firstName + ' ' + m.lastName + ' ' + m.employeeId).toLowerCase().includes(managerSearch.toLowerCase())).map(m => <option key={m.id} value={m.id}>{m.firstName} {m.lastName} ({m.employeeId})</option>)}
-                      </select>
-                      {managersQuery.isError && <p role="alert" className="text-xs text-red-600">Unable to load reporting managers. <button type="button" onClick={() => managersQuery.refetch()} className="underline">Retry</button></p>}
-                    </div>
+                    <ReportingManagerSelect id={name} value={form.managerId} disabled={saving} onChange={managerId => setForm(previous => ({ ...previous, managerId }))} />
                   ) : type === 'shift' ? (
                     <>
-                      <select id={name} name={name} value={form[name]} onChange={change} className={inputClass} disabled={shiftsQuery.isLoading || shiftsQuery.isError}>
+                      <select id={name} name={name} required value={form[name]} onChange={change} className={inputClass} disabled={shiftsQuery.isLoading || shiftsQuery.isError}>
                         <option value="">{shiftsQuery.isLoading ? 'Loading shifts...' : 'Select shift'}</option>
                         {shifts.map(s => <option key={s.id} value={s.shiftLabel}>{s.shiftLabel}</option>)}
                       </select>
                       {shiftsQuery.isError && <p role="alert" className="text-xs text-red-600">Unable to load shifts. <button type="button" onClick={() => shiftsQuery.refetch()} className="underline">Retry</button></p>}
                     </>
                   ) : type === 'select' ? (
-                    <select id={name} name={name} value={form[name]} onChange={change} className={inputClass}>
+                    <select id={name} name={name} required value={form[name]} onChange={change} className={inputClass}>
                       <option value="">Select {label.toLowerCase()}</option>
                       {options.map(option => { const [value, text] = Array.isArray(option) ? option : [option, option]; return <option key={value} value={value}>{text}</option>; })}
                     </select>
                   ) : (
-                    <input id={name} name={name} type={type} required={step === 1} value={form[name]} onChange={change} className={inputClass} {...(type === 'number' ? { min: '0', step: name === 'noticePeriod' ? '1' : '0.01' } : {})} {...(name === 'dateOfBirth' ? { max: new Date().toISOString().slice(0, 10) } : {})} />
+                    <input id={name} name={name} type={type} required value={form[name]} onChange={change} className={inputClass} {...(type === 'number' ? { min: '0', step: name === 'noticePeriod' ? '1' : '0.01' } : {})} {...(name === 'dateOfBirth' ? { max: new Date().toISOString().slice(0, 10) } : {})} />
                   )}
                 </div>
               ))}
@@ -160,12 +149,12 @@ export default function AdminEmployeeCreate() {
         ))}
         {step === 2 && <section className="rounded-[24px] bg-[var(--surface)] p-[18px] flex items-start gap-3">
           <Mail size={18} className="text-[var(--brand-deep)] shrink-0" />
-          <div><h2 className="text-sm font-medium text-[var(--text)]">Account invitation</h2><p className="text-xs text-[var(--muted)] mt-1">The employee will receive a secure invitation by email and choose their own password. The administrator does not set or see a password.</p></div>
+          <div><h2 className="text-sm font-medium text-[var(--text)]">Account invitation</h2><p className="text-xs text-[var(--muted)] mt-1">The employee will receive a secure invitation by email and choose their own password. No user or employee record is created until they accept.</p></div>
         </section>}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex items-center justify-end gap-2.5 pt-2">
           <Button type="button" variant="secondary" disabled={saving} onClick={step === 1 ? back : () => changeStep(1)} className="h-10 px-5 rounded-full text-xs font-medium">{step === 1 ? 'Cancel' : 'Back'}</Button>
-          <Button type="submit" variant="primary" disabled={saving || isLoading || isError || !branches.length || (step === 2 && (managersQuery.isLoading || shiftsQuery.isLoading || managersQuery.isError || shiftsQuery.isError))} isLoading={saving} className="h-10 px-6 rounded-full text-xs font-medium">{step === 1 ? 'Next' : 'Create & invite employee'}</Button>
+          <Button type="submit" variant="primary" disabled={saving || isLoading || isError || !branches.length || (step === 2 && (shiftsQuery.isLoading || shiftsQuery.isError))} isLoading={saving} className="h-10 px-6 rounded-full text-xs font-medium">{step === 1 ? 'Next' : 'Create & invite employee'}</Button>
         </div>
       </form>
     </div>

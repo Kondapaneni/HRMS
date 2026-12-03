@@ -825,13 +825,54 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
         $response->getBody()->write(json_encode(['error' => \App\Utils\PasswordValidator::getPolicyMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
-    // auth_version=1 limits invitations to unchanged, newly created accounts.
-    // A deactivated, reassigned, or identity-changed account cannot be reactivated by an old invitation.
-    $stmt = $conn->prepare('UPDATE users u SET password = ?, "isActive" = true, "forcePasswordChange" = false, activation_token_hash = NULL, activation_expires_at = NULL, reset_token = NULL, reset_token_expires = NULL, otp_code = NULL, otp_expires_at = NULL WHERE u.activation_token_hash = ? AND u.activation_expires_at > now() AND u.role = \'employee\' AND u."isActive" = false AND u.auth_version = 1 AND EXISTS (SELECT 1 FROM employee e WHERE e."userId" = u.id AND e.status = \'active\') RETURNING u.id');
-    $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $digest]);
-    if (!$stmt->fetchColumn()) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid or expired invitation. Please contact your HR administrator.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    try {
+        $conn->beginTransaction();
+        // Lock the pending invitation; only one acceptance can create the account.
+        $stmt=$conn->prepare('SELECT id,email,profile FROM employee_invitations WHERE token_hash=? AND expires_at>now() FOR UPDATE');
+        $stmt->execute([$digest]);
+        $invitation=$stmt->fetch(PDO::FETCH_ASSOC);
+        if ($invitation) {
+            $profile=\App\Utils\EmployeeProfile::validate(json_decode($invitation['profile'],true,512,JSON_THROW_ON_ERROR));
+            if ($profile['email']!==$invitation['email']) throw new \InvalidArgumentException('Invalid invitation.');
+            \App\Utils\EmployeeProfile::validateReferences($conn,$profile);
+            $existing=$conn->prepare('SELECT 1 FROM users WHERE lower(btrim(email))=?');
+            $existing->execute([$profile['email']]);
+            if ($existing->fetchColumn()) throw new \InvalidArgumentException('An account already exists. Contact your HR administrator.');
+            $user=$conn->prepare('INSERT INTO users (email,password,"firstName","lastName",role,department,position,"forcePasswordChange","isActive") VALUES (?,?,?,?,\'employee\',?,?,false,true) RETURNING id');
+            $user->execute([$profile['email'],password_hash($password,PASSWORD_DEFAULT),$profile['firstName'],$profile['lastName'],$profile['department'],$profile['position']]);
+            $userId=$user->fetchColumn();
+            $employee=['employeeId'=>'EMP-'.strtoupper(bin2hex(random_bytes(6))),'userId'=>$userId,'status'=>'active']+$profile;
+            // All dynamic identifiers originate from the fixed profile allowlist.
+            $columns=array_map(static fn($key)=>'"'.$key.'"',array_keys($employee));
+            $insert=$conn->prepare('INSERT INTO employee ('.implode(',',$columns).') VALUES ('.implode(',',array_fill(0,count($employee),'?')).')');
+            $insert->execute(array_values($employee));
+            $consume=$conn->prepare('DELETE FROM employee_invitations WHERE id=?');
+            $consume->execute([$invitation['id']]);
+            if ($consume->rowCount()!==1) throw new \RuntimeException('Invitation consumption failed.');
+            $conn->commit();
+            \App\Utils\Cache::delete('dashboard_stats');
+        } else {
+            $conn->rollBack();
+            // Compatibility for invitations issued before the new staging table.
+            // auth_version=1 limits invitations to unchanged, newly created accounts.
+            // A deactivated, reassigned, or identity-changed account cannot be reactivated by an old invitation.
+            $stmt = $conn->prepare('UPDATE users u SET password = ?, "isActive" = true, "forcePasswordChange" = false, activation_token_hash = NULL, activation_expires_at = NULL, reset_token = NULL, reset_token_expires = NULL, otp_code = NULL, otp_expires_at = NULL WHERE u.activation_token_hash = ? AND u.activation_expires_at > now() AND u.role = \'employee\' AND u."isActive" = false AND u.auth_version = 1 AND EXISTS (SELECT 1 FROM employee e WHERE e."userId" = u.id AND e.status = \'active\') RETURNING u.id');
+            $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $digest]);
+            if (!$stmt->fetchColumn()) {
+                $response->getBody()->write(json_encode(['error' => 'Invalid or expired invitation. Please contact your HR administrator.']));
+                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+            }
+        
+        }
+    } catch (\InvalidArgumentException $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('Employee invitation acceptance failed: '.get_class($e).' (code '.$e->getCode().')');
+        $response->getBody()->write(json_encode(['error'=>'Unable to accept the invitation. Contact your HR administrator or try again.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(500);
     }
     $response->getBody()->write(json_encode(['message' => 'Invitation accepted. You can now sign in.']));
     return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);

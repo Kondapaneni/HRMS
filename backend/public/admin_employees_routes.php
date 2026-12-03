@@ -179,6 +179,14 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
     $data = $request->getParsedBody();
     $db = new Database();
     $conn = $db->getConnection();
+    try {
+        if (!is_array($data)) throw new \InvalidArgumentException('Invalid employee details.');
+        $data=\App\Utils\EmployeeProfile::validate($data);
+        \App\Utils\EmployeeProfile::validateReferences($conn,$data,$args['id']);
+    } catch (\InvalidArgumentException $e) {
+        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
     
     $actor=$request->getAttribute('user');
     if ($actor->role !== 'admin') {
@@ -490,208 +498,77 @@ $app->post('/api/admin/employees/convert', function (Request $request, Response 
 })->add(new AuthMiddleware(['admin'], 'employees'));
 
 // Create Employee endpoint
-$app->post('/api/employees', function (Request $request, Response $response, $args) {
-    $data = $request->getParsedBody();
-    if (!is_array($data)) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid employee details.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+$app->post('/api/employees', function (Request $request, Response $response) {
+    $data=$request->getParsedBody();
+    if (!is_array($data) || array_key_exists('password',$data)) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid employee details. Employees choose their own password.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
     }
-
-    $requiredFields = [
-        'firstName' => 'First name', 'lastName' => 'Last name',
-        'email' => 'Email address', 'phone' => 'Phone number',
-        'department' => 'Department', 'position' => 'Position',
-        'branch_id' => 'Assigned branch', 'joinDate' => 'Joining date'
-    ];
-    foreach ($requiredFields as $field => $label) {
-        if (!isset($data[$field]) || !is_string($data[$field]) || trim($data[$field]) === '') {
-            $response->getBody()->write(json_encode(['error' => $label . ' is required.']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-        }
-    }
-
-    $email = trim($data['email']);
-    if (array_key_exists('password', $data)) {
-        $response->getBody()->write(json_encode(['error' => 'Employees must set their own password using the invitation.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-    $firstName = trim($data['firstName']);
-    $lastName = trim($data['lastName']);
-    $phone = trim($data['phone']);
-    $department = trim($data['department']);
-    $position = trim($data['position']);
-    $branch = trim($data['branch_id']);
-    $joinDate = trim($data['joinDate']);
-    $salary = $data['salary'] ?? null;
-    $status = 'active';
-
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $response->getBody()->write(json_encode(['error' => 'Enter a valid email address.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-    if (!preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i', $branch)) {
-        $response->getBody()->write(json_encode(['error' => 'Select a valid assigned branch.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-    if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $joinDate, $dateParts) ||
-        !checkdate((int)$dateParts[2], (int)$dateParts[3], (int)$dateParts[1])) {
-        $response->getBody()->write(json_encode(['error' => 'Enter a valid joining date.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-    if (!is_numeric($salary) || !is_finite((float)$salary) || (float)$salary < 0) {
-        $response->getBody()->write(json_encode(['error' => 'Enter a valid monthly salary.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-
-    // Only explicitly supported additional edit-profile fields may be set at creation.
-    $optionalFields = ['gender', 'maritalStatus', 'nationality', 'address', 'panNumber', 'dateOfBirth', 'bloodGroup', 'workEmail', 'managerId', 'employmentType', 'noticePeriod', 'shiftTime', 'workMode', 'weekOff'];
-    $allowedOptions = [
-        'gender' => ['Male', 'Female', 'Other'],
-        'maritalStatus' => ['Single', 'Married', 'Divorced', 'Widowed'],
-        'bloodGroup' => ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
-        'employmentType' => ['full-time', 'part-time', 'freelancer'],
-        'workMode' => ['office', 'remote', 'hybrid'],
-        'weekOff' => ['Sunday', 'Monday', 'Saturday']
-    ];
-    $additional = [];
-    $invalidField = function (string $field) use ($response) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid value for ' . $field . '.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    };
-    foreach ($optionalFields as $field) {
-        if (!isset($data[$field]) || $data[$field] === '') continue;
-        if (!is_string($data[$field])) return $invalidField($field);
-        $value = trim($data[$field]);
-        if ($value === '') continue;
-        if (isset($allowedOptions[$field]) && !in_array($value, $allowedOptions[$field], true)) return $invalidField($field);
-        if ($field === 'workEmail' && !filter_var($value, FILTER_VALIDATE_EMAIL)) return $invalidField($field);
-        if ($field === 'dateOfBirth' && (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $value, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]) || $value > date('Y-m-d'))) return $invalidField($field);
-        if ($field === 'noticePeriod' && (!ctype_digit($value) || strlen($value) > 9)) return $invalidField($field);
-        if ($field === 'managerId' && !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $value)) return $invalidField($field);
-        $additional[$field] = $value;
-    }
-
-    $db = new Database();
-    $conn = $db->getConnection();
-
-    // Only existing branches can be assigned during employee creation.
-    $stmtBranch = $conn->prepare('SELECT id FROM branches WHERE id = ?');
-    $stmtBranch->execute([$branch]);
-    if (!$stmtBranch->fetchColumn()) {
-        $response->getBody()->write(json_encode(['error' => 'The selected branch does not exist.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-
-    // Check if email already exists
-    $stmtCheck = $conn->prepare('SELECT id FROM users WHERE email = ?');
-    $stmtCheck->execute([$email]);
-    if ($stmtCheck->fetchColumn()) {
-        $response->getBody()->write(json_encode(['error' => 'An employee with this email address already exists.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-
+    $conn=(new Database())->getConnection();
     try {
+        $data['branch']=$data['branch_id']??null;
+        $profile=\App\Utils\EmployeeProfile::validate($data);
+        \App\Utils\EmployeeProfile::validateReferences($conn,$profile);
+        $email=$profile['email'];
         $conn->beginTransaction();
-
-        if (isset($additional['managerId'])) {
-            $managerCheck = $conn->prepare('SELECT id FROM employee WHERE id = ?');
-            $managerCheck->execute([$additional['managerId']]);
-            if (!$managerCheck->fetchColumn()) {
-                $conn->rollBack();
-                return $invalidField('reporting manager');
-            }
-        }
-        if (isset($additional['shiftTime'])) {
-            $shiftCheck = $conn->prepare('SELECT id FROM shift_times WHERE "shiftLabel" = ?');
-            $shiftCheck->execute([$additional['shiftTime']]);
-            if (!$shiftCheck->fetchColumn()) {
-                $conn->rollBack();
-                return $invalidField('shift time');
-            }
-        }
-
-        // 1. Insert into users table
-        // Unusable random credential; only the employee can set a password after accepting.
-        $hashedPassword = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
-        $invitationToken = bin2hex(random_bytes(32));
-        $role = 'employee';
-        
-        $stmtUser = $conn->prepare('INSERT INTO users (email, password, "firstName", "lastName", role, department, position, "forcePasswordChange", "isActive", activation_token_hash, activation_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, true, false, ?, now() + interval \'24 hours\') RETURNING id');
-        $stmtUser->execute([$email, $hashedPassword, $firstName, $lastName, $role, $department, $position, hash('sha256', $invitationToken)]);
-        
-        $userId = $stmtUser->fetchColumn();
-
-        // 2. Insert into employee table
-        $employeeId = 'EMP-' . strtoupper(substr(uniqid(), -6));
-        
-        $stmtEmp = $conn->prepare('
-            INSERT INTO employee (
-                "employeeId", "userId", "firstName", "lastName", email, phone, 
-                branch, department, position, "joinDate", salary, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-        ');
-        
-        $stmtEmp->execute([
-            $employeeId, $userId, $firstName, $lastName, $email, $phone,
-            $branch, $department, $position, $joinDate, $salary, $status
-        ]);
-        $empPkId = $stmtEmp->fetchColumn();
-
-        // Save all additional profile data in the same transaction before queueing the invitation.
-        // Missing fields keep their database defaults; field names come from the fixed allowlist.
-        if ($additional) {
-            $assignments = array_map(static fn($field) => '"' . $field . '" = ?', array_keys($additional));
-            $stmtDetails = $conn->prepare('UPDATE employee SET ' . implode(', ', $assignments) . ' WHERE id = ?');
-            $stmtDetails->execute([...array_values($additional), $empPkId]);
-        }
-
-        // 3. Queue a single-use employee invitation, never a password.
-        $frontendUrl = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
-        if (!filter_var($frontendUrl, FILTER_VALIDATE_URL) || !in_array(parse_url($frontendUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
-            throw new \RuntimeException('Frontend URL is not configured.');
-        }
-        $invitationLink = $frontendUrl . '/reset-password?invite=1&token=' . $invitationToken;
-        $subject = 'Welcome to KaryaHR - Accept Your Invitation';
-        
-        $currentYear = date('Y');
-        
-        $template = file_get_contents(__DIR__ . '/../src/Templates/welcome_email.html');
-        $body = str_replace(
-            ['{{firstName}}', '{{email}}', '{{invitationLink}}', '{{currentYear}}'],
-            [htmlspecialchars($firstName), htmlspecialchars($email), htmlspecialchars($invitationLink), htmlspecialchars($currentYear)],
-            $template
-        );
-        
-        $stmtQueue = $conn->prepare('INSERT INTO email_queue (to_email, subject, body) VALUES (?, ?, ?)');
-        $stmtQueue->execute([$email, $subject, $body]);
-
-        $conn->commit();
-
-        \App\Utils\Cache::delete('dashboard_stats');
-
-        $response->getBody()->write(json_encode([
-            'message' => 'Employee created; invitation queued for delivery.',
-            'id' => $empPkId,
-            'employeeId' => $employeeId,
-            'userId' => $userId
-        ]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
-
-    } catch (\Exception $e) {
-        if ($conn->inTransaction()) {
+        $check=$conn->prepare('SELECT 1 FROM users WHERE lower(btrim(email))=?');
+        $check->execute([$email]);
+        if ($check->fetchColumn()) {
             $conn->rollBack();
+            $response->getBody()->write(json_encode(['error'=>'An account with this email address already exists.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(409);
         }
-        error_log('Employee creation failed: ' . get_class($e) . ' (code ' . $e->getCode() . ')');
-
-        $errorMsg = 'An error occurred while creating the employee.';
-        if (strpos($e->getMessage(), '23505') !== false && strpos($e->getMessage(), 'users_email_key') !== false) {
-            $errorMsg = 'An employee with this email address already exists.';
+        $token=bin2hex(random_bytes(32));
+        $invite=$conn->prepare('INSERT INTO employee_invitations (email,token_hash,profile,expires_at) VALUES (?,?,CAST(? AS jsonb),now()+interval \'24 hours\') ON CONFLICT (email) DO UPDATE SET token_hash=EXCLUDED.token_hash,profile=EXCLUDED.profile,created_at=now(),expires_at=EXCLUDED.expires_at WHERE employee_invitations.expires_at<=now() RETURNING id');
+        $invite->execute([$email,hash('sha256',$token),json_encode($profile,JSON_THROW_ON_ERROR)]);
+        if (!$invite->fetchColumn()) {
+            $conn->rollBack();
+            $response->getBody()->write(json_encode(['error'=>'An invitation is already pending for this email address.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(409);
         }
-        
-        $response->getBody()->write(json_encode(['error' => $errorMsg]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        $frontendUrl=rtrim($_ENV['FRONTEND_URL']??'','/');
+        if (!filter_var($frontendUrl,FILTER_VALIDATE_URL) || !in_array(parse_url($frontendUrl,PHP_URL_SCHEME),['http','https'],true)) throw new \RuntimeException('Frontend URL is not configured.');
+        $link=$frontendUrl.'/reset-password?invite=1&token='.$token;
+        $template=file_get_contents(__DIR__.'/../src/Templates/welcome_email.html');
+        if ($template===false) throw new \RuntimeException('Invitation template unavailable.');
+        $body=str_replace(['{{firstName}}','{{email}}','{{invitationLink}}','{{currentYear}}'],[htmlspecialchars($profile['firstName']),htmlspecialchars($email),htmlspecialchars($link),date('Y')],$template);
+        $queue=$conn->prepare('INSERT INTO email_queue (to_email,subject,body) VALUES (?,?,?)');
+        $queue->execute([$email,'Welcome to KaryaHR - Accept Your Invitation',$body]);
+        $conn->commit();
+        $response->getBody()->write(json_encode(['message'=>'Invitation queued. Employee account is created after acceptance.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(201);
+    } catch (\InvalidArgumentException $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('Employee invitation failed: '.get_class($e).' (code '.$e->getCode().')');
+        $response->getBody()->write(json_encode(['error'=>'Unable to send employee invitation. Please try again.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'employees'));
+
+// Minimal searchable manager options. Do not return employee salary or personal profile.
+$app->get('/api/admin/employee-manager-options', function (Request $request, Response $response) {
+    $params=$request->getQueryParams();
+    $search=trim(is_string($params['search']??null)?$params['search']:'');
+    $id=is_string($params['id']??null)?$params['id']:'';
+    $exclude=is_string($params['exclude']??null)?$params['exclude']:'';
+    $conn=(new Database())->getConnection();
+    $sql='SELECT id,"firstName","lastName","employeeId" FROM employee WHERE status=\'active\'';
+    $values=[];
+    if ($id!=='') {
+        $sql.=' AND id::text=?'; $values[]=$id;
+    } else {
+        if ($exclude!=='') { $sql.=' AND id::text<>?'; $values[]=$exclude; }
+        if ($search!=='') { $sql.=' AND (concat_ws(\' \',"firstName","lastName","employeeId") ILIKE ? OR "employeeId" ILIKE ?)'; $values[]='%'.substr($search,0,120).'%'; $values[]='%'.substr($search,0,120).'%'; }
+    }
+    $stmt=$conn->prepare($sql.' ORDER BY "firstName","lastName",id LIMIT 50');
+    $stmt->execute($values);
+    $response->getBody()->write(json_encode(['managers'=>$stmt->fetchAll(PDO::FETCH_ASSOC)]));
+    return $response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store');
+})->add(new AuthMiddleware(['admin'],'employees'));
 
 // Promote employee with position & salary update, timeline milestone, and promotion letter email
 $app->post('/api/admin/employees/{id}/promote', function (Request $request, Response $response, $args) {

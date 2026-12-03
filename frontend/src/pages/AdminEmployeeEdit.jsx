@@ -6,6 +6,7 @@ import api from '../api/axios';
 import toast from 'react-hot-toast';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '../components/ui/Button';
+import ReportingManagerSelect from '../components/ReportingManagerSelect';
 
 const AdminEmployeeEdit = () => {
   const { id } = useParams();
@@ -14,8 +15,6 @@ const AdminEmployeeEdit = () => {
 
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({});
-  const [managerSearch, setManagerSearch] = useState('');
-  const [showManagerDropdown, setShowManagerDropdown] = useState(false);
 
   const employeeQuery = useQuery({
     queryKey: ['admin', 'employee', id],
@@ -24,16 +23,6 @@ const AdminEmployeeEdit = () => {
       return res.data;
     },
     enabled: !!id
-  });
-
-  const managersQuery = useQuery({
-    queryKey: ['admin', 'employees-dropdown'],
-    queryFn: async () => {
-      const res = await api.get('/admin/employees?limit=500');
-      return res.data.employees || [];
-    },
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
   });
 
   const branchesQuery = useQuery({
@@ -58,21 +47,13 @@ const AdminEmployeeEdit = () => {
     const emp = employeeQuery.data.employee;
 
     const cleanData = {};
-    Object.keys(emp).forEach((k) => (cleanData[k] = emp[k] || ''));
+    Object.keys(emp).forEach((k) => (cleanData[k] = emp[k] ?? ''));
     if (cleanData.dateOfBirth) cleanData.dateOfBirth = cleanData.dateOfBirth.split('T')[0];
     if (cleanData.joinDate) cleanData.joinDate = cleanData.joinDate.split('T')[0];
+    for (const key of ['gender','maritalStatus','weekOff']) if (cleanData[key]) cleanData[key] = cleanData[key].charAt(0).toUpperCase() + cleanData[key].slice(1).toLowerCase();
 
     setFormData(cleanData);
   }, [employeeQuery.data]);
-
-  useEffect(() => {
-    if (formData.managerId && managersQuery.data) {
-      const m = managersQuery.data.find((emp) => emp.id === formData.managerId);
-      if (m) setManagerSearch(`${m.firstName} ${m.lastName} (${m.employeeId})`);
-    } else if (!formData.managerId) {
-      setManagerSearch('');
-    }
-  }, [formData.managerId, managersQuery.data]);
 
   const updateEmployeeMutation = useMutation({
     mutationFn: async () => {
@@ -88,17 +69,11 @@ const AdminEmployeeEdit = () => {
   const originalName = employeeQuery.data?.employee
     ? `${employeeQuery.data.employee.firstName} ${employeeQuery.data.employee.lastName}`
     : '';
-  const managers = managersQuery.data || [];
   const branches = branchesQuery.data || [];
   const shifts = shiftsQuery.data || [];
 
   const loading =
-    employeeQuery.isLoading || managersQuery.isLoading || branchesQuery.isLoading || shiftsQuery.isLoading;
-
-  const filteredManagers = managers.filter((m) => {
-    const searchString = `${m.firstName} ${m.lastName} ${m.employeeId}`.toLowerCase();
-    return searchString.includes(managerSearch.toLowerCase());
-  });
+    employeeQuery.isLoading || branchesQuery.isLoading || shiftsQuery.isLoading;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -107,6 +82,9 @@ const AdminEmployeeEdit = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    const required = ["firstName","lastName","email","phone","department","position","branch","joinDate","salary","gender","maritalStatus","nationality","address","panNumber","dateOfBirth","bloodGroup","workEmail","employmentType","noticePeriod","shiftTime","workMode","weekOff"];
+    if (required.some(key => !String(formData[key] ?? '').trim())) { toast.error('Please complete all required fields.'); return; }
     setSaving(true);
     try {
       await updateEmployeeMutation.mutateAsync();
@@ -203,26 +181,25 @@ const AdminEmployeeEdit = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Phone number</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Phone number *</label>
                 <input
                   type="text"
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                />
+                / required >
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Gender</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Gender *</label>
                 <select
                   name="gender"
                   value={formData.gender}
                   onChange={handleChange}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                >
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer" required >
                   <option value="">Select gender</option>
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
@@ -230,13 +207,12 @@ const AdminEmployeeEdit = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Marital status</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Marital status *</label>
                 <select
                   name="maritalStatus"
                   value={formData.maritalStatus}
                   onChange={handleChange}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                >
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer" required >
                   <option value="">Select status</option>
                   <option value="Single">Single</option>
                   <option value="Married">Married</option>
@@ -248,59 +224,58 @@ const AdminEmployeeEdit = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Nationality</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Nationality *</label>
                 <input
                   type="text"
                   name="nationality"
                   value={formData.nationality}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                />
+                / required >
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Residential address</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Residential address *</label>
                 <input
                   type="text"
                   name="address"
                   value={formData.address}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                />
+                / required >
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">PAN number</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">PAN number *</label>
                 <input
                   type="text"
                   name="panNumber"
                   value={formData.panNumber}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                />
+                / required >
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Date of birth</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Date of birth *</label>
                 <input
                   type="date"
                   name="dateOfBirth"
                   value={formData.dateOfBirth}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                />
+                / required >
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Blood group</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Blood group *</label>
                 <select
                   name="bloodGroup"
                   value={formData.bloodGroup}
                   onChange={handleChange}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                >
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer" required >
                   <option value="">Select blood group</option>
                   <option value="A+">A+</option>
                   <option value="A-">A-</option>
@@ -356,14 +331,14 @@ const AdminEmployeeEdit = () => {
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Official work email</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Official work email *</label>
                 <input
                   type="email"
                   name="workEmail"
                   value={formData.workEmail}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                />
+                / required >
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Position / role *</label>
@@ -391,13 +366,12 @@ const AdminEmployeeEdit = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Assigned branch</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Assigned branch *</label>
                 <select
                   name="branch"
                   value={formData.branch}
                   onChange={handleChange}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                >
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer" required >
                   <option value="">Select branch</option>
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -409,64 +383,18 @@ const AdminEmployeeEdit = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="relative">
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Reporting manager</label>
-                <input
-                  type="text"
-                  value={managerSearch}
-                  onChange={(e) => {
-                    setManagerSearch(e.target.value);
-                    setFormData((prev) => ({ ...prev, managerId: '' }));
-                    setShowManagerDropdown(true);
-                  }}
-                  onFocus={() => setShowManagerDropdown(true)}
-                  onBlur={() => setShowManagerDropdown(false)}
-                  placeholder="Search manager by name or ID..."
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                />
-                {showManagerDropdown && (
-                  <div className="absolute z-20 w-full mt-1 bg-[var(--surface)] border border-[var(--line)] rounded-[14px] shadow-[0_24px_60px_rgba(19,19,21,0.18)] max-h-48 overflow-y-auto p-1 text-xs">
-                    <div
-                      className="px-3 py-2 rounded-[8px] cursor-pointer hover:bg-[var(--surface-alt)] text-[var(--muted)]"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setFormData((prev) => ({ ...prev, managerId: '' }));
-                        setManagerSearch('');
-                        setShowManagerDropdown(false);
-                      }}
-                    >
-                      No manager (Direct executive)
-                    </div>
-                    {filteredManagers.map((m) => (
-                      <div
-                        key={m.id}
-                        className="px-3 py-2 rounded-[8px] cursor-pointer hover:bg-[var(--brand-tint)] text-[var(--text)] font-medium"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setFormData((prev) => ({ ...prev, managerId: m.id }));
-                          setManagerSearch(`${m.firstName} ${m.lastName} (${m.employeeId})`);
-                          setShowManagerDropdown(false);
-                        }}
-                      >
-                        {m.firstName} {m.lastName}{' '}
-                        <span className="text-[var(--muted)] font-normal">({m.employeeId})</span>
-                      </div>
-                    ))}
-                    {filteredManagers.length === 0 && (
-                      <div className="px-3 py-2 text-xs text-[var(--muted)] italic">No matching managers found</div>
-                    )}
-                  </div>
-                )}
+              <div>
+                <label htmlFor="managerId" className="block text-xs font-medium text-[var(--text)] mb-1.5">Reporting manager (optional)</label>
+                <ReportingManagerSelect id="managerId" value={formData.managerId || ''} excludeId={id} disabled={saving} onChange={managerId => setFormData(previous => ({ ...previous, managerId }))} />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Employment type</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Employment type *</label>
                 <select
                   name="employmentType"
                   value={formData.employmentType}
                   onChange={handleChange}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                >
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer" required >
                   <option value="">Select type</option>
                   <option value="full-time">Full time</option>
                   <option value="part-time">Part time</option>
@@ -477,17 +405,17 @@ const AdminEmployeeEdit = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Notice period (Days)</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Notice period (Days) *</label>
                 <input
                   type="number"
-                  name="noticePeriod"
+                  min="0" step="1" name="noticePeriod"
                   value={formData.noticePeriod}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                />
+                / required >
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Monthly salary (₹)</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Monthly salary (₹) *</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)] text-xs font-medium pointer-events-none">
                     ₹
@@ -495,25 +423,25 @@ const AdminEmployeeEdit = () => {
                   <input
                     type="number"
                     step="0.01"
-                    name="salary"
+                    min="0" name="salary"
                     value={formData.salary}
                     onChange={handleChange}
                     className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] pl-8 pr-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                  />
+                  / required >
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Joining date</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Joining date *</label>
                 <input
                   type="date"
                   name="joinDate"
                   value={formData.joinDate}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                />
+                / required >
               </div>
             </div>
           </div>
@@ -534,13 +462,12 @@ const AdminEmployeeEdit = () => {
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Shift time</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Shift time *</label>
                 <select
                   name="shiftTime"
                   value={formData.shiftTime}
                   onChange={handleChange}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                >
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer" required >
                   <option value="">Select shift</option>
                   {shifts.map((s) => (
                     <option key={s.id} value={s.shiftLabel}>
@@ -550,13 +477,12 @@ const AdminEmployeeEdit = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Work mode</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Work mode *</label>
                 <select
                   name="workMode"
                   value={formData.workMode}
                   onChange={handleChange}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                >
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer" required >
                   <option value="">Select mode</option>
                   <option value="office">Office</option>
                   <option value="remote">Remote</option>
@@ -567,13 +493,12 @@ const AdminEmployeeEdit = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Weekly off day</label>
+                <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Weekly off day *</label>
                 <select
                   name="weekOff"
                   value={formData.weekOff}
                   onChange={handleChange}
-                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                >
+                  className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer" required >
                   <option value="">Select day</option>
                   <option value="Sunday">Sunday</option>
                   <option value="Monday">Monday</option>
