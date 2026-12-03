@@ -1,9 +1,9 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import SearchBar from '../components/ui/SearchBar';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '../lib/supabase';
+import { fetchCandidateDocument } from '../services/candidateFiles';
 import api from '../api/axios';
 import { 
   FileText, 
@@ -56,6 +56,17 @@ const CandidateDocuments = () => {
   const [activeCategoryFilter, setActiveCategoryFilter] = useState('ALL');
   const [previewDoc, setPreviewDoc] = useState(null);
   const fileInputRefs = useRef({});
+  const previewRequest=useRef(0);
+  const handlePreview=async doc=>{
+    const request=++previewRequest.current;
+    try{
+      const url=await fetchCandidateDocument(doc.id);
+      if(request!==previewRequest.current){URL.revokeObjectURL(url);return;}
+      setPreviewDoc({...doc,localUrl:url});
+    }catch{toast.error('Document could not be opened.');}
+  };
+  useEffect(()=>()=>{if(previewDoc?.localUrl)URL.revokeObjectURL(previewDoc.localUrl);},[previewDoc]);
+  useEffect(()=>()=>{previewRequest.current++;},[]);
 
   const { data: documents = [], isLoading } = useQuery({
     queryKey: ['candidate_documents', profile?.id],
@@ -71,35 +82,10 @@ const CandidateDocuments = () => {
 
   const uploadMutation = useMutation({
     mutationFn: async ({ docTypeId, file }) => {
-      const fileExt = file.name.split('.').pop();
-      const filePath = `${profile.id}/${docTypeId}_${Date.now()}.${fileExt}`;
-      
-      const { error: uploadError } = await supabase.storage
-        .from('candidate_documents')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const proxyUrl = window.location.origin + "/Candidate-Document/" + filePath;
-
-      // Delete existing from storage
-      const res = await api.get('/candidate/documents');
-      const docs = res.data.documents || [];
-      const existingDoc = docs.find(d => d.document_type === docTypeId);
-
-      if (existingDoc && existingDoc.file_path) {
-        const parts = existingDoc.file_path.split('/Candidate-Document/');
-        if (parts.length > 1) {
-          const oldStoragePath = parts[1];
-          await supabase.storage.from('candidate_documents').remove([oldStoragePath]);
-        }
-      }
-
-      const resPost = await api.post('/candidate/documents', {
-          document_type: docTypeId,
-          file_path: proxyUrl,
-          file_name: file.name
-      });
+      const form=new FormData();
+      form.append('document_type',docTypeId);
+      form.append('file',file);
+      const resPost=await api.post('/candidate/documents',form,{headers:{'Content-Type':'multipart/form-data'}});
       return resPost.data.document;
     },
     onSuccess: () => {
@@ -229,7 +215,7 @@ const CandidateDocuments = () => {
           requiredDocs={requiredDocs}
           optionalDocs={optionalDocs}
           getDoc={getDoc}
-          onPreview={setPreviewDoc}
+          onPreview={handlePreview}
         />
 
         {/* Desktop Web View */}
@@ -487,7 +473,7 @@ const CandidateDocuments = () => {
                               {currentDoc && (
                                 <button
                                   type="button"
-                                  onClick={() => setPreviewDoc({ ...currentDoc, docType: doc })}
+                                  onClick={() => handlePreview({ ...currentDoc, docType: doc })}
                                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] hover:bg-[var(--line)]/50 text-xs font-semibold text-[var(--brand-deep)] transition-all cursor-pointer shadow-xs"
                                   title="Preview Document"
                                 >
@@ -573,19 +559,18 @@ const CandidateDocuments = () => {
 
               <div className="flex items-center gap-2">
                 <a
-                  href={previewDoc.file_path}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={previewDoc.localUrl}
+                  download={previewDoc.file_name || 'document.pdf'}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] hover:bg-[var(--line)]/50 text-xs font-semibold text-[var(--brand-deep)] transition-all"
-                  title="Open in new window"
+                  title="Download document"
                 >
                   <ExternalLink size={13} />
-                  <span>Open Full Screen</span>
+                  <span>Download PDF</span>
                 </a>
 
                 <button
                   type="button"
-                  onClick={() => setPreviewDoc(null)}
+                  onClick={() => {previewRequest.current++;setPreviewDoc(null);}}
                   className="w-8 h-8 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] hover:bg-[var(--line)]/50 text-[var(--muted)] hover:text-[var(--text)] flex items-center justify-center transition-all cursor-pointer"
                 >
                   <X size={16} />
@@ -596,7 +581,8 @@ const CandidateDocuments = () => {
             {/* Modal Embedded Viewer */}
             <div className="flex-1 bg-[#1F1F23] relative overflow-hidden">
               <iframe
-                src={`${previewDoc.file_path}#toolbar=0`}
+                src={`${previewDoc.localUrl}#toolbar=0`}
+                 sandbox=""
                 title={previewDoc.file_name}
                 className="w-full h-full border-0"
               />

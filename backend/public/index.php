@@ -845,17 +845,6 @@ function getMimeType($filename) {
 }
 
 function streamSupabaseFile($supabaseUrl, Response $response, $filename, $disposition = 'inline') {
-    $etag = '"' . md5($filename) . '"';
-    
-    $clientEtag = isset($_SERVER['HTTP_IF_NONE_MATCH']) ? trim($_SERVER['HTTP_IF_NONE_MATCH']) : '';
-    if ($clientEtag === $etag) {
-        return $response->withStatus(304);
-    }
-    
-    if (isset($_SERVER['HTTP_IF_MODIFIED_SINCE'])) {
-        return $response->withStatus(304);
-    }
-
     $context = stream_context_create(["http" => ["method" => "GET", "header" => "User-Agent: PHP\r\n"]]);
     $stream = @fopen($supabaseUrl, 'rb', false, $context);
     
@@ -871,8 +860,8 @@ function streamSupabaseFile($supabaseUrl, Response $response, $filename, $dispos
         ->withHeader('Access-Control-Allow-Origin', '*')
         ->withHeader('Content-Type', getMimeType($filename))
         ->withHeader('Content-Disposition', $disposition . '; filename="' . basename($filename) . '"')
-        ->withHeader('Cache-Control', 'public, max-age=31536000, immutable')
-        ->withHeader('ETag', $etag);
+        ->withHeader('Cache-Control', 'private, no-store')
+        ->withHeader('X-Content-Type-Options','nosniff');
 }
 
 // Avatar proxy route
@@ -896,12 +885,9 @@ $app->get('/Attendance/{filename:.+}', function (Request $request, Response $res
     return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
 });
 
-// Candidate Document proxy route
+// Legacy candidate document URLs must never serve a private document.
 $app->get('/Candidate-Document/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/candidate_documents/" . $encodedFilename;
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withHeader('Cache-Control','no-store')->withStatus(404);
 });
 
 // Bills proxy route
@@ -934,7 +920,7 @@ $app->get('/Training-Video/{filename:.+}', function (Request $request, Response 
     $filename = $args['filename'];
     $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
     $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/training_videos/" . $encodedFilename;
-    return $response->withHeader('Location', $supabaseUrl)->withStatus(302);
+    return $response->withHeader('Location', $supabaseUrl)->withHeader('Cache-Control','no-store')->withStatus(302);
 });
 
 

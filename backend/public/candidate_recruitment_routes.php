@@ -115,7 +115,7 @@ $app->get('/api/candidate/documents', function (Request $request, Response $resp
     $conn = $db->getConnection();
     
     try {
-        $stmt = $conn->prepare('SELECT id, candidate_id, document_type, file_name, file_path, status, uploaded_at FROM candidate_documents WHERE candidate_id = ? ORDER BY uploaded_at DESC');
+        $stmt = $conn->prepare('SELECT id, candidate_id, document_type, file_name, status, uploaded_at FROM candidate_documents WHERE candidate_id = ? ORDER BY uploaded_at DESC');
         $stmt->execute([$decodedToken->id]);
         $documents = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -127,63 +127,104 @@ $app->get('/api/candidate/documents', function (Request $request, Response $resp
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
 
-// Upload/Replace Candidate Document (Record file details after frontend uploaded to Supabase Storage)
+// Server-authorized PDF upload. The browser cannot choose the object key.
 $app->post('/api/candidate/documents', function (Request $request, Response $response, $args) {
-    $decodedToken = $request->getAttribute('user');
-    $data = $request->getParsedBody();
-    
-    $docTypeId = $data['document_type'] ?? '';
-    $fileName = $data['file_name'] ?? '';
-    $filePath = $data['file_path'] ?? '';
-
-    if (!$docTypeId || !$fileName || !$filePath) {
-        $response->getBody()->write(json_encode(['error' => 'Missing required fields']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    $actor=$request->getAttribute('user');
+    $data=$request->getParsedBody()??[];
+    $type=$data['document_type']??'';
+    $types=['signed_offer_letter','aadhaar_pan','photo','community_certificate','academic_certificates','police_verification','family_aadhaar_pan','nominee_esi','bank_cheques','fitness_certificate','pf_history','previous_offer_letters','promotion_letters','salary_hike_letters','pay_slips','relieving_letter'];
+    $file=$request->getUploadedFiles()['file']??null;
+    if (!is_string($type)||!in_array($type,$types,true)||!($file instanceof \Psr\Http\Message\UploadedFileInterface)||
+        $file->getError()!==UPLOAD_ERR_OK||$file->getSize()===null||$file->getSize()<1||$file->getSize()>\App\Utils\CandidateFileStorage::MAX_BYTES) {
+        $response->getBody()->write(json_encode(['error'=>'Select a PDF document up to 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
     }
-    
-    $db = new Database();
-    $conn = $db->getConnection();
-    
+    $bytes=$file->getStream()->read(\App\Utils\CandidateFileStorage::MAX_BYTES+1);
+    if (strlen($bytes)!==$file->getSize()||!\App\Utils\CandidateFileStorage::validPdf($bytes)) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid PDF document.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
+    $conn=(new Database())->getConnection();
+    if (!\App\Utils\RateLimiter::reserve($conn,\App\Utils\RateLimiter::getClientIp(),'candidate_file_upload',20,10,$actor->id)) {
+        $response->getBody()->write(json_encode(['error'=>'Too many uploads. Try again later.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(429);
+    }
+    $key=\App\Utils\CandidateFileStorage::newKey($actor->id);
+    $name=\App\Utils\CandidateFileStorage::safeFilename((string)$file->getClientFilename());
     try {
-        // Delete existing document of this type
-        $stmtDelete = $conn->prepare('DELETE FROM candidate_documents WHERE candidate_id = ? AND document_type = ?');
-        $stmtDelete->execute([$decodedToken->id, $docTypeId]);
-        
-        $stmtInsert = $conn->prepare('INSERT INTO candidate_documents (candidate_id, document_type, file_name, file_path) VALUES (?, ?, ?, ?)');
-        $stmtInsert->execute([$decodedToken->id, $docTypeId, $fileName, $filePath]);
-
-        // Get the newly inserted record to return
-        $stmtGet = $conn->prepare('SELECT id, candidate_id, document_type, file_name, file_path, status, uploaded_at FROM candidate_documents WHERE candidate_id = ? AND document_type = ?');
-        $stmtGet->execute([$decodedToken->id, $docTypeId]);
-        $newDoc = $stmtGet->fetch(PDO::FETCH_ASSOC);
-
-        $response->getBody()->write(json_encode(['message' => 'Document saved', 'document' => $newDoc]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-    } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        \App\Utils\CandidateFileStorage::call($conn,'upload',$key,$bytes);
+        $conn->beginTransaction();
+        $lock=$conn->prepare('SELECT id FROM users WHERE id=? AND auth_version=? AND "isActive"=true FOR UPDATE');
+        $lock->execute([$actor->id,$actor->ver]);
+        if (!$lock->fetchColumn()) throw new \RuntimeException('Account unavailable');
+        $old=$conn->prepare('SELECT file_path FROM candidate_documents WHERE candidate_id=? AND document_type=?');
+        $old->execute([$actor->id,$type]);
+        $oldKey=$old->fetchColumn();
+        $stmt=$conn->prepare("INSERT INTO candidate_documents(candidate_id,document_type,file_name,file_path,status) VALUES (?,?,?,?,'pending')
+          ON CONFLICT(candidate_id,document_type) DO UPDATE SET file_name=EXCLUDED.file_name,file_path=EXCLUDED.file_path,status='pending',uploaded_at=now()
+          RETURNING id,candidate_id,document_type,file_name,status,uploaded_at");
+        $stmt->execute([$actor->id,$type,$name,$key]);
+        $record=$stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$record) throw new \RuntimeException('Document save failed');
+        $conn->commit();
+        \App\Utils\CandidateFileStorage::removeAfterCommit($conn,is_string($oldKey)?$oldKey:null,$actor->id);
+        $response->getBody()->write(json_encode(['message'=>'Document saved','document'=>$record]));
+        return $response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store')->withStatus(200);
+    } catch (\Throwable $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('Candidate file upload/save failed; private object reconciliation may be required');
+        $response->getBody()->write(json_encode(['error'=>'Document could not be saved. Please try again.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(503);
     }
-})->add(new AuthMiddleware(['candidate', 'employee']));
+})->add(new AuthMiddleware(['candidate','employee']));
 
-// Delete Candidate Document
+// A database record and current recruitment permission or record ownership are required.
+$app->get('/api/candidate/documents/{id}/file', function (Request $request, Response $response, $args) {
+    $actor=$request->getAttribute('user');
+    $conn=(new Database())->getConnection();
+    $stmt=$conn->prepare('SELECT candidate_id,file_name,file_path FROM candidate_documents WHERE id::text=?');
+    $stmt->execute([(string)$args['id']]);
+    $doc=$stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$doc||!\App\Utils\CandidateFileStorage::canRead($conn,$actor,(string)$doc['candidate_id'])||
+        !\App\Utils\CandidateFileStorage::validKey((string)$doc['file_path'],(string)$doc['candidate_id'])) {
+        $response->getBody()->write(json_encode(['error'=>'Document not found.']));
+        return $response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store')->withStatus(404);
+    }
+    if (!\App\Utils\RateLimiter::reserve($conn,\App\Utils\RateLimiter::getClientIp(),'candidate_file_download',40,10,$actor->id)) {
+        $response->getBody()->write(json_encode(['error'=>'Too many downloads. Try again later.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(429);
+    }
+    try {
+        $bytes=\App\Utils\CandidateFileStorage::call($conn,'download',$doc['file_path']);
+        $response->getBody()->write($bytes);
+        return $response->withHeader('Content-Type','application/pdf')->withHeader('Content-Disposition','attachment; filename="'.\App\Utils\CandidateFileStorage::safeFilename((string)$doc['file_name']).'"')
+            ->withHeader('Cache-Control','private, no-store')->withHeader('X-Content-Type-Options','nosniff')->withHeader('Content-Security-Policy','sandbox')->withStatus(200);
+    } catch (\Throwable $e) {
+        $response->getBody()->write(json_encode(['error'=>'Document unavailable.']));
+        return $response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store')->withStatus(503);
+    }
+})->add(new AuthMiddleware(['candidate','employee','admin']));
+
 $app->delete('/api/candidate/documents/{type}', function (Request $request, Response $response, $args) {
-    $decodedToken = $request->getAttribute('user');
-    $docTypeId = $args['type'];
-    
-    $db = new Database();
-    $conn = $db->getConnection();
-    
+    $actor=$request->getAttribute('user');
+    $conn=(new Database())->getConnection();
     try {
-        $stmtDelete = $conn->prepare('DELETE FROM candidate_documents WHERE candidate_id = ? AND document_type = ?');
-        $stmtDelete->execute([$decodedToken->id, $docTypeId]);
-
-        $response->getBody()->write(json_encode(['message' => 'Document deleted']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-    } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        $conn->beginTransaction();
+        $lock=$conn->prepare('SELECT id FROM users WHERE id=? FOR UPDATE');
+        $lock->execute([$actor->id]);
+        $stmt=$conn->prepare('DELETE FROM candidate_documents WHERE candidate_id=? AND document_type=? RETURNING file_path');
+        $stmt->execute([$actor->id,(string)$args['type']]);
+        $key=$stmt->fetchColumn();
+        $conn->commit();
+        \App\Utils\CandidateFileStorage::removeAfterCommit($conn,is_string($key)?$key:null,$actor->id);
+        $response->getBody()->write(json_encode(['message'=>'Document deleted']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(200);
+    } catch (\Throwable $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        $response->getBody()->write(json_encode(['error'=>'Document could not be deleted.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware(['candidate', 'employee']));
+})->add(new AuthMiddleware(['candidate','employee']));
 
 // Get Published Jobs for Candidate
 $app->get('/api/candidate/jobs', function (Request $request, Response $response, $args) {

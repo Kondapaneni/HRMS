@@ -1,0 +1,33 @@
+# Storage security — Phase 04 (partial implementation)
+
+## Verified bucket configuration
+
+All 11 buckets remain private. Supabase Storage API updateBucket was used, rather than directly changing Storage object metadata.
+
+| Bucket | Size (MiB) | MIME allowlist |
+| --- | ---: | --- |
+| attendance | 5 | image/jpeg, image/png, image/webp |
+| avatars | 5 | image/jpeg, image/png, image/webp |
+| candidate_documents | 5 | application/pdf |
+| expenses | 5 | application/pdf, image/jpeg, image/png, image/webp |
+| holidays | 5 | image/jpeg, image/png, image/webp |
+| job_descriptions | 5 | application/pdf |
+| loan_documents | 10 | application/pdf, image/jpeg, image/png, image/webp |
+| loan_signatures | 2 | image/jpeg, image/png, image/webp |
+| offer_letters | 5 | application/pdf |
+| resumes | 5 | application/pdf, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document |
+| training_videos | 50 | video/mp4, video/quicktime, video/webm |
+
+The temporary Storage API configuration function now always returns 410, requires the platform JWT gate, and its database authorization RPC and nonce were removed. There is no public bucket or anonymous storage policy.
+
+## Candidate documents
+
+PHP verifies the application's access token and record ownership or recruitment access. Candidate PDFs use a 5 MiB upload cap, detected MIME, PDF signature and EOF marker, owner-prefixed random immutable object keys, and SHA-256 transfer integrity. Raw object keys are not exposed in candidate document responses. The PHP backend issues a short-lived single-use operation-bound capability, stores only its hash, and invokes the candidate-files Edge Function over HTTPS. Only service_role can consume the capability RPC; direct table access is not granted to that role. The Edge Function is fixed to candidate_documents, not a general object proxy. PHP returns PDF bytes only for a permitted document ID and sets no-store. The legacy candidate document public URL returns 404.
+
+The browser sends multipart data to the authenticated backend and retrieves private files through authenticated API requests. The admin UI downloads files rather than linking to a public URL. The previous file is deleted only after replacement metadata commits. Failed or uncertain cleanup can leave an inaccessible private orphan, which must be reconciled. PDF header, EOF and MIME tests do not replace malware scanning or content disarm. Isolated regression tests and transactional ticket tests are provided; authenticated live upload, preview, replacement and deletion still require testing.
+
+## Outstanding
+
+The other ten buckets still need backend-authorized upload and retrieval, permission/ownership checks, and UI integration. Direct anonymous upload calls remain broken by design; do not make buckets public or weaken RLS. Complete private orphan reconciliation, malicious file screening, upload/download tests for every bucket, and actual browser/native compatibility validation before declaring Phase 04 complete. The configuration policy limits are not content inspection.
+
+The one-time configuration migrations are historical; the retired function is a disabled stub. Restore bucket limits through the supported Storage API or dashboard, not by re-enabling the expired authorization. No paid services or production sample objects were added.

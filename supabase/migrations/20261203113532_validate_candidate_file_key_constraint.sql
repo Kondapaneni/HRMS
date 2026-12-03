@@ -1,0 +1,1 @@
+ALTER TABLE public.candidate_documents VALIDATE CONSTRAINT candidate_document_private_key_ck;

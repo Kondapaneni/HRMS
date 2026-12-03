@@ -45,6 +45,9 @@ RUN mkdir -p /usr/local/share/hrms \
     && openssl x509 -in /usr/local/share/hrms/supabase-root-ca.crt -noout -checkend 2592000 \
     && chmod 644 /usr/local/share/hrms/supabase-root-ca.crt
 
+# Allow bounded multipart PDF requests; individual routes enforce stricter byte limits.
+RUN printf 'upload_max_filesize=5M\npost_max_size=7M\n' > /usr/local/etc/php/conf.d/private-file-uploads.ini
+
 # Enable Apache mod_rewrite and mod_headers
 RUN a2enmod rewrite headers
 
@@ -72,7 +75,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 RUN composer install --no-dev --optimize-autoloader
 
 # Reject broken authentication code before publishing a deployment.
-RUN find public src tests bin -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php && php tests/authorization_security.php && php tests/database_security.php
+RUN find public src tests bin -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php && php tests/authorization_security.php && php tests/database_security.php && php tests/storage_security.php
 
 # Set permissions
 RUN chown -R www-data:www-data /var/www/html \

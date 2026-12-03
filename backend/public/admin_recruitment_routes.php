@@ -451,7 +451,7 @@ $app->get('/api/admin/candidate-documents', function (Request $request, Response
             $queryParams[] = $candidateId;
         }
 
-        $stmt = $conn->prepare("SELECT id, candidate_id, document_type, file_name, file_path, status, uploaded_at FROM candidate_documents {$where} ORDER BY uploaded_at DESC LIMIT ? OFFSET ?");
+        $stmt = $conn->prepare("SELECT id, candidate_id, document_type, file_name, status, uploaded_at FROM candidate_documents {$where} ORDER BY uploaded_at DESC LIMIT ? OFFSET ?");
         $paramIndex = 1;
         foreach ($queryParams as $p) {
             $stmt->bindValue($paramIndex++, $p);

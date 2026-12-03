@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { downloadCandidateDocument } from '../services/candidateFiles';
 import { useParams, useNavigate } from 'react-router-dom';
 import documentVerifiedEmailTemplateHtml from '../../../backend/src/Templates/candidate_documents_verified_email.html?raw';
 import { useAuth } from '../contexts/AuthContext';
@@ -115,15 +116,14 @@ const AdminDocumentCard = ({ docType, currentDoc, onUpdateStatus, isUpdating, is
 
       {currentDoc && (
         <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[var(--line)]">
-          <a
-            href={currentDoc.file_path}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={()=>downloadCandidateDocument(currentDoc).catch(()=>toast.error('Document could not be downloaded.'))}
             className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-alt)] bg-[var(--surface)] border border-[var(--line)] rounded-full transition-all whitespace-nowrap shrink-0"
           >
             <Eye size={13} className="text-[var(--muted)]" />
-            <span>View</span>
-          </a>
+            <span>Download</span>
+          </button>
 
           <div className="flex items-center gap-1.5 shrink-0">
             {isConverted ? (
