@@ -209,6 +209,10 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId) {
 $app->get('/api/admin/attendance', function (Request $request, Response $response, $args) {
     $queryParams = $request->getQueryParams();
     $date = $queryParams['date'] ?? date('Y-m-d');
+    if (!is_string($date) || !preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid attendance date.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
     $search = $queryParams['search'] ?? '';
     $page = max(1, (int)($queryParams['page'] ?? 1));
     $limit = max(1, (int)($queryParams['limit'] ?? 10));
@@ -238,8 +242,8 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
         }
 
         // Build employee query
-        $empSql = "SELECT id, \"userId\", \"employeeId\" as \"employeeCode\", \"firstName\", \"lastName\", \"weekOff\", \"shiftTime\", \"joinDate\" FROM employee WHERE status = 'active'";
-        $empParams = [];
+        $empSql = "SELECT id, \"userId\", \"employeeId\" as \"employeeCode\", \"firstName\", \"lastName\", \"weekOff\", \"shiftTime\", \"joinDate\" FROM employee WHERE status = 'active' AND \"joinDate\" IS NOT NULL AND CAST(\"joinDate\" AS DATE) <= CAST(? AS DATE)";
+        $empParams = [$date];
 
         if ($scope['isRestricted']) {
             $allowedIds = array_unique(array_merge($scope['employeeUserIds'], $scope['employeeIds']));
@@ -332,19 +336,6 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
                 'date' => $date,
                 'shiftTime' => $emp['shiftTime'] ?? null
             ];
-
-            // If the date is before the employee's join date, mark as not-joined
-            if (!empty($emp['joinDate']) && $date < $emp['joinDate']) {
-                $rows[] = array_merge($baseRow, [
-                    'id' => 'not-joined-' . $date . '-' . $userId,
-                    'attendanceRecordId' => null,
-                    'checkIn' => null,
-                    'checkOut' => null,
-                    'hours' => null,
-                    'status' => 'not-joined'
-                ]);
-                continue;
-            }
 
             if (isset($attMap[$userId])) {
                 $rec = $attMap[$userId];
@@ -652,6 +643,18 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
         return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
     }
 
+    // Attendance is based on employment joining date, not invitation acceptance.
+    if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid attendance date.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    $stmtJoined = $conn->prepare('SELECT "userId" FROM employee WHERE "userId" = ? AND "joinDate" IS NOT NULL AND CAST("joinDate" AS DATE) <= CAST(? AS DATE)');
+    $stmtJoined->execute([$employeeId, $date]);
+    if (!$stmtJoined->fetchColumn()) {
+        $response->getBody()->write(json_encode(['error' => 'Attendance cannot be regularized before the employee joining date.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(422);
+    }
+
     $checkIn = null;
     $checkOut = null;
     $hours = null;
@@ -855,8 +858,18 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
             return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
         }
 
+        if (!is_string($month) || !preg_match('/\A(\d{4})-(0[1-9]|1[0-2])\z/', $month)) {
+            $response->getBody()->write(json_encode(['error' => 'Invalid attendance month.']));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        }
         $startDate = $month . '-01';
         $endDate = date('Y-m-t', strtotime($startDate));
+        $joinDate = empty($employee['joinDate']) ? null : substr((string)$employee['joinDate'], 0, 10);
+        if ($joinDate === null || $joinDate > $endDate) {
+            $response->getBody()->write(json_encode(['employee' => $employee, 'attendance' => []]));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        }
+        $startDate = max($startDate, $joinDate);
 
         $shiftTimesMap = getShiftTimesMap($conn);
 
@@ -920,16 +933,7 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
                 'employeeName' => trim($employee['firstName'] . ' ' . $employee['lastName'])
             ];
 
-            if (!empty($employee['joinDate']) && $dateStr < $employee['joinDate']) {
-                $days[] = array_merge($baseDay, [
-                    'id' => 'not-joined-' . $dateStr,
-                    'attendanceRecordId' => null,
-                    'checkIn' => null,
-                    'checkOut' => null,
-                    'hours' => null,
-                    'status' => 'not-joined'
-                ]);
-            } elseif (isset($leaveDates[$dateStr]) || (isset($attMap[$dateStr]) && strpos(strtolower($attMap[$dateStr]['status']), 'leave') !== false)) {
+            if (isset($leaveDates[$dateStr]) || (isset($attMap[$dateStr]) && strpos(strtolower($attMap[$dateStr]['status']), 'leave') !== false)) {
                 $leaveStatus = isset($attMap[$dateStr]) && strpos(strtolower($attMap[$dateStr]['status']), 'leave') !== false ? strtolower($attMap[$dateStr]['status']) : $leaveDates[$dateStr];
                 $days[] = array_merge($baseDay, [
                     'id' => 'leave-' . $dateStr,
