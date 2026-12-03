@@ -61,7 +61,7 @@ $errorMiddleware->setDefaultErrorHandler(function (Request $request, \Throwable 
 // Sanitize explicit 5xx API responses from legacy route-level catch blocks.
 $app->add(function (Request $request, $handler) use ($app) {
     $path = $request->getUri()->getPath();
-    $tokenRoutes = ['/api/login', '/api/auth/otp/verify', '/api/auth/mfa/verify', '/api/candidate/login'];
+    $tokenRoutes = ['/api/login', '/api/auth/otp/verify', '/api/auth/mfa/verify', '/api/candidate/login', '/api/mfa/confirm'];
     if ($request->getMethod() === 'POST' && in_array($path, $tokenRoutes, true)) {
         $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET');
         if (!is_string($secret) || trim($secret) === '') {
@@ -73,9 +73,16 @@ $app->add(function (Request $request, $handler) use ($app) {
     }
     $response = $handler->handle($request);
     if ($request->getMethod()==='POST' && in_array($path,$tokenRoutes,true)) {
-        $response=\App\Utils\BrowserSession::establish($response,(string)($_ENV['JWT_SECRET']??getenv('JWT_SECRET')));
+        try {
+            $response=\App\Utils\BrowserSession::establish($response,(string)($_ENV['JWT_SECRET']??getenv('JWT_SECRET')));
+        } catch (\Throwable $e) {
+            error_log('Browser session establishment failed');
+            $response=$app->getResponseFactory()->createResponse(503);
+            $response->getBody()->write(json_encode(['error'=>'Unable to establish a secure session. Please sign in again.']));
+            $response=$response->withHeader('Content-Type','application/json');
+        }
     }
-    if ($path==='/api/logout' && $response->getStatusCode()===200) $response=\App\Utils\BrowserSession::clear($response);
+    if ($path==='/api/logout' && in_array($response->getStatusCode(),[200,401],true)) $response=\App\Utils\BrowserSession::clear($response);
     if (str_starts_with($path, '/api/') && $response->getStatusCode() >= 500) {
         $status = $response->getStatusCode();
         $message = $status === 503

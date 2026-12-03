@@ -22,7 +22,7 @@ final class SessionSecurity
         if ($stmt->rowCount() !== 1) throw new \RuntimeException('Account changed; sign in again.');
         return JWT::encode(['iss'=>'acme_hrms','iat'=>time(),'exp'=>$exp,'type'=>$purpose,
             'id'=>$user['id'],'email'=>$user['email'],'role'=>$user['role'],'jti'=>$sid,
-            'ver'=>$version,'mfa'=>$mfa],$secret,'HS256');
+            'ver'=>$version,'mfa'=>$mfa,'transport'=>$pending?'challenge':'cookie'],$secret,'HS256');
     }
 
     public static function consumeTotp(PDO $conn, string $userId, string $secret, string $code, bool $confirmed = true): bool
@@ -46,6 +46,7 @@ final class SessionSecurity
     public static function valid(PDO $conn, object $token, string $purpose, bool $consume = false): bool
     {
         if (($token->iss ?? '') !== 'acme_hrms' || ($token->type ?? '') !== $purpose ||
+            ($purpose==='access' && ($token->transport??'')!=='cookie') ||
             !is_string($token->jti ?? null) || !preg_match('/\A[a-f0-9]{64}\z/', $token->jti) ||
             !is_string($token->id ?? null) || !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i',$token->id) ||
             !is_string($token->ver ?? null) || !ctype_digit($token->ver)) return false;

@@ -173,6 +173,7 @@ $app->get('/api/admin/employees/{id}', function (Request $request, Response $res
 
         $response->getBody()->write(json_encode([
             'employee' => $employee,
+            'canViewSalary' => $canSeePay,
             'leaveBalance' => $leaveBalance,
             'recentPayslips' => $recentPayslips,
             'assets' => $assets
@@ -191,7 +192,17 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
     $conn = $db->getConnection();
     try {
         if (!is_array($data)) throw new \InvalidArgumentException('Invalid employee details.');
+        $actor=$request->getAttribute('user');
+        $canEditSalary=\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll');
+        if (!$canEditSalary) {
+            $salaryStmt=$conn->prepare('SELECT salary FROM employee WHERE id=?');
+            $salaryStmt->execute([$args['id']]);
+            $existingSalary=$salaryStmt->fetchColumn();
+            if ($existingSalary===false) return $response->withStatus(404);
+            $data['salary']=$existingSalary??'0';
+        }
         $data=\App\Utils\EmployeeProfile::validate($data);
+        if (!$canEditSalary) unset($data['salary']);
         \App\Utils\EmployeeProfile::validateReferences($conn,$data,$args['id']);
     } catch (\InvalidArgumentException $e) {
         $response->getBody()->write(json_encode(['error'=>\App\Utils\SafeError::message($e)]));

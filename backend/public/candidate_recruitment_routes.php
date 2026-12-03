@@ -490,14 +490,14 @@ $app->post('/api/candidate/applications', function (Request $request, Response $
             
             $body = str_replace(
                 ['{{firstName}}', '{{jobTitle}}', '{{dashboardLink}}', '{{currentYear}}'],
-                [$user['firstName'] ?? 'Candidate', $job['title'] ?? 'Job', $dashboardLink, date('Y')],
+                [htmlspecialchars($user['firstName'] ?? 'Candidate', ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'), htmlspecialchars($job['title'] ?? 'Job',ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'), htmlspecialchars($dashboardLink,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'), date('Y')],
                 $body
             );
         } else {
-            $body = "Thank you for applying for the " . ($job['title'] ?? 'Job') . " position. We have received your application.";
+            $body = "Thank you for applying for the " . htmlspecialchars($job['title'] ?? 'Job',ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8') . " position. We have received your application.";
         }
 
-        $subject = 'Application Received Successfully - ' . ($job['title'] ?? 'Position');
+        $subject = 'Application Received Successfully - ' . str_replace(["\r","\n"],' ',($job['title'] ?? 'Position'));
         
         $stmtQueue = $conn->prepare('INSERT INTO email_queue (to_email, subject, body) VALUES (?, ?, ?)');
         $stmtQueue->execute([$user['email'], $subject, $body]);

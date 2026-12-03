@@ -117,8 +117,8 @@ namespace {
     function callApi($app,PolicyPDO $db,string $method,string $path,array $body=[],bool $authenticated=true): int {
         $req=(new ServerRequestFactory())->createServerRequest($method,'https://test.invalid'.$path);
         if ($authenticated) {
-            $jwt=JWT::encode(['iss'=>'acme_hrms','id'=>$db->uid,'email'=>'test@example.invalid','role'=>$db->role,'iat'=>time(),'exp'=>time()+300,'type'=>'access','jti'=>str_repeat('a',64),'ver'=>'1','mfa'=>false],$_ENV['JWT_SECRET'],'HS256');
-            $req=$req->withHeader('Authorization','Bearer '.$jwt);
+            $jwt=JWT::encode(['iss'=>'acme_hrms','id'=>$db->uid,'email'=>'test@example.invalid','role'=>$db->role,'iat'=>time(),'exp'=>time()+300,'type'=>'access','transport'=>'cookie','jti'=>str_repeat('a',64),'ver'=>'1','mfa'=>false],$_ENV['JWT_SECRET'],'HS256');
+            $req=$req->withCookieParams([\App\Utils\BrowserSession::COOKIE=>$jwt])->withHeader('X-KaryaHR-Request','1');
         }
         if ($body) $req=$req->withParsedBody($body);
         $parts=parse_url($path);

@@ -34,13 +34,8 @@ class AuthMiddleware
 
     public function __invoke(Request $request, RequestHandler $handler): Response
     {
-        $authHeader = $request->getHeader('Authorization');
-        $token = null;
-        if (count($authHeader) === 1 && preg_match('/\ABearer ([A-Za-z0-9_.-]+)\z/i',$authHeader[0],$parts)) {
-            $token = $parts[1];
-        }
-
-        if (empty($token)) $token = \App\Utils\BrowserSession::token($request);
+        $token = \App\Utils\BrowserSession::token($request);
+        if (!\App\Utils\BrowserSession::csrfAllowed($request)) return $this->forbiddenResponse('Request verification failed.');
         if (empty($token)) {
             return $this->unauthorizedResponse("Missing Authorization Token");
         }
@@ -165,7 +160,7 @@ class AuthMiddleware
             }
         } catch (Exception $e) {
             // Log but don't block the request — audit is non-critical
-            error_log("AuthMiddleware: Failed to set audit context: " . $e->getMessage());
+            error_log('AuthMiddleware: audit context unavailable');
         }
 
         return $handler->handle($request);

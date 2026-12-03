@@ -12,7 +12,7 @@ final class BrowserSession
     public static function allowedOrigin(string $origin): bool
     {
         $configured=rtrim((string)($_ENV['FRONTEND_URL'] ?? 'https://karyahr.onrender.com'),'/');
-        if ($origin==='https://karyahr.onrender.com' || ($configured!=='' && $origin===$configured)) return true;
+        if ($origin==='https://karyahr.onrender.com' || (str_starts_with($configured,'https://') && $origin===$configured)) return true;
         return ($_ENV['APP_ENV']??'production')==='development' &&
             in_array($origin,['http://localhost:5173','http://localhost:3000','http://127.0.0.1:5173','http://localhost:8080'],true);
     }
@@ -49,7 +49,7 @@ final class BrowserSession
         $token=$data['token'];
         if (!is_string($token)) throw new \RuntimeException('Session unavailable');
         $claims=JWT::decode($token,new Key($secret,'HS256'));
-        if (($claims->type??'')!=='access' || empty($claims->exp)) throw new \RuntimeException('Session unavailable');
+        if (($claims->type??'')!=='access' || ($claims->transport??'')!=='cookie' || empty($claims->exp)) throw new \RuntimeException('Session unavailable');
         unset($data['token']);
         $data['sessionEstablished']=true;
         $stream=fopen('php://temp','w+b');
