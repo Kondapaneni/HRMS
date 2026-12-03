@@ -1,3 +1,4 @@
+import PrivateLoanImage from '../components/PrivateLoanImage';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -299,7 +300,7 @@ export default function BranchOperationsMobileLoansViewApplication({
               className="max-w-3xl max-h-[85vh] overflow-hidden rounded-2xl shadow-2xl border border-white/10"
               onClick={(e) => e.stopPropagation()}
             >
-              <img
+              <PrivateLoanImage
                 src={previewDoc}
                 alt="Enlarged Photo"
                 className="w-full h-full object-contain max-h-[85vh] select-none"

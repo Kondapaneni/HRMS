@@ -1,3 +1,4 @@
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import React, { useState } from 'react';
 import { 
   Gift, 
@@ -166,7 +167,7 @@ const EmployeeMobileBirthdays = () => {
           <div className="flex items-center justify-between pt-1">
             <div className="flex items-center gap-3.5 min-w-0 flex-1 pr-2">
               {nextBirthday.avatar ? (
-                <img 
+                <PrivateAvatarImage 
                   src={nextBirthday.avatar} 
                   alt={nextBirthday.name} 
                   className="w-12 h-12 rounded-[14px] object-cover border border-[var(--line)] shadow-xs shrink-0" 
@@ -271,7 +272,7 @@ const EmployeeMobileBirthdays = () => {
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     {/* Avatar */}
                     {bday.avatar ? (
-                      <img 
+                      <PrivateAvatarImage 
                         src={bday.avatar} 
                         alt={bday.name} 
                         className={`w-11 h-11 rounded-[14px] object-cover shrink-0 ${
