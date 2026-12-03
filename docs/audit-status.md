@@ -22,13 +22,13 @@ Original report: AUDIT_REPORT.md at 8136ba4b842a3bea378db9537fe6249430cf3cd8. Ph
 | SEC-001 | Direct database access | 05 (changes staged; CI pending) |
 | SEC-002 | Email worker authorization | 05 (source synced; CI pending) |
 | SEC-004 | External chatbot data exposure | 05 (local-only code staged; CI pending) |
-| SEC-005 | Sensitive Git artifacts and credential exposure | 05 (history and rotation outstanding) |
+| SEC-005 | Sensitive Git artifacts and credential exposure | 05 (targeted historical artifact review completed; full history scan/purge and rotation assessment outstanding) |
 | SEC-007 | HTTP headers / CORS | 06 |
 | SEC-010 | Permission column allowlist | 05 (changes staged; CI pending) |
 | SEC-013 | Salary and assessment deadlines | 06 |
 | SEC-014 | Geofence validation | 06 |
 | SEC-015 | Arbitrary email HTML | 06 |
-| SEC-016 | Private Google key exposure | 05 (provider rotation/restrictions outstanding) |
+| SEC-016 | Private Google key exposure | 05 (new key restrictions and Render save confirmed by user; old key revocation outstanding) |
 | SEC-018 | Database configuration | 07 |
 | SEC-019 | Database integrity | 07 |
 | SEC-020 | Maintenance bypass | 05 (changes staged; CI pending) |
