@@ -18,10 +18,11 @@ const ResetPassword = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
+  const isInvitation = searchParams.get('invite') === '1';
 
   useEffect(() => {
     if (!token) {
-      setError('No reset token provided. Please use the link sent to your email.');
+      setError('No token provided. Please use the link sent to your email.');
     }
   }, [token]);
 
@@ -73,8 +74,8 @@ const ResetPassword = () => {
     setIsLoading(true);
 
     try {
-      await api.post('/reset-password', { token, newPassword });
-      toast.success('Password successfully reset! You can now log in.');
+      await api.post(isInvitation ? '/accept-employee-invitation' : '/reset-password', { token, newPassword });
+      toast.success(isInvitation ? 'Invitation accepted! You can now sign in.' : 'Password successfully reset! You can now log in.');
       setIsSubmitted(true);
     } catch (err) {
       if (err.response?.status === 429) {
@@ -127,10 +128,10 @@ const ResetPassword = () => {
             {/* Header Titles */}
             <div className="text-center sm:text-left mb-6">
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#131315]">
-                New password
+                {isInvitation ? 'Set up your account' : 'New password'}
               </h1>
               <p className="text-xs sm:text-sm text-neutral-500 mt-2 leading-relaxed font-normal">
-                Set a secure password different from previously used credentials.
+                {isInvitation ? 'Accept your invitation and create your own secure password.' : 'Set a secure password different from previously used credentials.'}
               </p>
             </div>
 
@@ -238,7 +239,7 @@ const ResetPassword = () => {
                   {isLoading ? (
                     <RefreshCw size={16} className="animate-spin" />
                   ) : (
-                    'Save and update password'
+                    isInvitation ? 'Accept invitation' : 'Save and update password'
                   )}
                 </button>
               </form>
@@ -247,7 +248,7 @@ const ResetPassword = () => {
                 <div className="w-14 h-14 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto mb-3 shadow-sm">
                   <CheckCircle2 size={30} />
                 </div>
-                <h2 className="text-xl font-bold text-[#131315]">Password updated</h2>
+                <h2 className="text-xl font-bold text-[#131315]">{isInvitation ? 'Invitation accepted' : 'Password updated'}</h2>
                 <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed max-w-sm mx-auto">
                   Your new password has been applied. You can now use it to sign in to your workspace.
                 </p>

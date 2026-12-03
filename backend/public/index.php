@@ -82,7 +82,7 @@ $app->add(function (Request $request, $handler) use ($app) {
         $safe->getBody()->write(json_encode(['error' => $message]));
         return $safe->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
     }
-    if (in_array($path,$tokenRoutes,true) || in_array($path,['/api/me','/api/logout','/api/change-password','/api/forgot-password','/api/reset-password','/api/auth/otp/send','/api/candidate/activate','/api/candidate/register'],true) || str_starts_with($path,'/api/mfa/')) {
+    if (in_array($path,$tokenRoutes,true) || in_array($path,['/api/me','/api/logout','/api/change-password','/api/forgot-password','/api/reset-password','/api/accept-employee-invitation','/api/auth/otp/send','/api/candidate/activate','/api/candidate/register'],true) || str_starts_with($path,'/api/mfa/')) {
         return $response->withHeader('Cache-Control','no-store');
     }
     return $response;
@@ -807,6 +807,38 @@ $app->post('/api/reset-password', function (Request $request, Response $response
         'role' => $user['role']
     ]));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+});
+
+// Accept an employee invitation and set the first password in one atomic update.
+$app->post('/api/accept-employee-invitation', function (Request $request, Response $response) {
+    $data = $request->getParsedBody();
+    $token = $data['token'] ?? '';
+    $password = $data['newPassword'] ?? '';
+    if (!is_string($token) || !preg_match('/\A[a-f0-9]{64}\z/', $token) || !is_string($password)) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid invitation or password.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    $db = new Database();
+    $conn = $db->getConnection();
+    $digest = hash('sha256', $token);
+    if (!RateLimiter::reserve($conn, RateLimiter::getClientIp(), 'employee_invitation_accept', 8, 15, $digest)) {
+        $response->getBody()->write(json_encode(['error' => 'Too many invitation attempts.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
+    }
+    if (!\App\Utils\PasswordValidator::validate($password)) {
+        $response->getBody()->write(json_encode(['error' => \App\Utils\PasswordValidator::getPolicyMessage()]));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    // auth_version=1 limits invitations to unchanged, newly created accounts.
+    // A deactivated, reassigned, or identity-changed account cannot be reactivated by an old invitation.
+    $stmt = $conn->prepare('UPDATE users u SET password = ?, "isActive" = true, "forcePasswordChange" = false, activation_token_hash = NULL, activation_expires_at = NULL, reset_token = NULL, reset_token_expires = NULL, otp_code = NULL, otp_expires_at = NULL WHERE u.activation_token_hash = ? AND u.activation_expires_at > now() AND u.role = \'employee\' AND u."isActive" = false AND u.auth_version = 1 AND EXISTS (SELECT 1 FROM employee e WHERE e."userId" = u.id AND e.status = \'active\') RETURNING u.id');
+    $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $digest]);
+    if (!$stmt->fetchColumn()) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid or expired invitation. Please contact your HR administrator.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    $response->getBody()->write(json_encode(['message' => 'Invitation accepted. You can now sign in.']));
+    return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);
 });
 
 // Resume proxy route for clean URLs

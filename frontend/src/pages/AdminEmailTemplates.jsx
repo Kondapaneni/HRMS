@@ -49,11 +49,11 @@ const AdminEmailTemplates = () => {
   const templates = [
     {
       id: 'welcome',
-      name: 'Welcome Email (Employees)',
+      name: 'Employee Invitation',
       category: 'Employee HR',
-      description: 'Dispatched to new employees upon account registration with their initial login credentials.',
+      description: 'Sent to new employees with a secure invitation to set their own password.',
       icon: Mail,
-      subject: 'Welcome to Acme HRMS - Account Details & Onboarding Access',
+      subject: 'Welcome to KaryaHR - Accept Your Invitation',
       content: <WelcomeEmailTemplate />
     },
     {

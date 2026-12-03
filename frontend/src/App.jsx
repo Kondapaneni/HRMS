@@ -61,6 +61,7 @@ import AdminLayout from './components/AdminLayout'
 import AdminEmployees from './pages/AdminEmployees'
 import AdminDirectory from './pages/AdminDirectory'
 import AdminEmployeeView from './pages/AdminEmployeeView'
+import AdminEmployeeCreate from './pages/AdminEmployeeCreate'
 import AdminEmployeeEdit from './pages/AdminEmployeeEdit'
 import AdminEmployeeSettings from './pages/AdminEmployeeSettings'
 import AdminAttendance from './pages/AdminAttendance'
@@ -192,6 +193,7 @@ function App() {
               <Route index element={<AdminDashboard />} />
               <Route path="employees" element={<AdminEmployees />} />
               <Route path="directory" element={<AdminDirectory />} />
+              <Route path="employees/new" element={<AdminEmployeeCreate />} />
               <Route path="employees/:id" element={<AdminEmployeeView />} />
               <Route path="employees/:id/edit" element={<AdminEmployeeEdit />} />
               <Route path="employees/:id/settings" element={<AdminEmployeeSettings />} />
