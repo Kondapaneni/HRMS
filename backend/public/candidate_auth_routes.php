@@ -110,7 +110,7 @@ $app->post('/api/candidate/activate', function (Request $request, Response $resp
     $data = json_decode($request->getBody()->getContents(), true);
     $token = $data['token'] ?? '';
 
-    if (!$token) {
+    if (!is_string($token) || !preg_match('/\A[a-f0-9]{64}\z/',$token)) {
         $response->getBody()->write(json_encode(['error' => 'Activation token is required']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
@@ -118,6 +118,10 @@ $app->post('/api/candidate/activate', function (Request $request, Response $resp
     $db = new Database();
     $conn = $db->getConnection();
 
+    if (!RateLimiter::reserve($conn,RateLimiter::getClientIp(),'candidate_activate',8,15,hash('sha256',$token))) {
+        $response->getBody()->write(json_encode(['error'=>'Too many activation attempts.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(429);
+    }
     $stmt=$conn->prepare('UPDATE users SET "isActive"=true, activation_token_hash=NULL,activation_expires_at=NULL WHERE activation_token_hash=? AND activation_expires_at>now() AND role=? AND "isActive"=false RETURNING id');
     $stmt->execute([hash('sha256',(string)$token),'candidate']);
     if (!$stmt->fetchColumn()) {

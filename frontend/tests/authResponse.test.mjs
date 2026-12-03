@@ -157,3 +157,12 @@ const cases = [
 for (const [name,url,data,valid] of cases) {
  test(name, () => { if(valid) assert.doesNotThrow(() => validateAuthResponse(url,data)); else assert.throws(() => validateAuthResponse(url,data), /Service temporarily unavailable/); });
 }
+
+test('email OTP requires MFA without returning an access token', () => {
+ const result=validateAuthResponse('/auth/otp/verify',{mfaRequired:true,mfaToken:'challenge',email:'x@example.invalid'});
+ assert.equal(result.mfaRequired,true);
+ assert.equal(result.token,undefined);
+});
+test('email OTP challenge without a challenge token is rejected', () => {
+ assert.throws(()=>validateAuthResponse('/auth/otp/verify',{mfaRequired:true,email:'x@example.invalid'}),/Service temporarily unavailable/);
+});

@@ -42,7 +42,7 @@ class AuthMiddleware
 
         try {
             $decoded = JWT::decode($token, new Key($secret, 'HS256'));
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             return $this->unauthorizedResponse("Invalid or expired session. Please sign in again.");
         }
 
@@ -141,7 +141,7 @@ class AuthMiddleware
                     ':role' => $decoded->role ?? '',
                     ':ip' => $_SERVER['REMOTE_ADDR'] ?? '',
                     ':ua' => $_SERVER['HTTP_USER_AGENT'] ?? '',
-                    ':sid' => bin2hex(random_bytes(16))
+                    ':sid' => hash('sha256',$decoded->jti)
                 ]);
             }
         } catch (Exception $e) {

@@ -82,6 +82,9 @@ $app->add(function (Request $request, $handler) use ($app) {
         $safe->getBody()->write(json_encode(['error' => $message]));
         return $safe->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
     }
+    if (in_array($path,$tokenRoutes,true) || in_array($path,['/api/me','/api/logout','/api/change-password','/api/forgot-password','/api/reset-password','/api/auth/otp/send','/api/candidate/activate','/api/candidate/register'],true) || str_starts_with($path,'/api/mfa/')) {
+        return $response->withHeader('Cache-Control','no-store');
+    }
     return $response;
 });
 
@@ -307,7 +310,7 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
 
 
     // Verify user exists and is active
-    $stmt = $conn->prepare('SELECT id, email, "firstName", "lastName", "isActive" FROM users WHERE LOWER(email) = LOWER(?)');
+    $stmt = $conn->prepare('SELECT id, email, "firstName", "lastName", "isActive", auth_version FROM users WHERE LOWER(email) = LOWER(?)');
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -320,9 +323,15 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
     $otp = strval(random_int(100000, 999999));
     $expiresAt = date('Y-m-d H:i:s', strtotime('+10 minutes'));
 
-    // Save OTP to user record
-    $updateStmt = $conn->prepare('UPDATE users SET otp_code = ?, otp_expires_at = ? WHERE id = ?');
-    $updateStmt->execute([$otp, $expiresAt, $user['id']]);
+    // Save only a keyed digest in users, in the same transaction as the queued message.
+    $conn->beginTransaction();
+    $updateStmt = $conn->prepare("UPDATE users SET otp_code=public.auth_otp_digest(id,?),otp_expires_at=now()+interval '10 minutes' WHERE id=? AND auth_version=? AND \"isActive\"=true");
+    $updateStmt->execute([$otp,$user['id'],$user['auth_version']]);
+    if ($updateStmt->rowCount() !== 1) {
+        $conn->rollBack();
+        $response->getBody()->write(json_encode(['status'=>'success','message'=>'If an eligible account exists, a verification code will be sent.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(200);
+    }
 
     // Load and render OTP email template
     $templatePath = __DIR__ . '/../src/Templates/otp_login_email.html';
@@ -344,6 +353,7 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
         $emailBody
     ]);
 
+    $conn->commit();
     $response->getBody()->write(json_encode([
         'status' => 'success',
         'message' => 'If an eligible account exists, a verification code will be sent.'
@@ -387,34 +397,13 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid email or verification code']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
-    }
-
-    $isActive = ($user['isActive'] === true || $user['isActive'] === 'true' || $user['isActive'] === 't' || $user['isActive'] == 1);
-    if (!$isActive) {
-        $response->getBody()->write(json_encode(['error' => 'Your account has been deactivated. Please contact your administrator.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
-    }
-
-    if (empty($user['otp_code']) || empty($user['otp_expires_at'])) {
-        $response->getBody()->write(json_encode(['error' => 'No active verification code found. Please request a new code.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-
-    if (strtotime($user['otp_expires_at']) < time()) {
-        $response->getBody()->write(json_encode(['error' => 'Verification code has expired. Please request a new one.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-
-    if ($user['otp_code'] !== $otp) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid verification code. Please check your email.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
+    if (!$user || !in_array($user['isActive'], [true,1,'1','true','t'], true) || !preg_match('/\A[0-9]{6}\z/',$otp)) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid or expired verification code.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(401);
     }
 
     // OTP matched! Clear OTP immediately
-    $clearStmt = $conn->prepare('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ? AND otp_code = ? AND otp_expires_at > CURRENT_TIMESTAMP AND "isActive" = true AND auth_version = ?');
+    $clearStmt = $conn->prepare('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ? AND otp_code = public.auth_otp_digest(id,?) AND otp_expires_at > CURRENT_TIMESTAMP AND "isActive" = true AND auth_version = ?');
     $clearStmt->execute([$user['id'], $otp,$user['auth_version']]);
     if ($clearStmt->rowCount() !== 1) {
         $response->getBody()->write(json_encode(['error'=>'Invalid or expired verification code.']));
@@ -714,7 +703,7 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
     
 
     // Check if user exists
-    $stmt = $conn->prepare('SELECT id, "firstName", "lastName" FROM users WHERE email = :email AND "isActive" = true');
+    $stmt = $conn->prepare('SELECT id,email,auth_version,"firstName","lastName" FROM users WHERE LOWER(email)=LOWER(:email) AND "isActive" = true');
     $stmt->execute(['email' => $email]);
     $user = $stmt->fetch();
 
@@ -723,13 +712,15 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
         $token = bin2hex(random_bytes(32)); // 64 chars
         $expires = date('Y-m-d H:i:s', strtotime('+1 hour'));
 
-        // Save token to DB
-        $updateStmt = $conn->prepare("UPDATE users SET reset_token = :token, reset_token_expires = :expires WHERE id = :id");
-        $updateStmt->execute([
-            'token' => $token,
-            'expires' => $expires,
-            'id' => $user['id']
-        ]);
+        // Store a SHA-256 digest of the high-entropy reset token, never the raw token.
+        $conn->beginTransaction();
+        $updateStmt=$conn->prepare("UPDATE users SET reset_token=:token,reset_token_expires=now()+interval '1 hour' WHERE id=:id AND auth_version=:version AND \"isActive\"=true");
+        $updateStmt->execute(['token'=>'v1:'.hash('sha256',$token),'id'=>$user['id'],'version'=>$user['auth_version']]);
+        if ($updateStmt->rowCount() !== 1) {
+            $conn->rollBack();
+            $response->getBody()->write(json_encode(['message'=>'If an account with that email exists, a password reset link has been sent.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(200);
+        }
 
         // Build reset link from environment variable
         $frontendUrl = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
@@ -749,10 +740,11 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
         // Queue email
         $queueStmt = $conn->prepare("INSERT INTO email_queue (to_email, subject, body) VALUES (:email, :subject, :body)");
         $queueStmt->execute([
-            'email' => $email,
+            'email' => $user['email'],
             'subject' => 'Password Reset - KaryaHR',
             'body' => $emailContent
         ]);
+        $conn->commit();
     }
 
     // Always return success even if email not found (security best practice)
@@ -766,13 +758,19 @@ $app->post('/api/reset-password', function (Request $request, Response $response
     $token = $data['token'] ?? '';
     $newPassword = $data['newPassword'] ?? '';
 
-    if (!$token || !$newPassword || strlen($newPassword) < 8) {
+    if (!is_string($token) || !preg_match('/\A[a-f0-9]{64}\z/',$token) || !is_string($newPassword) || strlen($newPassword)<8) {
         $response->getBody()->write(json_encode(['error' => 'Valid token and a password of at least 8 characters are required']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
     $db = new Database();
     $conn = $db->getConnection();
+
+    if (!RateLimiter::reserve($conn,RateLimiter::getClientIp(),'password_reset_verify',8,15,hash('sha256',$token))) {
+        $response->getBody()->write(json_encode(['error'=>'Too many password reset attempts.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(429);
+    }
+    $token = 'v1:'.hash('sha256',$token);
 
     // Find valid token
     $stmt = $conn->prepare("SELECT id, role FROM users WHERE reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP AND \"isActive\" = true");

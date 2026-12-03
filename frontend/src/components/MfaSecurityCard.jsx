@@ -605,7 +605,7 @@ export default function MfaSecurityCard() {
               </div>
 
               <p className="text-xs text-[var(--muted)] leading-relaxed">
-                Turning off two-factor authentication reduces your account security. To confirm, please enter your workspace account password or a 6-digit Authenticator code:
+                Turning off two-factor authentication reduces your account security. To confirm, please enter your workspace account password and a fresh 6-digit Authenticator code:
               </p>
 
               <div className="space-y-3">
@@ -623,7 +623,7 @@ export default function MfaSecurityCard() {
                 </div>
 
                 <div className="text-center text-[11px] text-[var(--muted)] font-medium">
-                  &mdash; OR &mdash;
+                  &mdash; AND &mdash;
                 </div>
 
                 <div>
@@ -651,7 +651,7 @@ export default function MfaSecurityCard() {
                 </button>
                 <button
                   type="button"
-                  disabled={(!disablePassword && !disableCode) || disableMfaMutation.isPending}
+                  disabled={(!disablePassword || disableCode.length !== 6) || disableMfaMutation.isPending}
                   onClick={() => disableMfaMutation.mutate({ password: disablePassword, code: disableCode })}
                   className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs font-semibold bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 transition-all cursor-pointer shadow-xs whitespace-nowrap active:scale-95"
                 >

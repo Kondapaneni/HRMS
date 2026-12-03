@@ -9,6 +9,7 @@ final class SessionSecurity
     public static function issue(PDO $conn, array $user, $timeout, bool $mfa = false, bool $pending = false): string
     {
         $secret = $_ENV['JWT_SECRET'] ?? (getenv('JWT_SECRET') ?: '');
+        if (!is_string($secret) || trim($secret) === '') throw new \RuntimeException('Authentication unavailable.');
         $minutes = $pending ? 5 : ($timeout === 'never' ? 1440 : max(1, min(1440, (int)$timeout)));
         $version = (string)$user['auth_version'];
         $sid = bin2hex(random_bytes(32));
@@ -16,8 +17,8 @@ final class SessionSecurity
         $purpose = $pending ? 'mfa_pending' : 'access';
         $stmt = $conn->prepare('INSERT INTO auth_sessions (token_id,user_id,auth_version,purpose,expires_at)
             SELECT ?,id,auth_version,?,to_timestamp(?) FROM users
-            WHERE id=? AND auth_version=? AND "isActive"=true');
-        $stmt->execute([$sid,$purpose,$exp,$user['id'],$version]);
+            WHERE id=? AND auth_version=? AND "isActive"=true AND role=? AND email=?');
+        $stmt->execute([$sid,$purpose,$exp,$user['id'],$version,$user['role'],$user['email']]);
         if ($stmt->rowCount() !== 1) throw new \RuntimeException('Account changed; sign in again.');
         return JWT::encode(['iss'=>'acme_hrms','iat'=>time(),'exp'=>$exp,'type'=>$purpose,
             'id'=>$user['id'],'email'=>$user['email'],'role'=>$user['role'],'jti'=>$sid,

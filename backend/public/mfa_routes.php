@@ -87,6 +87,12 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
     }
 
+    $confirmed=$conn->prepare('SELECT 1 FROM mfa_secrets WHERE user_id=? AND confirmed=true');
+    $confirmed->execute([$userId]);
+    if (!$confirmed->fetchColumn()) {
+        $response->getBody()->write(json_encode(['error'=>'MFA configuration changed. Please sign in again.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(401);
+    }
     $codeVerified = false;
 
     if ($isBackupCode) {
@@ -254,7 +260,7 @@ $app->post('/api/mfa/setup', function (Request $request, Response $response, $ar
         INSERT INTO mfa_secrets (user_id, secret, confirmed, updated_at)
         VALUES (?, ?, false, CURRENT_TIMESTAMP)
         ON CONFLICT (user_id)
-        DO UPDATE SET secret = EXCLUDED.secret, confirmed = false, updated_at = CURRENT_TIMESTAMP
+        DO UPDATE SET secret = EXCLUDED.secret, confirmed = false, last_used_step=NULL, updated_at = CURRENT_TIMESTAMP
         WHERE mfa_secrets.confirmed = false
     ');
     $upsertStmt->execute([$userId, $secret]);
@@ -459,7 +465,7 @@ $app->post('/api/mfa/disable', function (Request $request, Response $response, $
     }
 
     if (!$verified) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid password or verification code. Security check failed.']));
+        $response->getBody()->write(json_encode(['error' => 'Both your current password and a fresh authenticator code are required.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
