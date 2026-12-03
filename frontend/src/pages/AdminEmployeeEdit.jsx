@@ -188,7 +188,7 @@ const AdminEmployeeEdit = () => {
                   value={formData.phone}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                / required >
+                required />
               </div>
             </div>
 
@@ -231,7 +231,7 @@ const AdminEmployeeEdit = () => {
                   value={formData.nationality}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                / required >
+                required />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Residential address *</label>
@@ -241,7 +241,7 @@ const AdminEmployeeEdit = () => {
                   value={formData.address}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                / required >
+                required />
               </div>
             </div>
 
@@ -254,7 +254,7 @@ const AdminEmployeeEdit = () => {
                   value={formData.panNumber}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                / required >
+                required />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Date of birth *</label>
@@ -264,7 +264,7 @@ const AdminEmployeeEdit = () => {
                   value={formData.dateOfBirth}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                / required >
+                required />
               </div>
             </div>
 
@@ -338,7 +338,7 @@ const AdminEmployeeEdit = () => {
                   value={formData.workEmail}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                / required >
+                required />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Position / role *</label>
@@ -412,7 +412,7 @@ const AdminEmployeeEdit = () => {
                   value={formData.noticePeriod}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                / required >
+                required />
               </div>
               <div>
                 <label className="block text-xs font-medium text-[var(--text)] mb-1.5">Monthly salary (₹) *</label>
@@ -427,7 +427,7 @@ const AdminEmployeeEdit = () => {
                     value={formData.salary}
                     onChange={handleChange}
                     className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] pl-8 pr-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all"
-                  / required >
+                  required />
                 </div>
               </div>
             </div>
@@ -441,7 +441,7 @@ const AdminEmployeeEdit = () => {
                   value={formData.joinDate}
                   onChange={handleChange}
                   className="w-full h-10 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-3.5 text-xs text-[var(--text)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none transition-all cursor-pointer"
-                / required >
+                required />
               </div>
             </div>
           </div>
