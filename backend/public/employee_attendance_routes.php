@@ -132,7 +132,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             $photoUrl=\App\Utils\PrivateMedia::upload($conn,'attendance',$decodedToken->id,$file);
         }
     } catch (\InvalidArgumentException $e) {
-        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        $response->getBody()->write(json_encode(['error'=>\App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
     } catch (\Throwable $e) {
         return $response->withStatus(503);
@@ -163,7 +163,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             $stmtLeave = $conn->prepare('SELECT id FROM leaves WHERE "employeeId" = ? AND status = \'approved\' AND "startDate" <= ? AND "endDate" >= ? LIMIT 1');
             $stmtLeave->execute([$decodedToken->id, $today, $today]);
             if ($stmtLeave->fetch()) {
-                throw new Exception('You Are On An Approved Leave Today. Cannot Check In.');
+                throw new \InvalidArgumentException('You Are On An Approved Leave Today. Cannot Check In.');
             }
 
             $status = 'present';
@@ -182,7 +182,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
                     ');
                     $stmtUpdate->execute([$now, $status, $lat, $lng, $address, $photoUrl, $record['id']]);
                 } else {
-                    throw new Exception('Already checked in for today.');
+                    throw new \InvalidArgumentException('Already checked in for today.');
                 }
             } else {
                 $stmtInsert = $conn->prepare('
@@ -194,10 +194,10 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
 
         } else if ($action === 'check-out') {
             if (!$record || !$record['checkIn']) {
-                throw new Exception('Cannot check out without checking in first.');
+                throw new \InvalidArgumentException('Cannot check out without checking in first.');
             }
             if ($record['checkOut']) {
-                throw new Exception('Already checked out for today.');
+                throw new \InvalidArgumentException('Already checked out for today.');
             }
 
             $currentStatus = strtolower($record['status']);
@@ -229,10 +229,10 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             
         } else if ($action === 'punch') {
             if (!$record || !$record['checkIn']) {
-                throw new Exception('Cannot punch without checking in first.');
+                throw new \InvalidArgumentException('Cannot punch without checking in first.');
             }
             if ($record['checkOut']) {
-                throw new Exception('Cannot punch after checking out.');
+                throw new \InvalidArgumentException('Cannot punch after checking out.');
             }
 
             // Record intermediate punch
@@ -240,7 +240,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             $stmtPunch->execute([$record['id'], $decodedToken->id, $now, $lat, $lng, $address, $photoUrl]);
             
         } else {
-            throw new Exception('Invalid action.');
+            throw new \InvalidArgumentException('Invalid action.');
         }
 
         // Fetch the fresh updated record for immediate UI sync
@@ -258,7 +258,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
 
     } catch (Exception $e) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -284,7 +284,7 @@ $app->get('/api/employee/maps-rate-limit-status', function (Request $request, Re
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -327,7 +327,7 @@ $app->get('/api/employee/geofences', function (Request $request, Response $respo
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -360,7 +360,7 @@ $app->get('/api/employee/holidays', function (Request $request, Response $respon
         $response->getBody()->write(json_encode($holidays));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));

@@ -52,7 +52,7 @@ function queueAssessmentResultEmail($conn, $attemptId, $userId, $assessmentId, $
         $stmtQueue = $conn->prepare('INSERT INTO email_queue (to_email, subject, body) VALUES (?, ?, ?)');
         $stmtQueue->execute([$user['email'], $subject, $body]);
     } catch (\Exception $e) {
-        error_log('Failed to queue assessment result email: ' . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
     }
 }
 
@@ -149,7 +149,7 @@ $app->get('/api/employee/assessments', function (Request $request, Response $res
         $response->getBody()->write(json_encode($assessments));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -179,7 +179,7 @@ $app->get('/api/employee/assessments/{id}', function (Request $request, Response
         $response->getBody()->write(json_encode($assessment));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -343,7 +343,7 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -559,7 +559,7 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        $response->getBody()->write(json_encode(['error' => 'Evaluation failed: ' . $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => 'Evaluation failed: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -608,7 +608,7 @@ $app->get('/api/employee/assessments/attempts/{attemptId}/result', function (Req
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));

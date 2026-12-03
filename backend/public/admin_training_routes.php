@@ -72,7 +72,7 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'canAdminAssessments'));
@@ -96,7 +96,7 @@ $app->post('/api/admin/training/videos', function (Request $request, Response $r
         $response->getBody()->write(json_encode(['message'=>'Video added successfully']));
         return $response->withHeader('Content-Type','application/json')->withStatus(201);
     } catch (\InvalidArgumentException $e) {
-        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        $response->getBody()->write(json_encode(['error'=>\App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
     } catch (\Throwable $e) {
         error_log('Private training upload failed');
@@ -130,7 +130,7 @@ $app->delete('/api/admin/training/videos/{id}', function (Request $request, Resp
         $response->getBody()->write(json_encode(['message' => 'Video deleted successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'canAdminAssessments'));
@@ -152,7 +152,7 @@ $app->put('/api/admin/training/videos/{id}/assign', function (Request $request, 
         $response->getBody()->write(json_encode(['message' => 'Employees assigned successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'canAdminAssessments'));
