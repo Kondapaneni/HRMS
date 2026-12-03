@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   ArrowLeft, 
@@ -17,8 +17,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { updateLeadStatus } from '../services/loanServices';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { updateLeadStatus, getLeads } from '../services/loanServices';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 import toast from 'react-hot-toast';
 
@@ -26,25 +26,23 @@ const OriginationMobileLoanLeadDetails = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const [lead] = useState(() => {
-    if (location.state?.lead) {
-      try {
-        sessionStorage.setItem('current_loan_lead', JSON.stringify(location.state.lead));
-      } catch (e) {}
-      return location.state.lead;
-    }
-    try {
-      const saved = sessionStorage.getItem('current_loan_lead');
-      return saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      return null;
-    }
+  const leadId = new URLSearchParams(location.search).get('id') || location.state?.lead?.id;
+  const { data: leadResponse, isLoading: leadLoading } = useQuery({
+    queryKey: ['origination', 'leads', 'detail', leadId], queryFn: getLeads, enabled: !!leadId
   });
+  const lead = (leadResponse?.leads || leadResponse?.data || []).find(l => String(l.id) === String(leadId));
 
   const [showConvertModal, setShowConvertModal] = useState(false);
   const [selectedLoanType, setSelectedLoanType] = useState(lead?.loan_type || 'Personal Loan');
   const [currentStatus, setCurrentStatus] = useState(lead?.status || 'New');
   const [currentLoanType, setCurrentLoanType] = useState(lead?.loan_type || '');
+
+  useEffect(() => {
+    if (!lead) return;
+    setSelectedLoanType(lead.loan_type || 'Personal Loan');
+    setCurrentLoanType(lead.loan_type || '');
+    setCurrentStatus(lead.status || 'New');
+  }, [lead?.id, lead?.status, lead?.loan_type]);
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status, loan_type }) => updateLeadStatus(id, status, loan_type),
@@ -66,7 +64,8 @@ const OriginationMobileLoanLeadDetails = () => {
     }
   });
 
-  // If no lead in state, bounce back
+  if (leadLoading && leadId) return <div className="p-6 text-center">Loading lead...</div>;
+  // If no authorized lead exists, bounce back
   if (!lead) {
     navigate('/employee/loans/origination/leads', { replace: true });
     return null;

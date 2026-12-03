@@ -147,7 +147,7 @@ const OriginationMobileLoanMemberList = () => {
               return (
                 <div 
                   key={member.id} 
-                  onClick={() => navigate('/employee/loans/origination/members/details', { state: { member } })}
+                  onClick={() => navigate(`/employee/loans/origination/members/details?id=${encodeURIComponent(member.lead_id)}`)}
                   className="bg-[var(--surface)] rounded-[20px] border border-[var(--line)] hover:border-[var(--brand)]/30 p-4 shadow-xs transition-all active:scale-[0.99] active:bg-[var(--surface-alt)] cursor-pointer space-y-2.5 group"
                 >
                   {/* Top Row: Name and Status */}

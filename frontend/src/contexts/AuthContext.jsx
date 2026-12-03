@@ -15,12 +15,16 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
-  const fetchInProgress = useRef(false);
+  const fetchInProgress = useRef(null);
+  const clearLegacyStorage = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE');
+    for (const key of ['current_loan_lead','current_sale_lead','current_loan_member','current_sale_member']) sessionStorage.removeItem(key);
+  };
 
-  const fetchProfile = useCallback(async () => {
-    if (fetchInProgress.current) return;
-    
-    fetchInProgress.current = true;
+  const fetchProfile = useCallback(() => {
+    if (fetchInProgress.current) return fetchInProgress.current;
+    const task = async () => {
     setProfileLoading(true);
     try {
       const response = await api.get('/me');
@@ -31,7 +35,8 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       if ((error.response && (error.response.status === 401 || error.response.status === 403))) {
         // User is simply not logged in or session expired
-        localStorage.removeItem('token');
+        await queryClient.cancelQueries();
+        queryClient.clear();
         setProfile(null);
         setUser(null);
       } else {
@@ -40,16 +45,18 @@ export const AuthProvider = ({ children }) => {
       return false;
     } finally {
       setProfileLoading(false);
-      fetchInProgress.current = false;
+      fetchInProgress.current = null;
     }
-  }, []);
+    };
+    fetchInProgress.current = task();
+    return fetchInProgress.current;
+  }, [queryClient]);
 
   useEffect(() => {
     if (isInitialized) return;
 
     // Remove legacy browser-stored credentials and recover the HttpOnly session via /me.
-    localStorage.removeItem('token');
-    localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE');
+    clearLegacyStorage();
     const initializeAuth = async () => {
       const startTime = Date.now();
       
@@ -71,6 +78,7 @@ export const AuthProvider = ({ children }) => {
 
   const completeSignIn = async (data, endpoint) => {
     const { user: userData } = validateAuthResponse(endpoint, data);
+    await queryClient.cancelQueries();
     queryClient.clear();
     if (!(await fetchProfile())) {
       try { await api.post('/logout'); } catch { /* no usable session */ }
@@ -118,12 +126,12 @@ export const AuthProvider = ({ children }) => {
       // Do not claim sign-out if the server could not revoke the HttpOnly session.
       if (err.response?.status !== 401) throw err;
     }
-    localStorage.removeItem('token');
+    clearLegacyStorage();
     setProfile(null);
     setUser(null);
+    await queryClient.cancelQueries();
     queryClient.clear();
-    localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE');
-    if ('caches' in window) await Promise.all((await caches.keys()).map(key=>caches.delete(key)));
+    try { if ('caches' in window) await Promise.all((await caches.keys()).map(key=>caches.delete(key))); } catch { /* Browser cache unavailable */ }
   };
 
   const value = {

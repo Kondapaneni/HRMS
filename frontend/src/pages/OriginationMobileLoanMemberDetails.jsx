@@ -20,29 +20,21 @@ import { maskPhoneNumber } from '../utils/phoneUtils';
 const OriginationMobileLoanMemberDetails = ({ member: propMember }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { phone } = useParams();
+  const memberId = new URLSearchParams(location.search).get('id') || location.state?.member?.lead_id;
 
   // Fetch leads if propMember or location.state.member is missing
   const { data: response, isLoading: isLoadingLeads } = useQuery({
-    queryKey: ['origination', 'leads', 'member-details', phone],
+    queryKey: ['origination', 'leads', 'member-details', memberId],
     queryFn: getLeads,
-    enabled: !propMember && !location.state?.member
+    enabled: !propMember && !!memberId
   });
 
   const member = React.useMemo(() => {
     if (propMember) return propMember;
-    if (location.state?.member) {
-      try {
-        sessionStorage.setItem('current_loan_member', JSON.stringify(location.state.member));
-      } catch (e) {}
-      return location.state.member;
-    }
-    try {
-      const saved = sessionStorage.getItem('current_loan_member');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    if (response?.leads && phone) {
-      const converted = response.leads.filter(l => l.status === 'Converted' && String(l.phone) === String(phone));
+    const leads = response?.leads || response?.data || [];
+    const selected = leads.find(l => String(l.id) === String(memberId) && l.status === 'Converted');
+    if (selected) {
+      const converted = leads.filter(l => l.status === 'Converted' && String(l.phone) === String(selected.phone));
       if (converted.length > 0) {
         const lead = converted[0];
         return {
@@ -58,7 +50,7 @@ const OriginationMobileLoanMemberDetails = ({ member: propMember }) => {
       }
     }
     return null;
-  }, [propMember, location.state?.member, response, phone]);
+  }, [propMember, response, memberId]);
 
   const { data: appsResponse, isLoading: isLoadingApps } = useQuery({
     queryKey: ['origination', 'applications', 'list'],

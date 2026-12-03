@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   ArrowLeft, 
@@ -17,8 +17,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { format } from 'date-fns';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { updateSalesLeadStatus } from '../services/salesServices';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { updateSalesLeadStatus, getSalesLeads } from '../services/salesServices';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 import toast from 'react-hot-toast';
 
@@ -34,25 +34,23 @@ const OriginationMobileSaleLeadDetails = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const [lead] = useState(() => {
-    if (location.state?.lead) {
-      try {
-        sessionStorage.setItem('current_sale_lead', JSON.stringify(location.state.lead));
-      } catch (e) {}
-      return location.state.lead;
-    }
-    try {
-      const saved = sessionStorage.getItem('current_sale_lead');
-      return saved ? JSON.parse(saved) : null;
-    } catch (e) {
-      return null;
-    }
+  const leadId = new URLSearchParams(location.search).get('id') || location.state?.lead?.id;
+  const { data: leadResponse, isLoading: leadLoading } = useQuery({
+    queryKey: ['sales', 'leads', 'detail', leadId], queryFn: getSalesLeads, enabled: !!leadId
   });
+  const lead = (leadResponse?.leads || leadResponse?.data || []).find(l => String(l.id) === String(leadId));
 
   const [showConvertModal, setShowConvertModal] = useState(false);
   const [selectedProductType, setSelectedProductType] = useState(lead?.product_type || 'Current Account / Corporate Banking');
   const [currentStatus, setCurrentStatus] = useState(lead?.status || 'New');
   const [currentProductType, setCurrentProductType] = useState(lead?.product_type || '');
+
+  useEffect(() => {
+    if (!lead) return;
+    setSelectedProductType(lead.product_type || 'Current Account / Corporate Banking');
+    setCurrentProductType(lead.product_type || '');
+    setCurrentStatus(lead.status || 'New');
+  }, [lead?.id, lead?.status, lead?.product_type]);
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status, product_type }) => updateSalesLeadStatus(id, status, product_type),
@@ -74,7 +72,8 @@ const OriginationMobileSaleLeadDetails = () => {
     }
   });
 
-  // If no lead in state, bounce back
+  if (leadLoading && leadId) return <div className="p-6 text-center">Loading lead...</div>;
+  // If no authorized lead exists, bounce back
   if (!lead) {
     navigate('/employee/sales/origination/leads', { replace: true });
     return null;
