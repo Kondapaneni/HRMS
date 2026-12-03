@@ -25,12 +25,16 @@ FROM php:8.2-apache
 # Install dependencies for PostgreSQL
 RUN apt-get update && apt-get install -y \
     libpq-dev \
+    libwebp-dev \
+    libjpeg62-turbo-dev \
+    libpng-dev \
     ca-certificates \
     curl \
     openssl \
     unzip \
     git \
-    && docker-php-ext-install pdo pdo_pgsql \
+    && docker-php-ext-configure gd --with-webp --with-jpeg \
+    && docker-php-ext-install pdo pdo_pgsql gd \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

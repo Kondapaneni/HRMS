@@ -873,9 +873,7 @@ $app->get('/Avatar/{filename:.+}', function (Request $request, Response $respons
 
 // Holiday proxy route
 $app->get('/Holiday/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/holidays/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withHeader('Cache-Control','no-store')->withStatus(404);
 });
 
 // Attendance proxy route
@@ -892,10 +890,7 @@ $app->get('/Candidate-Document/{filename:.+}', function (Request $request, Respo
 
 // Bills proxy route
 $app->get('/Bills/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/expenses/" . $encodedFilename;
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withHeader('Cache-Control','no-store')->withStatus(404);
 });
 
 

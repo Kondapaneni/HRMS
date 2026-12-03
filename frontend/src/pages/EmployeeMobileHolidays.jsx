@@ -1,3 +1,4 @@
+import PrivateImage from '../components/PrivateImage';
 import React, { useState, useRef } from 'react';
 import { 
   ArrowLeft,
@@ -304,8 +305,8 @@ const EmployeeMobileHolidays = () => {
 
                   <div className="flex items-center gap-2 shrink-0">
                     {holiday.holidayImage ? (
-                      <img 
-                        src={holiday.holidayImage} 
+                      <PrivateImage 
+                        src={'/holiday-files/'+encodeURIComponent(holiday.id)} 
                         alt={holiday.holidayName} 
                         className="w-10 h-10 rounded-[10px] object-cover border border-[var(--line)] shadow-2xs" 
                       />

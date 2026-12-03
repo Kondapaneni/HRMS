@@ -16,3 +16,26 @@ check(Storage::validPdf("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\
 check(Storage::safeFilename("../../test\r\n.pdf")==='test__.pdf','filename header injection sanitized');
 check(Storage::safeFilename('test.html')==='document.pdf','unsupported filename extension replaced');
 echo "Storage security suite passed\n";
+
+
+use App\Utils\PrivateMedia;
+$owner='11111111-1111-4111-8111-111111111111';
+$prefix=$owner.'/'.str_repeat('a',48);
+check(PrivateMedia::mime('holidays',$prefix.'.webp')==='image/webp','holiday key accepted');
+check(PrivateMedia::mime('holidays',$prefix.'.pdf')===null,'holiday PDF denied');
+check(PrivateMedia::mime('expenses',$prefix.'.pdf')==='application/pdf','expense PDF allowed');
+check(!PrivateMedia::owned('expenses',$prefix.'.pdf','22222222-2222-4222-8222-222222222222'),'foreign expense key denied');
+check(PrivateMedia::mime('avatars',$prefix.'.webp')===null,'unimplemented bucket denied');
+check(PrivateMedia::mime('expenses',$owner.'/../file.pdf')===null,'media traversal denied');
+function rejectsMedia(string $bucket,string $bytes):bool{
+    try{PrivateMedia::sanitize($bucket,$bytes);return false;}catch(InvalidArgumentException $e){return true;}
+}
+check(rejectsMedia('holidays','<svg xmlns="http://www.w3.org/2000/svg"></svg>'),'SVG denied');
+check(rejectsMedia('expenses',str_repeat('a',PrivateMedia::LIMIT+1)),'oversized media denied');
+check(rejectsMedia('holidays',"%PDF-1.4\n%%EOF\n"),'image bucket rejects PDF bytes');
+$im=imagecreatetruecolor(8,8);
+ob_start();imagepng($im);$png=ob_get_clean();imagedestroy($im);
+[$clean,$ext]=PrivateMedia::sanitize('holidays',$png.'TEST_TRAILING_METADATA');
+check($ext==='webp' && (new finfo(FILEINFO_MIME_TYPE))->buffer($clean)==='image/webp','image re-encoded as WebP');
+check(!str_contains($clean,'TEST_TRAILING_METADATA'),'appended image data stripped');
+echo "Private media regression suite passed\n";
