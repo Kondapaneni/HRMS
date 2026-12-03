@@ -1,3 +1,5 @@
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
+import { downloadResume } from '../utils/resumeFiles';
 import React from 'react';
 import { 
   Camera, 
@@ -30,7 +32,7 @@ const CandidateMobileProfile = ({
             <label className="cursor-pointer block relative">
               <div className="w-16 h-16 rounded-[16px] bg-[var(--brand-tint)] border border-[var(--line)] shadow-xs overflow-hidden text-xl font-bold text-[var(--brand-deep)] flex items-center justify-center relative">
                 {formData.avatarUrl ? (
-                  <img src={formData.avatarUrl} alt="Candidate Profile" className="h-full w-full object-cover" />
+                  <PrivateAvatarImage src={formData.avatarUrl} alt="Candidate Profile" className="h-full w-full object-cover" />
                 ) : (
                   <span>{formData.firstName?.charAt(0) || 'C'}</span>
                 )}
@@ -239,15 +241,12 @@ const CandidateMobileProfile = ({
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-[var(--text)] truncate">{resume.name}</p>
-                        <a
-                          href={resume.url}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button type="button" onClick={() => downloadResume(resume.id,{name:resume.name})}
                           className="text-[10px] font-semibold text-[var(--brand-deep)] hover:underline inline-flex items-center gap-0.5 mt-0.5"
                         >
-                          <span>Preview document</span>
+                          <span>Download document</span>
                           <ExternalLink size={9} />
-                        </a>
+                        </button>
                       </div>
                     </div>
 

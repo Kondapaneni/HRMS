@@ -69,11 +69,10 @@ export default function UpdateOverlay() {
         return;
       }
 
-      const isDevBypassed = typeof window !== 'undefined' && localStorage.getItem('dev_bypass_maintenance_session') === 'true';
       const rawMode = newsData?.maintenance_mode;
       const isMaint = rawMode === true || rawMode === 'true' || rawMode === 1 || rawMode === '1';
 
-      if (isMaint && !isDevBypassed) {
+      if (isMaint && profile?.role !== 'admin') {
         setUpdateAvailable(false);
         return;
       }
@@ -110,7 +109,7 @@ export default function UpdateOverlay() {
       window.removeEventListener('storage', handleCheck);
       clearInterval(interval);
     };
-  }, [newsData, isAssessmentActive, isAuthenticated, isPublicRoute]);
+  }, [newsData, isAssessmentActive, isAuthenticated, isPublicRoute, profile?.role]);
 
   const handleUpdate = () => {
     setIsUpdating(true);
@@ -124,9 +123,8 @@ export default function UpdateOverlay() {
     }, 800);
   };
 
-  const isDevBypassedNow = typeof window !== 'undefined' && localStorage.getItem('dev_bypass_maintenance_session') === 'true';
   const shouldShowUpdate = isAuthenticated && !isPublicRoute &&
-    updateAvailable && (!isMaintenanceMode || isDevBypassedNow) && !isAssessmentActive;
+    updateAvailable && (!isMaintenanceMode || profile?.role === 'admin') && !isAssessmentActive;
 
   return (
     <AnimatePresence>
@@ -154,7 +152,7 @@ export default function UpdateOverlay() {
             </h2>
 
             <p className="text-xs sm:text-sm text-neutral-500 mb-6 leading-relaxed max-w-xs font-normal">
-              A newer version of Acme HRMS is ready. Please update now to receive the latest features, security fixes, and design updates.
+              A newer version of KaryaHR is ready. Please update now to receive the latest features, security fixes, and design updates.
             </p>
 
             <button

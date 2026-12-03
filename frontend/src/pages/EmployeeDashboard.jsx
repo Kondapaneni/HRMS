@@ -1,3 +1,4 @@
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import React, { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useAuth } from '../contexts/AuthContext';
@@ -516,7 +517,7 @@ const EmployeeDashboard = () => {
               <div className="flex items-center gap-4">
                 <div className="w-14 h-14 rounded-[14px] bg-[var(--brand-tint)] text-[var(--brand-deep)] flex items-center justify-center font-semibold text-[20px] overflow-hidden shrink-0">
                   {profile?.avatar ? (
-                    <img src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
+                    <PrivateAvatarImage src={profile.avatar} alt="Profile" className="w-full h-full object-cover" />
                   ) : (
                     (profile?.firstName || profile?.email || 'E').charAt(0).toUpperCase()
                   )}

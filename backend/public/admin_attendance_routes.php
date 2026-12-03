@@ -1073,7 +1073,7 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
             'record' => $record,
             'employee' => $employee,
             'punches' => $punches,
-            'googleMapsApiKey' => $_ENV['GOOGLE_MAPS_API_KEY'] ?? ''
+            'googleMapsApiKey' => \App\Utils\MapsBrowserKey::value()
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         

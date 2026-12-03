@@ -1,5 +1,4 @@
 import api from '../api/axios';
-import { supabase } from '../lib/supabase';
 import { getBranchOperationsReceivedAt } from '../utils/branchOperationsApplicationReadState';
 
 /**
@@ -88,8 +87,11 @@ export const deleteLoanApplication = async (appId) => {
  * @param {string} appId - Application ID or UUID
  * @param {Object} documents - Map or array of document objects
  */
-export const saveLoanDocuments = async (appId, documents) => {
-  const response = await api.post(`/loans/applications/${encodeURIComponent(appId)}/documents`, { documents });
+export const saveLoanDocuments = async (appId, slotKey, file) => {
+  const form = new FormData();
+  form.append('slot_key', slotKey);
+  form.append('file', file);
+  const response = await api.post(`/loans/applications/${encodeURIComponent(appId)}/documents`, form, {headers:{'Content-Type':'multipart/form-data'}});
   return response.data;
 };
 
@@ -110,12 +112,13 @@ export const deleteLoanDocument = async (appId, docKey) => {
  * @param {Object} timelineEvent - Event object to append to timeline array
  * @param {Object} signatureData - Object containing the signature mapping (e.g., { "Origination": url })
  */
-export const updateLoanApplicationStatus = async (appId, status, timelineEvent, signatureData) => {
-  const payload = { status };
-  if (timelineEvent) payload.timelineEvent = timelineEvent;
-  if (signatureData) payload.signatureData = signatureData;
-  
-  const response = await api.patch(`/loans/applications/${encodeURIComponent(appId)}/status`, payload);
+export const transferLoanApplication = async (appId, signatureDataUrl) => {
+  if(typeof signatureDataUrl !== 'string' || !signatureDataUrl.startsWith('data:image/png;base64,')) throw new Error('A signature is required.');
+  const blob=await (await fetch(signatureDataUrl)).blob();
+  if(blob.type!=='image/png'||blob.size<1||blob.size>2*1024*1024) throw new Error('Signature must be a PNG image of at most 2 MB.');
+  const form=new FormData();
+  form.append('signature_file',blob,'signature.png');
+  const response=await api.post(`/loans/applications/${encodeURIComponent(appId)}/transfer`,form,{headers:{'Content-Type':'multipart/form-data'}});
   return response.data;
 };
 
@@ -196,20 +199,13 @@ export const updateBranchLoanApplication = async (appId, formData, loanType) => 
 };
 
 /**
- * Fetches all company branches from the Supabase branches table.
+ * Fetches company branches through the authenticated HRMS API.
  * @returns {Promise<Array>} List of { id, name }
  */
 export const getBranches = async () => {
   try {
-    const { data, error } = await supabase
-      .from('branches')
-      .select('id, name')
-      .order('name');
-    if (error) {
-      console.warn('Could not fetch branches from Supabase:', error);
-      return [];
-    }
-    return data || [];
+    const { data } = await api.get('/branches');
+    return [...(data.branches || [])].sort((a,b) => String(a.name).localeCompare(String(b.name)));
   } catch (e) {
     console.warn('Error fetching branches:', e);
     return [];

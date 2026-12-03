@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
-import { supabase } from '../lib/supabase';
 import {
   Clock, ChevronLeft, ChevronRight, Send, AlertTriangle,
   Circle, CheckCircle2, Save, ShieldAlert, Loader2, ArrowLeft,

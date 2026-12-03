@@ -1,3 +1,4 @@
+import PrivateLoanImage from '../components/PrivateLoanImage';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,8 +17,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
-import { supabase } from '../lib/supabase';
-import { getLoanApplications, updateLoanApplicationStatus } from '../services/loanServices';
+import { getLoanApplications, transferLoanApplication } from '../services/loanServices';
 import { LoanDetailView } from '../components/forms';
 import { LoanDocumentsSidebar } from '../components/forms/LoanDocumentsSidebar';
 import { SignatureModal } from '../components/forms/SignatureModal';
@@ -162,31 +162,7 @@ export default function OriginationMobileLoanViewApplications({
       setIsSignatureModalOpen(false);
       setIsTransferring(true);
 
-      let signatureUrl = null;
-      if (signatureDataUrl) {
-        const res = await fetch(signatureDataUrl);
-        const blob = await res.blob();
-        const fileToUpload = new File([blob], 'signature.png', { type: 'image/png' });
-
-        const fileName = `${dbId}/employee-signature-${Date.now()}.png`;
-        const { error: uploadError } = await supabase.storage
-          .from('loan_signatures')
-          .upload(fileName, fileToUpload, {
-            cacheControl: '3600',
-            upsert: true,
-          });
-
-        if (uploadError) throw new Error(uploadError.message);
-        signatureUrl = window.location.origin + '/Loan-Signature/' + fileName;
-      }
-
-      const timelineEvent = {
-        stage: 'Branch Operations',
-        timestamp: new Date().toISOString(),
-        signature: signatureUrl,
-      };
-      const signatureData = signatureUrl ? { Origination: signatureUrl } : null;
-      await updateLoanApplicationStatus(dbId, 'Under Review', timelineEvent, signatureData);
+      const {timelineEvent}=await transferLoanApplication(dbId,signatureDataUrl);
 
       setLocalTimeline((prev) => [...prev, timelineEvent]);
       setLocalStatus('Under Review');
@@ -194,7 +170,7 @@ export default function OriginationMobileLoanViewApplications({
       toast.success('Application transferred to Branch Operations successfully.');
     } catch (err) {
       console.error(err);
-      toast.error('Failed to transfer application.');
+      toast.error(err.response?.data?.error||err.message||'Failed to transfer application.');
     } finally {
       setIsTransferring(false);
     }
@@ -395,7 +371,7 @@ export default function OriginationMobileLoanViewApplications({
               className="max-w-3xl max-h-[85vh] overflow-hidden rounded-[20px] shadow-2xl border border-white/10"
               onClick={(e) => e.stopPropagation()}
             >
-              <img
+              <PrivateLoanImage
                 src={previewDoc}
                 alt="Enlarged Photo"
                 className="w-full h-full object-contain max-h-[85vh] select-none"

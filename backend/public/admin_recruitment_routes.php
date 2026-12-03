@@ -4,6 +4,10 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Utils\PrivateMedia;
+use App\Utils\JobDescriptionFiles;
+use App\Utils\OfferLetterFiles;
+use App\Utils\ResumeFiles;
 
 // Get all candidate users
 /** @var \Slim\App $app */
@@ -124,6 +128,7 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
         foreach ($jobs as &$job) {
             $job['applications'] = [['count' => (int)$job['applications_count']]];
             unset($job['applications_count']);
+            $job = JobDescriptionFiles::present($job, true);
         }
         unset($job);
 
@@ -148,12 +153,22 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
 
 // Create a new job
 $app->post('/api/admin/jobs', function (Request $request, Response $response, $args) {
-    $data = $request->getParsedBody();
+    $data = $request->getParsedBody() ?? [];
+    $file = $request->getUploadedFiles()['description_file'] ?? null;
+    if (!is_array($data) || !is_string($data['title'] ?? null) || trim($data['title']) === '' ||
+        !empty($data['description_pdf_url']) || ($file !== null && !$file instanceof \Psr\Http\Message\UploadedFileInterface)) {
+        $response->getBody()->write(json_encode(['error'=>'Provide a title and an optional PDF attachment, not a file URL.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
+    $key = null;
     
     $db = new Database();
     $conn = $db->getConnection();
     
     try {
+        if ($file !== null) {
+            $key = PrivateMedia::upload($conn,'job_descriptions',(string)$request->getAttribute('user')->id,$file);
+        }
         $stmtInsert = $conn->prepare('
             INSERT INTO jobs (
                 title, department, location, type, status, description, 
@@ -182,16 +197,30 @@ $app->post('/api/admin/jobs', function (Request $request, Response $response, $a
             $data['skills'] ?? null,
             $data['qualification'] ?? null,
             $deadline,
-            $data['description_pdf_url'] ?? null
+            $key
         ]);
         
         $newJob = $stmtInsert->fetch(PDO::FETCH_ASSOC);
 
-        $response->getBody()->write(json_encode(['message' => 'Job created', 'job' => $newJob]));
+        $response->getBody()->write(json_encode(['message' => 'Job created', 'job' => JobDescriptionFiles::present($newJob,true)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-    } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+    } catch (\InvalidArgumentException $e) {
+        $response->getBody()->write(json_encode(['error'=>'Upload a valid PDF of at most 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        // An uncertain database write must not delete an attached document. Scoped orphan cleanup handles unused keys.
+        error_log('Job creation or private description storage failed');
+        $response->getBody()->write(json_encode(['error'=>'Unable to create job. Please try again.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(503);
+    }
+})->add(new AuthMiddleware(['admin'], 'recruitment'));
+
+$app->get('/api/admin/jobs/{id}/description', function (Request $request, Response $response, $args) {
+    try {
+        return JobDescriptionFiles::download((new Database())->getConnection(),$response,(string)$args['id'],true);
+    } catch (\Throwable $e) {
+        error_log('Private job description retrieval failed');
+        return $response->withStatus(503)->withHeader('Cache-Control','no-store');
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -243,10 +272,11 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         }
 
         $sql = "
-            SELECT a.*, j.title as job_title, j.department as job_department,
+            SELECT a.*, r.display_name AS resume_name, j.title as job_title, j.department as job_department,
                    (SELECT COUNT(*) FROM candidate_documents cd WHERE cd.candidate_id = a.candidate_id AND (cd.status = 'pending' OR cd.status IS NULL)) as pending_documents_count
             FROM applications a 
             JOIN jobs j ON a.job_id = j.id
+            LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             LEFT JOIN users u ON a.candidate_id = u.id
             {$where}
             ORDER BY a.applied_date DESC
@@ -297,6 +327,7 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
                 'department' => $app['job_department']
             ];
             unset($app['job_title'], $app['job_department']);
+            $app = ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true);
         }
         unset($app);
 
@@ -310,6 +341,75 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
+
+// Generate a private offer and queue the notification only after the application update is committed.
+$app->post('/api/admin/applications/{id}/offer-letter', function (Request $request, Response $response, $args) {
+    $file=$request->getUploadedFiles()['file']??null;
+    if (!($file instanceof \Psr\Http\Message\UploadedFileInterface)) {
+        $response->getBody()->write(json_encode(['error'=>'Select a PDF offer letter up to 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
+    $conn=(new Database())->getConnection();
+    $id=(string)$args['id'];
+    try {
+        $stmt=$conn->prepare('SELECT candidate_id,status FROM public.applications WHERE id::text=?');
+        $stmt->execute([$id]);
+        $record=$stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$record) return $response->withStatus(404);
+        if (!OfferLetterFiles::canIssue((string)$record['status'])) return $response->withStatus(409);
+        $key=PrivateMedia::upload($conn,'offer_letters',(string)$record['candidate_id'],$file);
+
+        // Upload tickets must be committed before the storage service can consume them.
+        // The file remains private; if the record transaction fails the orphan job will remove it.
+        $conn->beginTransaction();
+        $locked=$conn->prepare('SELECT a.candidate_id,a.status,u.email,u."firstName",j.title FROM public.applications a JOIN public.users u ON u.id=a.candidate_id JOIN public.jobs j ON j.id=a.job_id WHERE a.id::text=? FOR UPDATE OF a');
+        $locked->execute([$id]);
+        $current=$locked->fetch(PDO::FETCH_ASSOC);
+        if (!$current || $current['candidate_id']!==$record['candidate_id'] || $current['status']!==$record['status'] ||
+            !OfferLetterFiles::canIssue((string)$current['status']) || !filter_var($current['email'],FILTER_VALIDATE_EMAIL)) {
+            $conn->rollBack();
+            return $response->withStatus(409);
+        }
+        $template=file_get_contents(__DIR__.'/../src/Templates/candidate_offer_email.html');
+        if (!is_string($template)) throw new \RuntimeException('Offer template unavailable');
+        $html=static fn(string $s):string=>htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+        $body=strtr($template,[
+            '{{firstName}}'=>$html((string)($current['firstName']??'Candidate')),
+            '{{jobTitle}}'=>$html((string)$current['title']),
+            '{{currentYear}}'=>date('Y')
+        ]);
+        $subject='Job offer: '.str_replace(["\r","\n"],' ',(string)$current['title']);
+        $update=$conn->prepare("UPDATE public.applications SET offer_letter_key=?,status='Hired',updated_at=now() WHERE id::text=? AND candidate_id=?");
+        $update->execute([$key,$id,$current['candidate_id']]);
+        if ($update->rowCount()!==1) throw new \RuntimeException('Application changed');
+        $timeline=$conn->prepare("INSERT INTO public.application_timeline (application_id,status_change,notes) VALUES (?,'Hired','Private offer letter issued.')");
+        $timeline->execute([$id]);
+        $queue=$conn->prepare('INSERT INTO public.email_queue(to_email,subject,body) VALUES (?,?,?)');
+        $queue->execute([$current['email'],$subject,$body]);
+        $conn->commit();
+        $response->getBody()->write(json_encode(['message'=>'Offer letter saved and notification queued.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(201);
+    } catch (\InvalidArgumentException $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        $response->getBody()->write(json_encode(['error'=>'Upload a valid PDF of at most 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        if ($conn->inTransaction()) $conn->rollBack();
+        error_log('Private offer issuance failed');
+        $response->getBody()->write(json_encode(['error'=>'Unable to issue offer letter.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(503);
+    }
+})->add(new AuthMiddleware(['admin'],'recruitment'));
+
+$app->get('/api/admin/applications/{id}/offer-letter', function (Request $request, Response $response, $args) {
+    try { return OfferLetterFiles::download((new Database())->getConnection(),$response,(string)$args['id'],null); }
+    catch (\Throwable $e) { error_log('Private offer download failed'); return $response->withStatus(503)->withHeader('Cache-Control','no-store'); }
+})->add(new AuthMiddleware(['admin'],'recruitment'));
+
+$app->get('/api/admin/applications/{id}/resume', function (Request $request, Response $response, $args) {
+    try {return ResumeFiles::downloadApplication((new Database())->getConnection(),$response,(string)$args['id'],null);}
+    catch (\Throwable $e) {error_log('Private resume retrieval failed');return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
+})->add(new AuthMiddleware(['admin'],'recruitment'));
 
 // Update application status
 $app->put('/api/admin/applications/{id}/status', function (Request $request, Response $response, $args) {
@@ -354,7 +454,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
 
     try {
         $sql = "
-            SELECT a.*, 
+            SELECT a.*, r.display_name AS resume_name,
                    j.title as job_title, 
                    j.department as job_department,
                    j.location as job_location,
@@ -364,6 +464,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
                    u.email
             FROM applications a 
             LEFT JOIN jobs j ON a.job_id = j.id
+            LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             LEFT JOIN users u ON a.candidate_id = u.id
             WHERE a.id = ?
         ";
@@ -394,7 +495,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
             'email' => $app['email'] ?? ''
         ];
 
-        $response->getBody()->write(json_encode(['application' => $app]));
+        $response->getBody()->write(json_encode(['application' => ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
@@ -433,6 +534,14 @@ $app->get('/api/admin/candidate-profiles', function (Request $request, Response 
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 // Fetch candidate documents for Admin
+$app->get('/api/admin/recruitment/pending-documents-count', function (Request $request, Response $response) {
+    $conn = (new Database())->getConnection();
+    $stmt = $conn->prepare("SELECT count(*) FROM public.candidate_documents WHERE status = ?");
+    $stmt->execute(['pending']);
+    $response->getBody()->write(json_encode(['count'=>(int)$stmt->fetchColumn()]));
+    return $response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store');
+})->add(new AuthMiddleware(['admin']));
+
 $app->get('/api/admin/candidate-documents', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();

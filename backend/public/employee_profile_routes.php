@@ -172,29 +172,21 @@ $app->put('/api/employee/profile', function (Request $request, Response $respons
 
 // Update Employee Avatar
 $app->post('/api/employee/profile/avatar', function (Request $request, Response $response, $args) {
-    $decodedToken = $request->getAttribute('user');
-    $data = $request->getParsedBody();
-    
-    $avatarUrl = trim($data['avatar'] ?? '');
-
-    if (empty($avatarUrl)) {
-        $response->getBody()->write(json_encode(['error' => 'Avatar URL is required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-
-    $db = new Database();
-    $conn = $db->getConnection();
-
+    $file=$request->getUploadedFiles()['avatar_file']??null;
+    if (!$file instanceof \Psr\Http\Message\UploadedFileInterface) return $response->withStatus(400);
     try {
-        $stmtUpdateEmp = $conn->prepare('UPDATE employee SET avatar = ? WHERE "userId" = ?');
-        $stmtUpdateEmp->execute([$avatarUrl, $decodedToken->id]);
-        
-        $response->getBody()->write(json_encode(['message' => 'Avatar updated successfully', 'avatar' => $avatarUrl]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-    } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
-    }
+        $conn=(new Database())->getConnection();
+        $owner=\App\Utils\AvatarFiles::employeeOwner($conn,(string)$request->getAttribute('user')->id);
+        if ($owner===null) return $response->withStatus(404);
+        $path=\App\Utils\AvatarFiles::replace($conn,'employee',$owner,$file);
+        if ($path===null) return $response->withStatus(404);
+        $response->getBody()->write(json_encode(['avatar'=>$path,'message'=>'Profile photo updated']));
+        return $response->withHeader('Content-Type','application/json');
+    } catch (\InvalidArgumentException $e) {
+        $response->getBody()->write(json_encode(['error'=>'Use a valid JPG, PNG or WebP image up to 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {error_log('Avatar upload failed');return $response->withStatus(503);}
+
 })->add(new AuthMiddleware(['employee']));
 
 // Get Upcoming Birthdays

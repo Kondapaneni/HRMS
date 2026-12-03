@@ -16,12 +16,13 @@ import {
   ExternalLink
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { supabase } from '../lib/supabase';
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import api from '../api/axios';
+import { downloadResume } from '../utils/resumeFiles';
 import CandidateMobileProfile from './CandidateMobileProfile';
 
 const CandidateProfile = () => {
-  const { profile } = useAuth();
+  const { profile, fetchProfile } = useAuth();
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
@@ -73,9 +74,7 @@ const CandidateProfile = () => {
         phone: updatedData.phone,
         address: updatedData.address,
         currentTitle: updatedData.currentTitle,
-        experience: updatedData.experience,
-        resumes: updatedData.resumes,
-        avatar: updatedData.avatarUrl
+        experience: updatedData.experience
       });
     },
     onSuccess: () => {
@@ -98,107 +97,62 @@ const CandidateProfile = () => {
     saveMutation.mutate(formData);
   };
 
+  const updateResumes = (resumes) => {
+    setFormData(prev => ({ ...prev, resumes }));
+    queryClient.invalidateQueries({ queryKey: ['candidate', 'profile'], refetchType: 'none' });
+    queryClient.invalidateQueries({ queryKey: ['candidate', 'jobs_page'] });
+    queryClient.invalidateQueries({ queryKey: ['candidate', 'dashboard'] });
+  };
   const handleFileUpload = async (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (formData.resumes.length >= 3) {
-        toast.error('You can only upload a maximum of 3 resumes.');
-        return;
-      }
-      
-      setIsUploadingResume(true);
-
-      try {
-        const fileExt = file.name.split('.').pop();
-        const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-');
-        const fileName = `Resume-${Date.now()}-${safeName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('resumes')
-          .upload(fileName, file);
-
-        if (uploadError) throw uploadError;
-
-        const proxyUrl = window.location.origin + "/Resume/" + fileName;
-
-        const newResume = {
-          name: file.name,
-          url: proxyUrl,
-          isPrimary: formData.resumes.length === 0
-        };
-
-        const newResumes = [...formData.resumes, newResume];
-        setFormData(prev => {
-          const newData = { ...prev, resumes: newResumes };
-          saveMutation.mutate(newData);
-          return newData;
-        });
-      } catch (error) {
-        console.error('Upload error:', error);
-        toast.error('Failed to upload resume file.');
-      } finally {
-        setIsUploadingResume(false);
-      }
-    }
-  };
-
-  const handleSetPrimaryResume = (index) => {
-    const updated = formData.resumes.map((r, i) => ({ ...r, isPrimary: i === index }));
-    setFormData(prev => ({ ...prev, resumes: updated }));
-    saveMutation.mutate({ ...formData, resumes: updated });
-  };
-
-  const handleDeleteResume = (index) => {
-    const updatedResumes = formData.resumes.filter((_, i) => i !== index);
-    if (updatedResumes.length > 0 && formData.resumes[index].isPrimary) {
-      updatedResumes[0].isPrimary = true;
-    }
-    setFormData(prev => ({ ...prev, resumes: updatedResumes }));
-    saveMutation.mutate({ ...formData, resumes: updatedResumes });
-  };
-
-  const handleAvatarUpload = async (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload a valid image file');
+    if (formData.resumes.length >= 3 || !file.size || file.size > 5 * 1024 * 1024) {
+      toast.error('Upload up to three resumes, each at most 5 MiB.');
       return;
     }
-
+    setIsUploadingResume(true);
     try {
-      setIsUploadingAvatar(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `candidate-${profile?.id || 'avatar'}-${Math.random()}.${fileExt}`;
+      const form = new FormData();
+      form.append('file',file);
+      const {data} = await api.post('/candidate/resumes',form,{headers:{'Content-Type':'multipart/form-data'}});
+      updateResumes(data.resumes);
+      toast.success('Resume uploaded.');
+    } catch {
+      toast.error('Unable to upload resume. Use a valid PDF, DOC or DOCX.');
+    } finally { setIsUploadingResume(false); }
+  };
+  const handleSetPrimaryResume = async (index) => {
+    const id = formData.resumes[index]?.id;
+    if (!id) return;
+    try {
+      const {data} = await api.put('/candidate/resumes/'+encodeURIComponent(id)+'/primary');
+      updateResumes(data.resumes);
+    } catch { toast.error('Unable to update primary resume.'); }
+  };
+  const handleDeleteResume = async (index) => {
+    const id = formData.resumes[index]?.id;
+    if (!id) return;
+    try {
+      const {data} = await api.delete('/candidate/resumes/'+encodeURIComponent(id));
+      updateResumes(data.resumes);
+    } catch { toast.error('Unable to remove resume.'); }
+  };
 
-      if (formData.avatarUrl) {
-        const parts = formData.avatarUrl.split('/Avatar/');
-        if (parts.length > 1) {
-          const oldStoragePath = parts[1];
-          await supabase.storage.from('avatars').remove([oldStoragePath]);
-        }
-      }
-
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(fileName, file);
-
-      if (uploadError) throw uploadError;
-
-      const proxyUrl = window.location.origin + "/Avatar/" + fileName;
-
-      setFormData(prev => {
-        const newData = { ...prev, avatarUrl: proxyUrl };
-        saveMutation.mutate(newData);
-        return newData;
-      });
+  const handleAvatarUpload=async(e)=>{
+    const file=e.target.files?.[0];e.target.value='';if(!file)return;
+    if(file.size<1||file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))return toast.error('Choose a JPG, PNG or WebP image up to 5 MB.');
+    setIsUploadingAvatar(true);
+    try{
+      const form=new FormData();form.append('avatar_file',file);
+      const {data}=await api.post('/candidate/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
+      setFormData(prev=>({...prev,avatarUrl:data.avatar}));
+      queryClient.setQueryData(['candidate','profile',profile?.id],prev=>prev?{...prev,avatar_url:data.avatar}:prev);
+      queryClient.invalidateQueries({queryKey:['candidate','dashboard']});
+      await fetchProfile();
       toast.success('Profile picture updated successfully!');
-    } catch (error) {
-      toast.error('Failed to upload profile picture');
-      console.error(error);
-    } finally {
-      setIsUploadingAvatar(false);
-    }
+    }catch(error){toast.error(error.response?.data?.error||'Unable to upload profile photo.');}
+    finally{setIsUploadingAvatar(false);}
   };
 
   if (isLoadingProfile && !profileData) {
@@ -262,7 +216,7 @@ const CandidateProfile = () => {
               <div className="relative group cursor-pointer shrink-0">
                 <div className="w-24 h-24 rounded-[20px] bg-[var(--brand-tint)] border border-[var(--line)] shadow-xs overflow-hidden text-2xl font-bold text-[var(--brand-deep)] flex items-center justify-center relative">
                   {formData.avatarUrl ? (
-                    <img src={formData.avatarUrl} alt="Candidate Profile" className="h-full w-full object-cover" />
+                    <PrivateAvatarImage src={formData.avatarUrl} alt="Candidate Profile" className="h-full w-full object-cover" />
                   ) : (
                     <span>{formData.firstName?.charAt(0) || 'C'}</span>
                   )}
@@ -438,15 +392,12 @@ const CandidateProfile = () => {
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-[var(--text)] truncate">{resume.name}</p>
-                          <a 
-                            href={resume.url} 
-                            target="_blank" 
-                            rel="noreferrer" 
+                          <button type="button" onClick={() => downloadResume(resume.id,{name:resume.name})} 
                             className="text-[11px] font-semibold text-[var(--brand-deep)] hover:underline inline-flex items-center gap-1 mt-0.5"
                           >
-                            <span>Preview document</span>
+                            <span>Download document</span>
                             <ExternalLink size={11} />
-                          </a>
+                          </button>
                         </div>
                       </div>
 

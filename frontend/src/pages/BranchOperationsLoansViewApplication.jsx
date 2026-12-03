@@ -23,7 +23,7 @@ import {
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { getBranchLoanApplications, getBranches } from '../services/loanServices';
-import { preloadAndDecodeImages } from '../utils/imageCompressor';
+import PrivateLoanImage,{waitForPrivateLoanImages} from '../components/PrivateLoanImage';
 import { LoanDetailView } from '../components/forms';
 import BranchOperationsMobileLoansViewApplication from './BranchOperationsMobileLoansViewApplication';
 import { maskPhoneNumber } from '../utils/phoneUtils';
@@ -130,9 +130,7 @@ export default function BranchOperationsLoansViewApplication() {
         })
         .filter(Boolean);
 
-      if (urls.length > 0) {
-        await preloadAndDecodeImages(urls, 1200);
-      }
+      await waitForPrivateLoanImages([...urls,...localTimeline.map(e=>e.signature).filter(Boolean)]);
 
       const originalTitle = document.title;
       const documentName =
@@ -143,8 +141,7 @@ export default function BranchOperationsLoansViewApplication() {
         document.title = originalTitle;
       }, 1000);
     } catch (e) {
-      console.warn('Print preparation error:', e);
-      window.print();
+      toast.error('Please wait for all private photos and signatures to load before printing.');
     } finally {
       setIsPrinting(false);
     }
@@ -334,7 +331,7 @@ export default function BranchOperationsLoansViewApplication() {
                 className="max-w-3xl max-h-[85vh] overflow-hidden rounded-2xl shadow-2xl border border-white/10"
                 onClick={(e) => e.stopPropagation()}
               >
-                <img
+                <PrivateLoanImage
                   src={previewDoc}
                   alt="Enlarged Photo"
                   className="w-full h-full object-contain max-h-[85vh] select-none"

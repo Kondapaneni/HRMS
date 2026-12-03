@@ -21,7 +21,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { preloadAndDecodeImages } from '../../utils/imageCompressor';
+import PrivateLoanImage from '../PrivateLoanImage';
 
 // ============================================================================
 // HELPER UTILITIES & CONFIG
@@ -216,7 +216,7 @@ const PassportPhotoBox = ({ doc, label, onPreview, icon: Icon = User, size = 'md
         } flex flex-col items-center justify-center p-1.5 overflow-hidden shadow-xs transition-all print:w-[110px] print:h-[140px] print:max-w-[110px] print:max-h-[140px]`}
       >
         {photoUrl ? (
-          <img
+          <PrivateLoanImage
             src={photoUrl}
             alt={label}
             width="110"
@@ -828,6 +828,7 @@ function MobileDetailView({
                 </div>
                 <p className="text-[11px] text-[#5f6368] mt-0.5">{formatDateSafe(event.timestamp)}</p>
 
+                {event.signature && <PrivateLoanImage src={event.signature} alt="Origination signature" className="mt-2 h-16 max-w-48 object-contain bg-white rounded-md" />}
                 {isUpdateEvent && <AuditLogChangesViewer event={event} />}
               </div>
             );
@@ -1475,7 +1476,8 @@ function DesktopPaperView({
                     </div>
                     <p className="text-[11px] text-[#5f6368] mt-0.5">{formatDateSafe(event.timestamp)}</p>
 
-                    {isUpdateEvent && <AuditLogChangesViewer event={event} />}
+                    {event.signature && <PrivateLoanImage src={event.signature} alt="Origination signature" className="mt-2 h-16 max-w-48 object-contain bg-white rounded-md" />}
+                {isUpdateEvent && <AuditLogChangesViewer event={event} />}
                   </div>
                 );
               })}
@@ -1501,23 +1503,7 @@ export function LoanDetailView({
   hideHeader = true
 }) {
   // Pre-decode all document photos in background so print previews open instantaneously
-  useEffect(() => {
-    if (!currentDocs) return;
-    const docKeys = [
-      'applicant_photo',
-      'co_applicant_photo',
-      'guarantor_1_photo',
-      'guarantor_2_photo',
-      'guarantor_3_photo'
-    ];
-    const urls = docKeys
-      .map((k) => getDocumentPhotoUrl(currentDocs[k]))
-      .filter(Boolean);
 
-    if (urls.length > 0) {
-      preloadAndDecodeImages(urls, 1000).catch(() => {});
-    }
-  }, [currentDocs]);
   return (
     <>
       {/* Mobile Detail View: Spacious cards (Hidden in Print) */}

@@ -19,6 +19,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import api from '../api/axios';
+import PrivateTrainingVideo from '../components/PrivateTrainingVideo';
 import EmployeeMobileTrainingVideos from './EmployeeMobileTrainingVideos';
 import PageLoader from '../components/PageLoader';
 import toast from 'react-hot-toast';
@@ -254,7 +255,7 @@ const EmployeeTrainingVideos = () => {
                 <div className="bg-[var(--surface)] rounded-[24px] border border-[var(--line)] overflow-hidden space-y-4">
                   {/* Video Player Container */}
                   <div className="aspect-video bg-black relative">
-                    <video
+                    <PrivateTrainingVideo
                       ref={videoPlayerRef}
                       key={activeVideo.id}
                       src={activeVideo.video_url}
@@ -548,7 +549,7 @@ const EmployeeTrainingVideos = () => {
                     className="bg-[var(--surface)] rounded-[24px] border border-[var(--line)] overflow-hidden transition-all flex flex-col group"
                   >
                     <div className="w-full h-48 sm:h-52 bg-slate-950 relative overflow-hidden flex items-center justify-center">
-                      <video
+                      <PrivateTrainingVideo
                         src={video.video_url}
                         className="w-full h-full object-contain max-h-full opacity-90 group-hover:opacity-100 transition-opacity"
                         controls

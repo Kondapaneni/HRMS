@@ -20,30 +20,23 @@ import AdminFeaturesLayout from './AdminFeaturesLayout';
 import AdminChatbot from './AdminChatbot';
 import AppShell from './AppShell';
 import Button from './ui/Button';
-import { supabase } from '../lib/supabase';
+import api from '../api/axios';
 
 const AdminLayout = () => {
   const { profile, signOut } = useAuth();
   const location = useLocation();
 
-  // Non-admin roles (hr/manager/employee) with feature access use the Admin Features layout
-  if (profile?.role !== 'admin') {
-    return <AdminFeaturesLayout />;
-  }
-
   const { data: pendingDocsCount = 0 } = useQuery({
     queryKey: ['admin_pending_docs'],
     queryFn: async () => {
-      const { count, error } = await supabase
-        .from('candidate_documents')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending');
-      
-      if (error) throw error;
-      return count || 0;
+      const { data } = await api.get('/admin/recruitment/pending-documents-count');
+      return Number(data.count) || 0;
     },
+    enabled: profile?.role === 'admin',
     refetchInterval: 5000,
   });
+
+  if (profile?.role !== 'admin') return <AdminFeaturesLayout />;
 
   /**
    * Admin Rail Navigation Groups (Section 4.2: 15 items become 7 rail groups)

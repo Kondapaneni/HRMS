@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '../api/axios';
+import PrivateTrainingVideo from '../components/PrivateTrainingVideo';
 import PageLoader from '../components/PageLoader';
 import toast from 'react-hot-toast';
 
@@ -251,7 +252,7 @@ const EmployeeMobileTrainingVideos = () => {
 
               {/* Video Box */}
               <div className="aspect-video bg-black relative">
-                <video
+                <PrivateTrainingVideo
                   ref={videoPlayerRef}
                   key={activeVideo.id}
                   src={activeVideo.video_url}

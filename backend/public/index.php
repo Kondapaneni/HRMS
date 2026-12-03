@@ -473,7 +473,7 @@ $app->get('/api/news', function (Request $request, Response $response, $args) {
     $stmt = $conn->query('SELECT news_headlines, maintenance_mode, maintenance_message FROM global_settings ORDER BY id ASC LIMIT 1');
     $settings = $stmt->fetch(PDO::FETCH_ASSOC);
     $headlines = isset($settings['news_headlines']) ? json_decode($settings['news_headlines'], true) : [];
-    $maintenanceMode = isset($settings['maintenance_mode']) && $settings['maintenance_mode'] ? true : false;
+    $maintenanceMode = \App\Middleware\AuthMiddleware::maintenanceEnabled($settings['maintenance_mode'] ?? false);
     $maintenanceMessage = $settings['maintenance_message'] ?? '';
     
     $response->getBody()->write(json_encode([
@@ -510,6 +510,10 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
             $user['avatar'] = $settings['admin_avatar'];
         }
         
+        if ($user['role']==='candidate') {
+            $s=$conn->prepare('SELECT avatar_url FROM public.candidate_profiles WHERE user_id=?');$s->execute([$decodedToken->id]);
+            $user['avatar']=$s->fetchColumn()?:null;
+        }
         $user['news_headlines'] = isset($settings['news_headlines']) ? json_decode($settings['news_headlines'], true) : [];
 
         if (isset($user['canAttendance'])) {
@@ -880,23 +884,17 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
 
 // Resume proxy route for clean URLs
 $app->get('/Resume/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/resumes/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Job Description proxy route for clean URLs
 $app->get('/Job-Description/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/job_descriptions/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'attachment');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Offer Letter proxy route for clean URLs
 $app->get('/Offer-Letter/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/offer_letters/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'attachment');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 function getMimeType($filename) {
@@ -933,11 +931,17 @@ function streamSupabaseFile($supabaseUrl, Response $response, $filename, $dispos
         ->withHeader('X-Content-Type-Options','nosniff');
 }
 
-// Avatar proxy route
+// Record-scoped private avatars. Never redirect to public storage.
+$app->get('/api/media/avatars/{kind}/{id}/{version}', function (Request $request, Response $response, $args) {
+    try {
+        $conn=(new Database())->getConnection();
+        $key=\App\Utils\AvatarFiles::readKey($conn,$request->getAttribute('user'),$args['kind'],$args['id'],$args['version']);
+        if ($key===null) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
+        return \App\Utils\PrivateMedia::deliver($conn,$response,'avatars',$key);
+    } catch (\Throwable $e) {return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
+})->add(new \App\Middleware\AuthMiddleware(['admin','employee','candidate']));
 $app->get('/Avatar/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/avatars/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Holiday proxy route
@@ -961,28 +965,18 @@ $app->get('/Bills/{filename:.+}', function (Request $request, Response $response
 
 // Loan Document proxy route
 $app->get('/Loan-Document/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/loan_documents/" . $encodedFilename;
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Loan Signature proxy route
 $app->get('/Loan-Signature/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/loan_signatures/" . $encodedFilename;
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
-// Training Video proxy route (redirect to Supabase for native video caching and range requests)
+// Legacy public video URLs must not expose private files.
 $app->get('/Training-Video/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/training_videos/" . $encodedFilename;
-    return $response->withHeader('Location', $supabaseUrl)->withHeader('Cache-Control','no-store')->withStatus(302);
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
-
 
 // Run app
 $app->run();

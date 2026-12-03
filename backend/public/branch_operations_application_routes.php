@@ -4,6 +4,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Utils\LoanFiles;
 
 /**
  * Helper function to fetch all documents for a loan application from public.loan_documents table.
@@ -23,10 +24,8 @@ if (!function_exists('getBranchLoanDocumentsFromTable')) {
 
         $docsMap = [];
         foreach ($rows as $r) {
-            $docsMap[$r['slot_key']] = [
-                'url' => $r['url'],
-                'slot_key' => $r['slot_key']
-            ];
+            $doc=\App\Utils\LoanFiles::presentDocument((string)($uuidId ?: $appId),$r['slot_key'],$r['url']);
+        if($doc!==null) $docsMap[$r['slot_key']]=$doc;
         }
         return $docsMap;
     }
@@ -84,10 +83,8 @@ if (!function_exists('resolveBranchLoanDocumentsForRow')) {
 
         $docsMap = [];
         foreach ($matched as $d) {
-            $docsMap[$d['slot_key']] = [
-                'url' => $d['url'],
-                'slot_key' => $d['slot_key']
-            ];
+            $doc=\App\Utils\LoanFiles::presentDocument((string)($uuidId ?: $appId),$d['slot_key'],$d['url']);
+        if($doc!==null) $docsMap[$d['slot_key']]=$doc;
         }
         return $docsMap;
     }
@@ -319,41 +316,11 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
 
         $applications = [];
         foreach ($rows as $row) {
-            $formData = is_string($row['form_data']) ? json_decode($row['form_data'], true) : ($row['form_data'] ?: []);
-            $signatures = is_string($row['signatures']) ? json_decode($row['signatures'], true) : ($row['signatures'] ?: []);
-
-            $timeline = $formData['timeline'] ?? [];
-            $currentStage = trim($formData['stage'] ?? ($formData['current_stage'] ?? ''));
-
-            // Check if the application has reached Branch Operations stage
-            $hasReachedBranchOps = false;
-
-            // 1. Current stage
-            if (
-                strcasecmp($currentStage, 'Branch Operations') === 0 ||
-                stripos($currentStage, 'Branch Operations') !== false
-            ) {
-                $hasReachedBranchOps = true;
-            }
-
-            // 2. Timeline history
-            if (!$hasReachedBranchOps && is_array($timeline)) {
-                foreach ($timeline as $event) {
-                    $stageName = trim($event['stage'] ?? ($event['title'] ?? ''));
-                    if (
-                        strcasecmp($stageName, 'Branch Operations') === 0 ||
-                        stripos($stageName, 'Branch Operations') !== false
-                    ) {
-                        $hasReachedBranchOps = true;
-                        break;
-                    }
-                }
-            }
-
-            // If it hasn't reached Branch Operations stage yet, skip
-            if (!$hasReachedBranchOps) {
-                continue;
-            }
+            if(!LoanFiles::hasTransferred($row)) continue;
+            $presented=LoanFiles::presentRow($row);
+            $formData=$presented['form_data'];
+            $signatures=$presented['signatures'];
+            $timeline=$formData['timeline']??[];
 
             $receivedAt = getBranchOperationsTransferTimestamp($timeline);
             $lastSeenTransferKey = $seenTransferByApplication[(string)$row['id']] ?? null;
@@ -361,13 +328,6 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
 
             // Resolve documents from the batch fetched above
             $docs = resolveBranchLoanDocumentsForRow($docsByAppId, $row['application_id'], $row['id'], $row['lead_id']);
-            if (isset($formData['documents']) && is_array($formData['documents'])) {
-                foreach ($formData['documents'] as $k => $v) {
-                    if (!isset($docs[$k]) && !empty($v)) {
-                        $docs[$k] = is_array($v) ? $v : ['url' => $v, 'slot_key' => $k];
-                    }
-                }
-            }
             $formData['documents'] = $docs;
 
             $applicantName = $formData['applicant_name'] ?? $formData['name'] ?? 'N/A';
@@ -462,7 +422,7 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
         }
 
         $applicationStmt = $conn->prepare('
-            SELECT id, form_data
+            SELECT id, form_data, signatures
             FROM public.loan_applications
             WHERE id = ? AND branch = ?
             LIMIT 1
@@ -470,7 +430,7 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
         $applicationStmt->execute([$applicationId, $userBranch]);
         $application = $applicationStmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$application) {
+        if (!$application || !LoanFiles::hasTransferred($application)) {
             $response->getBody()->write(json_encode(['error' => 'Application not found in your branch']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
@@ -730,7 +690,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
         $findStmt->execute([$identifier,$identifier,$userBranch]);
         $existingApp = $findStmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$existingApp) {
+        if (!$existingApp || !LoanFiles::hasTransferred($existingApp)) {
             $conn->rollBack();
             $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
@@ -745,7 +705,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
         $ignoreKeys = [
             'timeline', 'documents', 'edit_logs', 'stage_history', 'signatures',
             'created_at', 'updated_at', 'id', 'application_id', 'lead_id',
-            'loan_type', 'status', 'stage', 'branch', 'branch_name',
+            'loan_type', 'status', 'stage', 'current_stage', 'branch', 'branch_name',
             'created_by', 'creator_name', 'from'
         ];
         $allKeys = array_unique(array_merge(array_keys($oldFormData), array_keys($submittedFormData)));
@@ -853,6 +813,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
             if (isset($updatedRecord['signatures']) && is_string($updatedRecord['signatures'])) {
                 $updatedRecord['signatures'] = json_decode($updatedRecord['signatures'], true);
             }
+            $updatedRecord=LoanFiles::presentRow($updatedRecord);
             $updatedRecord['documents'] = getBranchLoanDocumentsFromTable($conn, $updatedRecord['application_id'], $updatedRecord['id'], $updatedRecord['lead_id']);
 
             // Fetch audit logs from dedicated table

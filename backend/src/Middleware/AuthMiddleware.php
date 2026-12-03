@@ -13,6 +13,12 @@ use App\Config\Database;
 
 class AuthMiddleware
 {
+    private const FEATURE_COLUMNS = [
+        'canAttendance', 'canLeave', 'canPayroll', 'canExpenses', 'canEmployees',
+        'canRecruitment', 'canAssets', 'canLoanOrigination', 'canSalesOrigination',
+        'canBranchOperations', 'canAdminAssessments',
+    ];
+
     private $requiredRoles;
     private $requiredFeature;
 
@@ -60,7 +66,8 @@ class AuthMiddleware
             if (!$conn) throw new \RuntimeException('Identity unavailable');
             if (!\App\Utils\SessionSecurity::valid($conn,$decoded,'access')) return $this->unauthorizedResponse("Session expired or revoked. Please sign in again.");
             $stmt = $conn->prepare('SELECT email, role, "isActive", "forcePasswordChange",
-                EXISTS(SELECT 1 FROM mfa_secrets m WHERE m.user_id=users.id AND m.confirmed=true) AS mfa_configured
+                EXISTS(SELECT 1 FROM mfa_secrets m WHERE m.user_id=users.id AND m.confirmed=true) AS mfa_configured,
+                COALESCE((SELECT maintenance_mode::text FROM global_settings ORDER BY id ASC LIMIT 1), CAST(false AS text)) AS maintenance_mode
                 FROM users WHERE id = ?');
             $stmt->execute([$decoded->id]);
             $identity = $stmt->fetch();
@@ -83,6 +90,17 @@ class AuthMiddleware
             return $this->forbiddenResponse("Password change required.");
         }
 
+        // Maintenance is enforced on the server, not by a browser-side flag.
+        // Allow identity, password changes and logout so users can see the maintenance screen
+        // or close their session. Only a verified administrator may continue using other APIs.
+        if ($identity['role'] !== 'admin' &&
+            self::maintenanceEnabled($identity['maintenance_mode'] ?? null) &&
+            !in_array($request->getUri()->getPath(), ['/api/me','/api/logout','/api/change-password'],true)) {
+            $response = new SlimResponse(503);
+            $response->getBody()->write(json_encode(['error'=>'The application is undergoing scheduled maintenance.']));
+            return $response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store');
+        }
+
         // Check roles if specified
         $roleAllowed = false;
         if ((empty($this->requiredRoles) && !$this->requiredFeature) || in_array($decoded->role, $this->requiredRoles,true)) {
@@ -97,7 +115,7 @@ class AuthMiddleware
                     $features = is_array($this->requiredFeature) ? $this->requiredFeature : [$this->requiredFeature];
                     foreach ($features as $feature) {
                         $featureCol = str_starts_with($feature, 'can') ? $feature : ('can' . ucfirst($feature));
-                        if (!preg_match('/\Acan[A-Za-z0-9]+\z/', $featureCol)) continue;
+                        if (!in_array($featureCol, self::FEATURE_COLUMNS, true)) continue;
                         // Feature names are server-defined.
                         $stmtCheck = $conn->prepare("SELECT \"$featureCol\" FROM user_feature_access WHERE \"userId\" = :uid");
                         $stmtCheck->execute([':uid' => $decoded->id]);
@@ -109,7 +127,7 @@ class AuthMiddleware
                     }
                 }
             } catch (Exception $e) {
-                error_log("AuthMiddleware: Failed to check feature access: " . $e->getMessage());
+                error_log('AuthMiddleware: Feature access verification failed');
             }
         }
 
@@ -150,6 +168,12 @@ class AuthMiddleware
         }
 
         return $handler->handle($request);
+    }
+
+    public static function maintenanceEnabled($value): bool
+    {
+        // Unknown values are not a permission to enter during a configuration failure.
+        return !in_array($value, [false,0,'0','false','f'], true);
     }
 
     private function unauthorizedResponse(string $message): Response

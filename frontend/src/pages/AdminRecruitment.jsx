@@ -4,9 +4,11 @@ import SearchBar from '../components/ui/SearchBar';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '../lib/supabase';
+import { downloadOfferLetter } from '../utils/offerLetterFiles';
+import { downloadResume } from '../utils/resumeFiles';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
+import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 
 import { 
   Briefcase, 
@@ -34,7 +36,6 @@ import toast from 'react-hot-toast';
 import shortlistedEmailTemplateHtml from "../../../backend/src/Templates/candidate_shortlisted_email.html?raw";
 import rejectedEmailTemplateHtml from "../../../backend/src/Templates/candidate_rejected_email.html?raw";
 import interviewEmailTemplateHtml from "../../../backend/src/Templates/candidate_interview_email.html?raw";
-import offerEmailTemplateHtml from "../../../backend/src/Templates/candidate_offer_email.html?raw";
 import { pdf, PDFViewer } from '@react-pdf/renderer';
 import OfferLetterPDF from '../components/offerLetter/OfferLetterPDF';
 import StatCard from '../components/ui/StatCard';
@@ -139,23 +140,13 @@ const AdminRecruitment = () => {
 
   const createJobMutation = useMutation({
     mutationFn: async () => {
-      let description_pdf_url = null;
-      if (jobFile) {
-        const fileExt = jobFile.name.split('.').pop();
-        const safeTitle = jobFormData.title ? jobFormData.title.trim().replace(/\s+/g, '-') : 'Job';
-        const fileName = `${safeTitle}-Job-Description-${Date.now()}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage.from('job_descriptions').upload(fileName, jobFile);
-        if (uploadError) throw uploadError;
-        
-        description_pdf_url = window.location.origin + "/Job-Description/" + fileName;
-      }
-
-      const jobDataToInsert = { ...jobFormData, description_pdf_url, status: submitStatus };
-      if (!jobDataToInsert.deadline) {
-        delete jobDataToInsert.deadline;
-      }
-
-      await api.post('/admin/jobs', jobDataToInsert);
+      if (jobFile && (jobFile.size > 5 * 1024 * 1024 || jobFile.size === 0)) throw new Error('Upload a PDF of at most 5 MiB.');
+      const form = new FormData();
+      Object.entries({ ...jobFormData, status: submitStatus }).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) form.append(key, String(value));
+      });
+      if (jobFile) form.append('description_file', jobFile);
+      await api.post('/admin/jobs', form, { headers: { 'Content-Type': 'multipart/form-data' } });
       return submitStatus;
     },
     onSuccess: (status) => {
@@ -191,7 +182,7 @@ const AdminRecruitment = () => {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ app, userInfo, newStatus, additionalNotes = '', offerLetterUrl = null }) => {
+    mutationFn: async ({ app, userInfo, newStatus, additionalNotes = '' }) => {
       await api.put(`/admin/applications/${app.id}/status`, { 
         status: newStatus, 
         notes: additionalNotes || `Application status updated to ${newStatus}` 
@@ -225,14 +216,6 @@ const AdminRecruitment = () => {
             .replace(/{{jobTitle}}/g, app.jobs?.title)
             .replace(/{{interviewRound}}/g, newStatus)
             .replace(/{{additionalNotes}}/g, additionalNotes || `You have been invited for a ${newStatus}.`)
-            .replace(/{{dashboardLink}}/g, dashboardLink)
-            .replace(/{{currentYear}}/g, new Date().getFullYear().toString());
-        } else if ((newStatus === 'Selected' || newStatus === 'Hired') && offerLetterUrl) {
-          subject = `Job Offer: ${app.jobs?.title}`;
-          emailBody = offerEmailTemplateHtml
-            .replace(/{{firstName}}/g, userInfo.firstName || 'Candidate')
-            .replace(/{{jobTitle}}/g, app.jobs?.title)
-            .replace(/{{offerLetterUrl}}/g, offerLetterUrl)
             .replace(/{{dashboardLink}}/g, dashboardLink)
             .replace(/{{currentYear}}/g, new Date().getFullYear().toString());
         } else {
@@ -402,32 +385,13 @@ const AdminRecruitment = () => {
 
       const blob = await pdf(<OfferLetterPDF data={pdfData} />).toBlob();
       
-      const safeFirstName = pdfData.firstName.trim().replace(/\s+/g, '-');
-      const safeLastName = pdfData.lastName.trim().replace(/\s+/g, '-');
-      const fileName = `${safeFirstName}-${safeLastName}.pdf`;
-      
-      const { error: uploadError } = await supabase.storage.from('offer_letters').upload(fileName, blob, {
-        contentType: 'application/pdf',
-        upsert: true
-      });
-      
-      if (uploadError) throw uploadError;
-      
-      const proxyUrl = window.location.origin + "/Offer-Letter/" + fileName;
-      
-      const userInfo = candidatesInfo.find(u => u.id === selectedApp.candidate_id);
-      updateStatusMutation.mutate({ 
-        app: selectedApp, 
-        userInfo, 
-        newStatus: 'Hired',
-        additionalNotes: `Candidate hired and offer letter generated.`,
-        offerLetterUrl: proxyUrl
-      }, {
-        onSuccess: () => {
-          setIsOfferModalOpen(false);
-          toast.success('Offer letter generated and sent successfully!');
-        }
-      });
+      if (!blob.size || blob.size > 5 * 1024 * 1024) throw new Error('Offer letter exceeds 5 MiB.');
+      const form = new FormData();
+      form.append('file', blob, 'offer-letter.pdf');
+      await api.post('/admin/applications/' + encodeURIComponent(selectedApp.id) + '/offer-letter', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      setIsOfferModalOpen(false);
+      toast.success('Offer letter saved and notification queued.');
     } catch (error) {
       console.error("Error generating/uploading offer letter:", error);
       toast.error("Failed to generate and send offer letter");
@@ -637,15 +601,12 @@ const AdminRecruitment = () => {
                       </Button>
                     )}
                     {job.description_pdf_url && (
-                      <a 
-                        href={job.description_pdf_url} 
-                        target="_blank" 
-                        rel="noreferrer"
+                      <button type="button" onClick={() => downloadJobDescription(job.id, true)}
                         className="w-8 h-8 rounded-full bg-[var(--surface-alt)] hover:bg-[var(--line)] text-[var(--muted)] flex items-center justify-center transition-colors"
                         title="Download JD document"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -741,15 +702,15 @@ const AdminRecruitment = () => {
                       
                       {/* Action Buttons */}
                       <div className="flex flex-wrap items-center justify-start md:justify-end gap-2">
+                        {app.offer_letter_available && (
+                          <button type="button" onClick={() => downloadOfferLetter(app.id,true)} className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-xs font-medium bg-[var(--surface-alt)] text-[var(--text)]"><FileText size={13}/> Offer letter</button>
+                        )}
                         {app.resume_url && (
-                          <a 
-                            href={app.resume_url} 
-                            target="_blank" 
-                            rel="noreferrer" 
+                          <button type="button" onClick={() => downloadResume(app.id,{application:true,admin:true,name:app.resume_name})} 
                             className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-medium bg-[var(--surface-alt)] hover:bg-[var(--line)] text-[var(--text)] transition-colors"
                           >
                             <FileText className="w-3.5 h-3.5 text-[var(--muted)]" /> Resume
-                          </a>
+                          </button>
                         )}
 
                         {(isHired || isConverted) && (

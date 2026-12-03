@@ -44,7 +44,7 @@ namespace {
             if (str_contains($q,'FROM auth_sessions s JOIN users')) {
                 $this->result=($p[1]===$d->uid && $p[4]===$d->role)?1:false;
             } elseif (str_contains($q,'FROM users WHERE id = ?') && str_contains($q,'mfa_configured')) {
-                $this->result=['email'=>'test@example.invalid','role'=>$d->role,'isActive'=>true,'forcePasswordChange'=>false,'mfa_configured'=>false];
+                $this->result=['email'=>'test@example.invalid','role'=>$d->role,'isActive'=>true,'forcePasswordChange'=>false,'mfa_configured'=>false,'maintenance_mode'=>'false'];
             } elseif (preg_match('/SELECT "([^"]+)" FROM (?:public\.)?user_feature_access/',$q,$m)) {
                 $value=$d->features[$m[1]]??false;
                 $this->result=str_contains($q,'FROM public.')?$value:[$m[1]=>$value];
@@ -60,7 +60,7 @@ namespace {
                 $this->result=['id'=>$d->uid,'userId'=>$d->uid,'employeeId'=>'TEST'];
             } elseif (str_contains($q,'WITH RECURSIVE downstream_hierarchy')) {
                 $this->result=[];
-            } elseif (str_contains($q,'FROM public.loan_applications') && str_contains($q,'FOR UPDATE')) {
+            } elseif (str_contains($q,'FROM public.loan_applications') && (str_contains($q,'FOR UPDATE')||str_contains($q,'created_by=? OR ? ='))) {
                 // The query must itself bind the record-owner or branch predicate.
                 if (str_contains($q,'created_by=? OR ? =') || str_contains($q,'created_by=? OR ?=')) {
                     if (count($p)!==4) throw new \RuntimeException('Owner predicate not bound');
@@ -69,6 +69,9 @@ namespace {
                     if (count($p)!==3) throw new \RuntimeException('Branch predicate not bound');
                     if ($p[2]===$d->otherBranch) $this->result=['id'=>$d->other,'form_data'=>'{}'];
                 } else { throw new \RuntimeException('Unscoped loan read'); }
+            } elseif (str_contains($q,'FROM public.loan_applications WHERE id::text=?')) {
+                $key=$d->other.'/'.str_repeat('a',48).'.webp';
+                $this->result=['id'=>$d->other,'created_by'=>$d->owner,'branch'=>$d->otherBranch,'status'=>'Under Review','form_data'=>json_encode(['timeline'=>[['stage'=>'Branch Operations']]]),'signatures'=>json_encode(['Origination'=>$key])];
             } elseif (str_contains($q,'DELETE FROM public.loan_applications')) {
                 if (!str_contains($q,'created_by=?') || count($p)!==4) throw new \RuntimeException('Unscoped delete');
                 $d->writes[]='scoped-delete';
@@ -76,6 +79,21 @@ namespace {
                 $this->result=['id'=>$d->other,'created_by'=>$d->owner,'assigned_to'=>$d->other];
             } elseif (str_contains($q,'FROM assessments WHERE id = ?')) {
                 $this->result=['id'=>$d->other,'assigned_employee_ids'=>json_encode([$d->owner])];
+            } elseif (str_contains($q,'SELECT storage_key FROM public.candidate_resumes')) {
+                if (count($p)!==2||$p[1]!==$d->uid||!str_contains($q,'candidate_id::text=?')||!str_contains($q,'active')) throw new \RuntimeException('Unscoped resume download');
+                $this->result=false;
+            } elseif (str_contains($q,'SELECT r.storage_key,r.candidate_id FROM public.applications')) {
+                if ($d->role!=='admin'&&(count($p)!==2||$p[1]!==$d->uid||!str_contains($q,'a.candidate_id::text=?'))) throw new \RuntimeException('Unscoped application resume');
+                $this->result=false;
+            } elseif (str_contains($q,'SELECT candidate_id,offer_letter_key FROM public.applications')) {
+                if ($d->role!=='admin' && (!str_contains($q,'candidate_id::text=?') || count($p)!==2 || $p[1]!==$d->uid || !str_contains($q,'status IN'))) throw new \RuntimeException('Unscoped candidate offer access');
+                $this->result=false;
+            } elseif (str_contains($q,'SELECT tv.video_url,tv.created_by FROM public.training_videos')) {
+                if ($d->role!=='admin' && (count($p)!==2||$p[1]!==$d->uid||!str_contains($q,'assigned_employee_ids @>'))) throw new \RuntimeException('Unscoped training video access');
+                $this->result=false;
+            } elseif (str_contains($q,'SELECT description_pdf_url FROM public.jobs')) {
+                if ($d->role!=='admin' && !str_contains($q,"status='Published'")) throw new \RuntimeException('Unpublished job file exposed');
+                $this->result=false; // Simulate a missing or unpublished job.
             } elseif (preg_match('/^\s*(?:INSERT|UPDATE|DELETE)\b/i',$q)) {
                 $d->writes[]=$q;$this->affected=1;
             } else { throw new \RuntimeException('Unexpected SQL in route test: '.$q); }
@@ -93,7 +111,7 @@ namespace {
     $_ENV['JWT_SECRET']=str_repeat('test-only-policy-key-',5);
     $db=new PolicyPDO(); Database::$connection=$db;
     $app=AppFactory::create();
-    foreach (['admin_reports_routes','admin_performance_routes','admin_employees_routes','origination_loans_application_routes','branch_operations_application_routes','origination_activities_routes','employee_assessments_routes','admin_chatbot_routes','employee_training_routes'] as $file) {
+    foreach (['admin_reports_routes','admin_performance_routes','admin_employees_routes','origination_loans_application_routes','branch_operations_application_routes','origination_activities_routes','employee_assessments_routes','admin_chatbot_routes','employee_training_routes','admin_recruitment_routes','candidate_recruitment_routes'] as $file) {
         require __DIR__.'/../public/'.$file.'.php';
     }
     function callApi($app,PolicyPDO $db,string $method,string $path,array $body=[],bool $authenticated=true): int {
@@ -146,6 +164,35 @@ namespace {
     $db->features=['canLoanOrigination'=>true,'canBranchOperations'=>true];
     check(callApi($app,$db,'GET','/api/loans/applications')===403,'candidate cannot access finance features');
     check(callApi($app,$db,'GET','/api/employee/training/videos')===403,'candidate cannot access employee training');
+    check(callApi($app,$db,'GET','/api/employee/training/videos/'.$id.'/file')===403,'candidate cannot download employee video');
+    check(callApi($app,$db,'GET','/api/employee/training/videos/'.$id.'/file',[],false)===401,'video requires login');
+    check(callApi($app,$db,'GET','/api/admin/jobs/'.$id.'/description',[],false)===401,'job document requires authentication');
+    check(callApi($app,$db,'GET','/api/admin/jobs/'.$id.'/description')===403,'candidate cannot use admin job document route');
+    check(callApi($app,$db,'GET','/api/candidate/jobs/'.$id.'/description')===404,'candidate cannot download missing or unpublished job document');
+    check(callApi($app,$db,'GET','/api/admin/applications/'.$id.'/offer-letter',[],false)===401,'offer requires login');
+    check(callApi($app,$db,'GET','/api/admin/applications/'.$id.'/offer-letter')===403,'candidate denied admin offer route');
+    check(callApi($app,$db,'POST','/api/admin/applications/'.$id.'/offer-letter')===403,'candidate cannot issue offer');
+    check(callApi($app,$db,'GET','/api/candidate/applications/'.$id.'/offer-letter')===404,'candidate denied missing or foreign offer');
+    check(callApi($app,$db,'GET','/api/candidate/resumes/'.$id,[],false)===401,'resume requires login');
+    check(callApi($app,$db,'GET','/api/candidate/resumes/'.$id)===404,'candidate denied foreign or missing resume');
+    check(callApi($app,$db,'GET','/api/admin/applications/'.$id.'/resume')===403,'candidate denied admin resume route');
+    check(callApi($app,$db,'GET','/api/candidate/applications/'.$id.'/resume')===404,'candidate denied foreign application resume');
+    check(callApi($app,$db,'POST','/api/candidate/applications',['job_id'=>$id,'resume_url'=>'https://example.invalid/resume.pdf'])===400,'untrusted resume URL rejected');
+    $loanFile='/api/media/loan-applications/'.$id.'/documents/applicant_photo/'.str_repeat('a',48);
+    $signatureFile='/api/media/loan-applications/'.$id.'/signature/'.str_repeat('a',48);
+    check(callApi($app,$db,'GET',$loanFile,[],false)===401,'loan file requires authentication');
+    check(callApi($app,$db,'GET',$signatureFile)===403,'candidate denied loan signature');
+    $db->role='employee';$db->features=[];
+    check(callApi($app,$db,'GET',$loanFile)===403,'ordinary employee denied loan photo');
+    $db->features=['canLoanOrigination'=>true];
+    check(callApi($app,$db,'GET',$loanFile)===404,'loan delegate denied foreign photo');
+    check(callApi($app,$db,'POST','/api/loans/applications/'.$id.'/transfer')===404,'loan delegate denied foreign transfer');
+    $db->features=['canBranchOperations'=>true];
+    check(callApi($app,$db,'GET',$signatureFile)===404,'branch delegate denied foreign signature');
+    $signed=['id'=>$id,'created_by'=>$db->owner,'branch'=>$db->branch,'form_data'=>['timeline'=>[['stage'=>'Branch Operations']]],'signatures'=>['Origination'=>$id.'/'.str_repeat('a',48).'.webp']];
+    check(\App\Utils\LoanFiles::canRead($db,(object)['id'=>$db->uid,'role'=>'employee'],$signed),'same branch delegate allowed signed transfer');
+    $signed['signatures']=[];
+    check(!\App\Utils\LoanFiles::canRead($db,(object)['id'=>$db->uid,'role'=>'employee'],$signed),'same branch cannot read untransferred application');
     check(!$db->tx,'denied routes close transactions');
     // The delete predicate is executed, but the fake database returns zero matching rows.
     check($db->writes===['scoped-delete'],'denied requests performed no unscoped writes');

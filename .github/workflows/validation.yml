@@ -25,5 +25,25 @@ jobs:
       - name: Verify npm lockfile
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=low
+      - name: Audit backend dependencies
+        run: docker run --rm -v "$PWD/backend:/app:ro" -w /app composer:2 composer audit --locked --no-interaction
       - name: Build and run existing regression suites
-        run: docker build --tag hrms-validation .
+        run: |
+          test ! -e backend/.env
+          printf 'PHASE5_BUILD_CONTEXT_PROBE=not-a-secret\n' > backend/.env
+          trap 'rm -f backend/.env' EXIT
+          docker build --tag hrms-validation .
+          docker run --rm --entrypoint sh hrms-validation -c 'test ! -e /var/www/html/.env && test ! -e /var/www/html/composer.phar'
+  history-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan all fetched Git history without printing secrets
+        run: python3 scripts/audit_git_history.py

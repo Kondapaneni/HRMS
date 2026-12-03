@@ -24,9 +24,9 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
-import { supabase } from '../lib/supabase';
+import PrivateTrainingVideo from '../components/PrivateTrainingVideo';
 import PageLoader from '../components/PageLoader';
-import { compressVideo, uploadToSupabaseWithProgress, formatBytes } from '../utils/videoCompressor';
+import { compressVideo, formatBytes } from '../utils/videoCompressor';
 import { StatCard, Button, Avatar } from '../components/ui';
 
 const AdminTrainingVideos = () => {
@@ -107,7 +107,11 @@ const AdminTrainingVideos = () => {
 
   const addVideoMutation = useMutation({
     mutationFn: async (videoData) => {
-      await api.post('/admin/training/videos', videoData);
+      const started=Date.now();
+      await api.post('/admin/training/videos',videoData,{headers:{'Content-Type':'multipart/form-data'},timeout:150000,onUploadProgress:(event)=>{
+        const total=event.total||videoData.get('video_file').size;
+        setUploadProgress({loaded:event.loaded,total,percent:Math.min(100,Math.round(event.loaded/total*100)),speedMBps:(event.loaded/1024/1024/Math.max(1,(Date.now()-started)/1000)).toFixed(1)});
+      }});
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'trainingVideos'] });
@@ -184,23 +188,9 @@ const AdminTrainingVideos = () => {
       setIsUploading(true);
       setUploadProgress({ loaded: 0, total: fileToUpload.size, percent: 0, speedMBps: '0.0' });
 
-      const cleanFileName = fileToUpload.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const fileName = `${Date.now()}_${cleanFileName}`;
-
-      const { publicUrl } = await uploadToSupabaseWithProgress(
-        supabase,
-        'training-videos',
-        fileName,
-        fileToUpload,
-        (progress) => {
-          setUploadProgress(progress);
-        }
-      );
-
-      addVideoMutation.mutate({
-        title,
-        video_url: publicUrl
-      });
+      if(fileToUpload.size>50*1024*1024)throw Error('Video must be at most 50 MiB after compression.');
+      const form=new FormData();form.append('title',title.trim());form.append('video_file',fileToUpload);
+      addVideoMutation.mutate(form);
     } catch (err) {
       toast.error(err.message || 'Failed to upload video');
       setIsUploading(false);
@@ -341,7 +331,7 @@ const AdminTrainingVideos = () => {
                 <div>
                   {/* Video Box */}
                   <div className="w-full h-48 sm:h-52 bg-black relative overflow-hidden flex items-center justify-center">
-                    <video
+                    <PrivateTrainingVideo
                       src={video.video_url}
                       controls
                       playsInline

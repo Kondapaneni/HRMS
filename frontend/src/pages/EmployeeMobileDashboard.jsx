@@ -1,3 +1,4 @@
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import PageLoader from '../components/PageLoader';
 import { 
@@ -457,7 +458,7 @@ const EmployeeMobileDashboard = () => {
                     </div>
                   </div>
                   {birthday.avatar ? (
-                    <img src={birthday.avatar} alt={bdayName} className="w-10 h-10 rounded-[14px] object-cover border border-[var(--line)]" />
+                    <PrivateAvatarImage src={birthday.avatar} alt={bdayName} className="w-10 h-10 rounded-[14px] object-cover border border-[var(--line)]" />
                   ) : (
                     <div className="w-10 h-10 rounded-[14px] bg-[var(--accent-pink-tint)] text-[var(--accent-pink-deep)] flex items-center justify-center font-semibold border border-[var(--accent-pink-deep)]/20 text-sm">
                       {bdayName.charAt(0)}

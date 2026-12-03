@@ -2,23 +2,17 @@
 FROM node:20-alpine AS frontend-builder
 WORKDIR /app
 COPY frontend/package*.json ./
-RUN npm install
+RUN npm ci
 COPY frontend/ .
 
-# Declare the variables so Docker accepts them from Render
-ARG VITE_SUPABASE_URL
-ARG VITE_SUPABASE_ANON_KEY
+# Only expose the frontend API URL at build time.
 ARG VITE_API_URL
-
-# Make them available as environment variables for the Vite build step
-ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
-ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
 ENV VITE_API_URL=$VITE_API_URL
 
 # Copy backend files so Vite can resolve the raw HTML templates
 COPY backend/ /backend/
 
-RUN node --test tests/authResponse.test.mjs && npm run build
+RUN node --test tests/*.test.mjs && npm run build
 # Stage 2: Setup Backend and Combine
 FROM php:8.2-apache
 
@@ -28,13 +22,14 @@ RUN apt-get update && apt-get install -y \
     libwebp-dev \
     libjpeg62-turbo-dev \
     libpng-dev \
+    libzip-dev \
     ca-certificates \
     curl \
     openssl \
     unzip \
     git \
     && docker-php-ext-configure gd --with-webp --with-jpeg \
-    && docker-php-ext-install pdo pdo_pgsql gd \
+    && docker-php-ext-install pdo pdo_pgsql gd zip \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -50,7 +45,7 @@ RUN mkdir -p /usr/local/share/hrms \
     && chmod 644 /usr/local/share/hrms/supabase-root-ca.crt
 
 # Allow bounded multipart PDF requests; individual routes enforce stricter byte limits.
-RUN printf 'upload_max_filesize=5M\npost_max_size=7M\n' > /usr/local/etc/php/conf.d/private-file-uploads.ini
+RUN printf 'upload_max_filesize=50M\npost_max_size=55M\n' > /usr/local/etc/php/conf.d/private-file-uploads.ini
 
 # Enable Apache mod_rewrite and mod_headers
 RUN a2enmod rewrite headers
@@ -76,10 +71,10 @@ COPY --from=frontend-builder /app/dist/ ./public/
 # Install PHP dependencies
 # Set COMPOSER_ALLOW_SUPERUSER to 1 to run as root during build
 ENV COMPOSER_ALLOW_SUPERUSER=1
-RUN composer install --no-dev --optimize-autoloader
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
 # Reject broken authentication code before publishing a deployment.
-RUN find public src tests bin -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php && php tests/authorization_security.php && php tests/database_security.php && php tests/storage_security.php && php tests/employee_profile.php
+RUN find public src tests bin -type f -name '*.php' -print0 | xargs -0 -n 1 php -l && php tests/auth_security.php && php tests/authorization_security.php && php tests/database_security.php && php tests/storage_security.php && php tests/employee_profile.php && php tests/phase5_security.php
 
 # Set permissions
 RUN chown -R www-data:www-data /var/www/html \

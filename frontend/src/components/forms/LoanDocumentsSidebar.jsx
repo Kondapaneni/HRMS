@@ -14,7 +14,7 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { supabase } from '../../lib/supabase';
+import PrivateLoanImage from '../PrivateLoanImage';
 import { saveLoanDocuments, deleteLoanDocument } from '../../services/loanServices';
 import { compressImageFile } from '../../utils/imageCompressor';
 import toast from 'react-hot-toast';
@@ -116,124 +116,32 @@ export function LoanDocumentsSidebar({
   // ── Handle File Upload (Camera or File Picker) ──
   const handleUploadFile = async (slotKey, file) => {
     if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload an image file (JPEG, PNG, WEBP).');
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024) {
+      toast.error('Choose a JPEG, PNG or WebP image of at most 10 MB.');
       return;
     }
-
     try {
       setIsUploadingSlot(slotKey);
-
-      // Auto-compress photo client-side to standard passport document dimensions (~100KB-180KB)
-      // This makes uploads instant and eliminates print preview freezing completely
-      const optimizedFile = await compressImageFile(file, {
-        maxWidth: 1200,
-        maxHeight: 1600,
-        quality: 0.85
-      });
-
-      const fileExt = 'jpg';
-      const cleanSlotName = slotKey.replace(/_/g, '-');
-      const fileName = `${appId}_${cleanSlotName}_${Date.now()}.${fileExt}`;
-      const filePath = fileName;
-
-      // 1. Remove old photo from Supabase if exists
-      const currentDoc = documentsState[slotKey];
-      if (currentDoc && currentDoc.url) {
-        const parts = currentDoc.url.split('/Loan-Document/');
-        if (parts.length > 1) {
-          const oldStoragePath = parts[1];
-          try {
-            await supabase.storage.from('loan_documents').remove([oldStoragePath]);
-          } catch (e) {
-            console.warn('Could not remove old file from Supabase:', e);
-          }
-        }
-      }
-
-      // 2. Upload optimized photo to Supabase storage bucket 'loan_documents'
-      const { error: uploadError } = await supabase.storage
-        .from('loan_documents')
-        .upload(filePath, optimizedFile, {
-          cacheControl: '3600',
-          upsert: true
-        });
-
-      if (uploadError) {
-        throw new Error(uploadError.message || 'Failed to upload photo to storage.');
-      }
-
-      // 3. Construct proxy URL matching avatar pattern in EmployeeProfile.jsx
-      const documentUrl = window.location.origin + "/Loan-Document/" + fileName;
-
-      const docRecord = {
-        url: documentUrl,
-        slot_key: slotKey
-      };
-
-      const updatedDocs = {
-        ...documentsState,
-        [slotKey]: docRecord
-      };
-
-      // 4. Persist in database
-      await saveLoanDocuments(targetId, { [slotKey]: docRecord });
-
-      setDocumentsState(updatedDocs);
-      if (onDocumentsUpdated) {
-        onDocumentsUpdated(updatedDocs);
-      }
-
+      const optimizedFile=await compressImageFile(file,{maxWidth:1200,maxHeight:1600,quality:0.85});
+      const result=await saveLoanDocuments(targetId,slotKey,optimizedFile);
+      setDocumentsState(result.documents||{});
+      onDocumentsUpdated?.(result.documents||{});
       toast.success('Photo uploaded successfully!');
-    } catch (err) {
-      console.error('Error uploading photo:', err);
-      toast.error(err.message || 'Failed to upload photo.');
-    } finally {
-      setIsUploadingSlot(null);
-    }
+    } catch(err) {
+      toast.error(err.response?.data?.error||'Failed to upload photo.');
+    } finally {setIsUploadingSlot(null);}
   };
 
-  // ── Handle Delete Photo ──
-  const handleDeletePhoto = async (slotKey) => {
-    const doc = documentsState[slotKey];
-    if (!doc) return;
-
-    if (!window.confirm('Are you sure you want to delete this photo?')) {
-      return;
-    }
-
-    try {
+  const handleDeletePhoto=async(slotKey)=>{
+    if(!documentsState[slotKey]||!window.confirm('Are you sure you want to delete this photo?'))return;
+    try{
       setIsUploadingSlot(slotKey);
-
-      // 1. Remove from Supabase storage
-      if (doc.file_name) {
-        await supabase.storage.from('loan_documents').remove([doc.file_name]);
-      } else if (doc.url) {
-        const parts = doc.url.split('/Loan-Document/');
-        if (parts.length > 1) {
-          await supabase.storage.from('loan_documents').remove([parts[1]]);
-        }
-      }
-
-      // 2. Delete from DB
-      await deleteLoanDocument(targetId, slotKey);
-
-      const nextDocs = { ...documentsState };
-      delete nextDocs[slotKey];
-
-      setDocumentsState(nextDocs);
-      if (onDocumentsUpdated) {
-        onDocumentsUpdated(nextDocs);
-      }
-
+      const result=await deleteLoanDocument(targetId,slotKey);
+      setDocumentsState(result.documents||{});
+      onDocumentsUpdated?.(result.documents||{});
       toast.success('Photo removed successfully.');
-    } catch (err) {
-      console.error('Error deleting photo:', err);
-      toast.error(err.message || 'Failed to delete photo.');
-    } finally {
-      setIsUploadingSlot(null);
-    }
+    }catch(err){toast.error(err.response?.data?.error||'Failed to delete photo.');}
+    finally{setIsUploadingSlot(null);}
   };
 
   const uploadedCount = photoSlots.filter(s => !!documentsState[s.key]?.url).length;
@@ -346,7 +254,7 @@ export function LoanDocumentsSidebar({
                 {uploadedDoc && (
                   <div className="flex items-center gap-3 bg-[var(--surface-alt)] p-2.5 rounded-[14px] border border-[var(--line)]">
                     <div className="w-14 h-16 rounded-[10px] overflow-hidden border border-[var(--line)] shrink-0 bg-[var(--surface)] shadow-2xs">
-                      <img
+                      <PrivateLoanImage
                         src={uploadedDoc.url}
                         alt={slot.title}
                         className="w-full h-full object-cover"
@@ -362,7 +270,7 @@ export function LoanDocumentsSidebar({
                 {/* Hidden File / Camera Inputs */}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   capture="environment"
                   className="hidden"
                   ref={(el) => (cameraInputRefs.current[slot.key] = el)}

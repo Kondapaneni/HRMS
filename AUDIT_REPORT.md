@@ -25,7 +25,7 @@ Acme HRMS is **NOT PRODUCTION READY**. Across the React frontend, Capacitor Andr
 > 3. **Fail-Open Feature Middleware & SQL Identifier Interpolation ([SEC-010](#issue-id-sec-010)):** `AuthMiddleware` interpolates dynamic feature column names into SQL and fails open when DB checks fail.
 > 4. **Critical Cross-User & Cross-Branch IDOR ([SEC-011](#issue-id-sec-011)):** Any authenticated user can overwrite draft loan applications, upload/delete KYC documents, change approval statuses/signatures, delete loan applications, reassign activities, and mutate branch-operations applications across branches.
 > 5. **Broad Supabase RLS + Unauthenticated `anon` Client Access ([SEC-001](#issue-id-sec-001)) & Open Edge Email Relay ([SEC-002](#issue-id-sec-002)):** Browser clients never sign in to Supabase Auth (acting as `anon`), RLS policies broadly permit `USING (auth.jwt() ->> 'sub' IS NOT NULL)` across 26 tables, and `send-email` has no authorization check.
-> 6. **Hardcoded Maintenance Bypass Password ([SEC-020](#issue-id-sec-020)):** `'AcmeDev@2026'` is embedded directly in client-side React code ([MaintenanceOverlay.jsx](file:///D:/Downloads/HRMS/frontend/src/components/MaintenanceOverlay.jsx#L33-L34)).
+> 6. **Hardcoded Maintenance Bypass Password ([SEC-020](#issue-id-sec-020)):** `'[retired credential redacted]'` is embedded directly in client-side React code ([MaintenanceOverlay.jsx](file:///D:/Downloads/HRMS/frontend/src/components/MaintenanceOverlay.jsx#L33-L34)).
 
 ---
 
@@ -92,7 +92,7 @@ Summary of all **24 Security Findings** organized across Cross-Cutting/Infrastru
 | `SEC-017` | Direct Browser Storage Uploads Bypassing Backend Validation | MEDIUM | API / §5 | Confirmed |
 | `SEC-018` | `ATTR_EMULATE_PREPARES = true`, Error Echo & Request-Time `ALTER TABLE` | HIGH | Database / §6 | Confirmed |
 | `SEC-019` | Weak `uniqid()`, DB Isolation Gaps & Unverified Live Constraints | MEDIUM | Database / §6 | Confirmed / Partial |
-| `SEC-020` | Hardcoded Maintenance Bypass Password (`AcmeDev@2026`) in JS Bundle | CRITICAL | Frontend / §7 | Confirmed |
+| `SEC-020` | Hardcoded Maintenance Bypass Password (`[retired credential redacted]`) in JS Bundle | CRITICAL | Frontend / §7 | Confirmed |
 | `SEC-021` | JWT & 24h Cached PII/Payroll in `localStorage` + `80` `console.*` Calls | HIGH | Frontend / §7 | Confirmed |
 | `SEC-022` | Google Maps `InfoWindow` DOM XSS & 13 `dangerouslySetInnerHTML` Sinks | MEDIUM | Frontend / §7 | Confirmed |
 | `SEC-023` | Vulnerable Frontend npm Dependencies (4 High, 1 Moderate) | MEDIUM | Supply Chain / §7 | Confirmed |
@@ -625,17 +625,17 @@ $randomId = sprintf('%s%s-%s-%s-%s-%s%s%s', ...str_split(bin2hex(random_bytes(16
 
 ### Issue ID: SEC-020
 
-- **Issue Title:** Hardcoded Maintenance Bypass Password (`AcmeDev@2026`) Embedded in Public Client Bundle
+- **Issue Title:** Hardcoded Maintenance Bypass Password (`[retired credential redacted]`) Embedded in Public Client Bundle
 - **Severity:** CRITICAL *(Confirmed)*
 - **Category:** Hardcoded Credentials / Security Bypass (OWASP A07)
 - **Affected File:** [MaintenanceOverlay.jsx](file:///D:/Downloads/HRMS/frontend/src/components/MaintenanceOverlay.jsx#L33-L34)
 - **Affected Function/API:** `MaintenanceOverlay` developer unlock handler
-- **Exact Code Location:** [MaintenanceOverlay.jsx](file:///D:/Downloads/HRMS/frontend/src/components/MaintenanceOverlay.jsx#L33-L34) (`if (password.trim() === 'AcmeDev@2026') { localStorage.setItem('dev_bypass_maintenance_session', 'true'); ... }`)
-- **Current Implementation:** Compares user input directly in browser JavaScript against the literal string `'AcmeDev@2026'` and enables bypass state in `localStorage`.
+- **Exact Code Location:** [MaintenanceOverlay.jsx](file:///D:/Downloads/HRMS/frontend/src/components/MaintenanceOverlay.jsx#L33-L34) (`if (password.trim() === '[retired credential redacted]') { localStorage.setItem('dev_bypass_maintenance_session', 'true'); ... }`)
+- **Current Implementation:** Compares user input directly in browser JavaScript against the literal string `'[retired credential redacted]'` and enables bypass state in `localStorage`.
 - **Problem:** Anyone downloading the public SPA JS bundle ([index-BrpM0sAI.js](file:///D:/Downloads/HRMS/frontend/dist/assets/index-BrpM0sAI.js)) or setting `localStorage.setItem('dev_bypass_maintenance_session', 'true')` bypasses maintenance lockouts instantly.
 - **Root Cause:** Client-side hardcoded secret instead of server-verified role/bypass validation.
 - **Security/Business Impact:** Exposure of static secret in production JS, unauthorized access during active database migrations/maintenance windows (risking partial writes/corruption).
-- **Steps to Reproduce:** Open browser DevTools on any HRMS page, run `localStorage.setItem('dev_bypass_maintenance_session', 'true')` (or enter `'AcmeDev@2026'` when maintenance overlay appears), and reload.
+- **Steps to Reproduce:** Open browser DevTools on any HRMS page, run `localStorage.setItem('dev_bypass_maintenance_session', 'true')` (or enter `'[retired credential redacted]'` when maintenance overlay appears), and reload.
 - **Recommended Fix:** Remove the hardcoded client secret and `localStorage` flag entirely; enforce maintenance mode at the PHP/Slim middleware level (allowing only authenticated `admin` tokens or backend-verified one-time bypass tokens).
 - **Suggested Code Changes:**
 ```jsx
@@ -1198,7 +1198,7 @@ import toast from 'react-hot-toast';
 - [ ] **Lock `AuthMiddleware` fail-closed (`SEC-009`, `SEC-010`):** Reject empty `$requiredRoles` on privileged routes (`admin_*`, `employee_*`, `origination_*`, `branch_operations_*`), explicitly block `candidate` role tokens everywhere outside `/api/candidate/*`, whitelist feature column names (`FEATURE_COLUMNS`), and return `503`/`403` on DB failures.
 - [ ] **Fix Complete MFA Bypass (`SEC-008`):** Require TOTP verification challenge (`mfaRequired` + short-lived `mfaToken`) inside `/api/auth/otp/verify` whenever `mfaEnabled = true`, and hash `otp_code` at rest.
 - [ ] **Remediate Critical IDORs (`SEC-011`):** Enforce `created_by = :uid` and caller `branch` ownership on all loan application drafts/documents/status/deletes, activity reassignments, and branch-operations mutations; remove the `'Branch Officer'` non-employee fallback (`L709`).
-- [ ] **Lock Supabase Edge Function & RLS + Rotate Credentials (`SEC-001`, `SEC-002`, `SEC-005`):** Enforce `x-webhook-secret` on `send-email`, drop permissive `USING (sub IS NOT NULL)` / `anon` policies once client writes move server-side, remove `'AcmeDev@2026'` from [MaintenanceOverlay.jsx](file:///D:/Downloads/HRMS/frontend/src/components/MaintenanceOverlay.jsx#L33-L34) (`SEC-020`), create `.dockerignore`, scrub Git-tracked SQL backup/log files, and rotate DB password, `JWT_SECRET`, and Google API keys.
+- [ ] **Lock Supabase Edge Function & RLS + Rotate Credentials (`SEC-001`, `SEC-002`, `SEC-005`):** Enforce `x-webhook-secret` on `send-email`, drop permissive `USING (sub IS NOT NULL)` / `anon` policies once client writes move server-side, remove `'[retired credential redacted]'` from [MaintenanceOverlay.jsx](file:///D:/Downloads/HRMS/frontend/src/components/MaintenanceOverlay.jsx#L33-L34) (`SEC-020`), create `.dockerignore`, scrub Git-tracked SQL backup/log files, and rotate DB password, `JWT_SECRET`, and Google API keys.
 - [ ] **Disable Production Debug Leaks & MitM SSL Bypass (`SEC-004`, `SEC-024`):** Set `addErrorMiddleware($isDev, true, true)`, remove `(Secret empty?)` diagnostics and `Database.php` error echoing, and re-enable `CURLOPT_SSL_VERIFYPEER => true` / `CURLOPT_SSL_VERIFYHOST => 2`.
 
 ### Phase B — High-Priority Fixes (Security & Data Integrity — Week 1–2)
@@ -1244,7 +1244,7 @@ import toast from 'react-hot-toast';
 While Acme HRMS implements functional workflows across Core HR, Payroll, Attendance, Recruitment, Assessments, Loan Origination, Sales, Branch Operations, and Android Field Tracking, **shipping to production in its current state exposes the organization to immediate data-breach, financial-fraud, and availability risks**:
 
 1. **Unacceptable Data Breach Surface:** External candidates or unprivileged employees can exploit empty `AuthMiddleware()` routes ([SEC-009](#issue-id-sec-009)) and missing object/branch IDOR checks ([SEC-011](#issue-id-sec-011)) to export company-wide employee salaries and alter financial loan/branch records. Public storage proxies ([SEC-003](#issue-id-sec-003)) and overly broad Supabase RLS + unauthenticated `send-email` ([SEC-001](#issue-id-sec-001), [SEC-002](#issue-id-sec-002)) further compound external exposure.
-2. **Broken Authentication & Fail-Open Security Controls:** Complete TOTP MFA bypass on email OTP ([SEC-008](#issue-id-sec-008)), hardcoded client maintenance unlock `'AcmeDev@2026'` ([SEC-020](#issue-id-sec-020)), 10-year non-revocable JWTs ([SEC-012](#issue-id-sec-012)), unencrypted `localStorage` PII persistence ([SEC-021](#issue-id-sec-021)), and disabled TLS verification (`CURLOPT_SSL_VERIFYPEER => false`) while streaming salary/PAN context to Gemini ([SEC-004](#issue-id-sec-004)) violate enterprise security baselines.
+2. **Broken Authentication & Fail-Open Security Controls:** Complete TOTP MFA bypass on email OTP ([SEC-008](#issue-id-sec-008)), hardcoded client maintenance unlock `'[retired credential redacted]'` ([SEC-020](#issue-id-sec-020)), 10-year non-revocable JWTs ([SEC-012](#issue-id-sec-012)), unencrypted `localStorage` PII persistence ([SEC-021](#issue-id-sec-021)), and disabled TLS verification (`CURLOPT_SSL_VERIFYPEER => false`) while streaming salary/PAN context to Gemini ([SEC-004](#issue-id-sec-004)) violate enterprise security baselines.
 3. **Lack of Quality Gates, Scalability Ceilings & Runtime React Crashes:** `0` automated tests, `0` CI pipelines, `757` ESLint violations in `src/` (including conditional React hooks and undefined `toast` crashes), `4.62 MB` single-bundle blocking mobile loads, tripled `68.97 MB` APKs, unpooled Postgres connections, and `::uuid` cast errors prevent reliable enterprise scaling.
 
 **Release Gate Recommendation:** Block general production rollout and new onboarding until all **7 Critical** (`SEC-001`, `SEC-002`, `SEC-008`, `SEC-009`, `SEC-010`, `SEC-011`, `SEC-020`) and **Phase B High-priority** security & DB fixes are patched, secret material/credentials tracked or leaked in Git/clients are rotated, baseline automated authorization/API tests pass in CI, and staging `EXPLAIN ANALYZE` + load verification confirm stability under target user concurrency.
