@@ -57,6 +57,12 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     $address = $data['address'] ?? null;
     $photoUrl = $data['photo'] ?? null;
 
+    // Retired native clients must not submit automatic GPS punches.
+    if (is_string($photoUrl) && strcasecmp(trim($photoUrl), 'Tracker') === 0) {
+        $response->getBody()->write(json_encode(['error' => 'Automatic background tracking is no longer supported.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(410);
+    }
+
     // If no photo provided (web attendance), store descriptive text label
     if (empty($photoUrl)) {
         if ($action === 'check-in') {
@@ -187,15 +193,6 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             }
             if ($record['checkOut']) {
                 throw new Exception('Cannot punch after checking out.');
-            }
-
-            // Automatic Day-End validation for background tracker
-            // Tracks from check-in to check-out. If no checkout, stops at midnight IST.
-            if ($photoUrl === 'Tracker') {
-                // Stop if the attendance date is not today (past midnight Kolkata time)
-                if ($record['date'] !== $today) {
-                    throw new Exception('Day has ended. Automatic tracking stopped.');
-                }
             }
 
             // Record intermediate punch

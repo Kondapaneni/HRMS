@@ -101,7 +101,7 @@ $app->add(new \App\Middleware\GzipMiddleware());
 $app->add(function (Request $request, $handler) {
     $response = $handler->handle($request);
     
-    // Ensure origin matches configured FRONTEND_URL or native mobile/local environments
+    // Ensure origin matches configured FRONTEND_URL or local browser environments
     $configuredFrontend = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
     $origin = $request->getHeaderLine('Origin');
     
@@ -111,14 +111,12 @@ $app->add(function (Request $request, $handler) {
             $configuredFrontend,
             'https://localhost',
             'http://localhost',
-            'capacitor://localhost',
             'http://localhost:5173',
             'http://localhost:3000'
         ];
         
         if (
             in_array($origin, $allowedOrigins) || 
-            str_starts_with($origin, 'capacitor://') || 
             str_starts_with($origin, 'http://localhost:') || 
             str_starts_with($origin, 'https://localhost:')
         ) {
@@ -472,18 +470,16 @@ $app->get('/api/news', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();
     
-    $stmt = $conn->query('SELECT news_headlines, maintenance_mode, maintenance_message, tracking_interval_minutes FROM global_settings ORDER BY id ASC LIMIT 1');
+    $stmt = $conn->query('SELECT news_headlines, maintenance_mode, maintenance_message FROM global_settings ORDER BY id ASC LIMIT 1');
     $settings = $stmt->fetch(PDO::FETCH_ASSOC);
     $headlines = isset($settings['news_headlines']) ? json_decode($settings['news_headlines'], true) : [];
     $maintenanceMode = isset($settings['maintenance_mode']) && $settings['maintenance_mode'] ? true : false;
     $maintenanceMessage = $settings['maintenance_message'] ?? '';
-    $trackingIntervalMinutes = isset($settings['tracking_interval_minutes']) ? (int)$settings['tracking_interval_minutes'] : 15;
     
     $response->getBody()->write(json_encode([
         'news_headlines' => $headlines,
         'maintenance_mode' => $maintenanceMode,
-        'maintenance_message' => $maintenanceMessage,
-        'tracking_interval_minutes' => $trackingIntervalMinutes
+        'maintenance_message' => $maintenanceMessage
     ]));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 });

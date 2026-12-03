@@ -29,7 +29,6 @@ const AdminSettings = () => {
 
   const [settings, setSettings] = useState({
     sessionTimeout: '30',
-    trackingIntervalMinutes: 15,
     loginRateLimitAttempts: 5,
     loginRateLimitWindow: 15,
     forgotPasswordRateLimitAttempts: 3,
@@ -53,7 +52,6 @@ const AdminSettings = () => {
     if (fetchedSettings && fetchedSettings.session_timeout) {
       setSettings({
         sessionTimeout: fetchedSettings.session_timeout === 'never' ? '1440' : (fetchedSettings.session_timeout || '30'),
-        trackingIntervalMinutes: fetchedSettings.tracking_interval_minutes ? Number(fetchedSettings.tracking_interval_minutes) : 15,
         loginRateLimitAttempts: fetchedSettings.login_rate_limit_attempts || 5,
         loginRateLimitWindow: fetchedSettings.login_rate_limit_window || 15,
         forgotPasswordRateLimitAttempts: fetchedSettings.forgot_password_rate_limit_attempts || 3,
@@ -110,7 +108,6 @@ const AdminSettings = () => {
     e.preventDefault();
     updateSettingsMutation.mutate({
       session_timeout: settings.sessionTimeout,
-      tracking_interval_minutes: Number(settings.trackingIntervalMinutes) || 15,
       login_rate_limit_attempts: settings.loginRateLimitAttempts,
       login_rate_limit_window: settings.loginRateLimitWindow,
       forgot_password_rate_limit_attempts: settings.forgotPasswordRateLimitAttempts,
@@ -148,7 +145,7 @@ const AdminSettings = () => {
       </div>
 
       {/* KPI Stats Cards */}
-      <div className="grid gap-[14px] grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-[14px] grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard 
           title="Session expiry" 
           value={`${settings.sessionTimeout}m`} 
@@ -166,12 +163,6 @@ const AdminSettings = () => {
           value={settings.newsHeadlines.filter(h => h.trim()).length} 
           subtitle="Active dashboard notices" 
           icon={Megaphone} 
-        />
-        <StatCard 
-          title="Tracking interval" 
-          value={`${settings.trackingIntervalMinutes || 15}m`} 
-          subtitle="Background GPS interval" 
-          icon={MapPin} 
         />
       </div>
 
@@ -219,46 +210,6 @@ const AdminSettings = () => {
 
           {/* Card: Administrator Two-Factor Authentication */}
           <MfaSecurityCard />
-
-          {/* Card: Mobile Attendance & Background Location Tracking */}
-          <div className="bg-[var(--surface)] rounded-[24px] p-6 space-y-4">
-            <div className="flex items-center gap-3 pb-3 border-b border-[var(--line)]">
-              <div className="w-9 h-9 rounded-[14px] bg-[var(--brand-tint)] text-[var(--brand-deep)] flex items-center justify-center shrink-0">
-                <MapPin className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-[15px] font-medium text-[var(--text)]">Mobile attendance & location tracking</h3>
-                <p className="text-[13px] text-[var(--muted)]">Configure dynamic punch interval for the native Android background tracking service</p>
-              </div>
-            </div>
-
-            <div className="space-y-4 pt-1">
-              <div className="max-w-md">
-                <label className="block text-[13px] font-medium text-[var(--muted)] mb-1.5">
-                  Background location tracking interval
-                </label>
-                <select
-                  name="trackingIntervalMinutes"
-                  value={settings.trackingIntervalMinutes}
-                  onChange={handleChange}
-                  className="w-full h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 rounded-[12px] text-[13px] font-medium text-[var(--text)] outline-none cursor-pointer"
-                >
-                  <option value="2">2 minutes (Testing / high frequency)</option>
-                  <option value="5">5 minutes (Frequent updates)</option>
-                  <option value="10">10 minutes (Balanced)</option>
-                  <option value="15">15 minutes (Recommended - battery friendly)</option>
-                  <option value="30">30 minutes (Extended battery saver)</option>
-                  <option value="60">60 minutes (Hourly interval)</option>
-                </select>
-                <div className="flex items-start gap-2.5 mt-3 p-3 rounded-[14px] bg-[var(--brand-tint)]">
-                  <Sparkles className="w-4 h-4 text-[var(--brand-deep)] shrink-0 mt-0.5" />
-                  <p className="text-[12px] text-[var(--text-2)] leading-relaxed">
-                    <strong className="text-[var(--text)]">Over-the-air sync:</strong> Employee mobile apps automatically adjust their background tracking schedule without requiring any manual APK updates.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
 
           {/* Card 2: Application Maintenance Window */}
           <div className="bg-[var(--surface)] rounded-[24px] p-6 space-y-4">

@@ -274,12 +274,12 @@ const EmployeeMobileDashboard = () => {
         </div>
       </section>
 
-      {/* Attendance Tracker */}
+      {/* Attendance status */}
       <section className="bg-[var(--surface)] rounded-[24px] shadow-xs border border-[var(--line)] overflow-hidden relative z-20">
         <div className="px-6 pt-6 pb-4 border-b border-[var(--line)] flex justify-between items-start">
           <div>
             <h2 className="text-base font-semibold text-[var(--text)] tracking-tight leading-tight">
-              Attendance <span className="text-[var(--brand-deep)]">Tracker</span>
+              Attendance <span className="text-[var(--brand-deep)]">Status</span>
             </h2>
             <p className="text-[11px] font-medium text-[var(--muted)] mt-1 uppercase tracking-wider">Today's Check-In Status</p>
           </div>
