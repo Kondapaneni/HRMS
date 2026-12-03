@@ -3,6 +3,8 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'frontend/index.html'
+      - 'frontend/public/pwa-viewport.js'
       - 'frontend/src/App.jsx'
       - 'frontend/src/hooks/useViewportMode.js'
       - 'frontend/src/components/ui/BottomNav.jsx'

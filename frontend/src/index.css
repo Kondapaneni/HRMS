@@ -762,3 +762,19 @@ html[data-standalone-pwa] [data-app-shell] > main {
 @media print {
   .rotate-device-page { display: none !important; }
 }
+
+/* Standalone touch viewport: suppress page-level pinch and double-tap zoom,
+   not single-finger scrolling. No touch/gesture preventDefault listeners,
+   which could interfere with the rotation-touch recovery. */
+@media screen and (pointer: coarse) {
+  html[data-standalone-pwa],
+  html[data-standalone-pwa] body {
+    touch-action: pan-x pan-y;
+  }
+  /* iOS can auto-zoom a focused control when its rendered font is <16px.
+     Cover auth, internal forms, search, dialogs and the assistant composer.
+     Keep intentional font sizes above 16px; do not change desktop browsers. */
+  html[data-standalone-pwa] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]), textarea, select, [contenteditable="true"]) {
+    font-size: max(16px, 1em) !important;
+  }
+}

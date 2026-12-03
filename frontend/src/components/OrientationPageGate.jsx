@@ -15,12 +15,6 @@ export default function OrientationPageGate({ children }) {
 
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.toggleAttribute('data-standalone-pwa', standalone);
-    return () => root.removeAttribute('data-standalone-pwa');
-  }, [standalone]);
-
-  useLayoutEffect(() => {
-    const root = document.documentElement;
     root.toggleAttribute('data-rotation-blocked', blocked);
     if (blocked && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();

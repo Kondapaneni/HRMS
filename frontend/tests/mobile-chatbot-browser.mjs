@@ -98,6 +98,59 @@ async function checkPanel(page,mobile) {
   }),'Input not hit-testable');
   if(mobile) await page.locator('#main-scroll-container').waitFor({state:'hidden'});
 }
+async function checkZoomPolicy(page,standalone){
+  const actual=await page.locator('meta[name="viewport"]').getAttribute('content');
+  assert(actual.includes('width=device-width')&&actual.includes('initial-scale=1.0')&&actual.includes('viewport-fit=cover'));
+  for(const rule of ['minimum-scale=1.0','maximum-scale=1.0','user-scalable=no']){
+    assert.equal(actual.includes(rule),standalone,'Unexpected viewport policy: '+actual);
+  }
+  if(standalone){
+    const probe=await page.evaluate(()=>{
+      const sample=document.createElement('div');
+      sample.innerHTML='<input style="font-size:12px"><textarea style="font-size:12px"></textarea><select style="font-size:12px"><option>Example</option></select><div contenteditable="true" style="font-size:12px">Editor</div>';
+      document.body.append(sample);
+      const sizes=[...sample.children].map(el=>parseFloat(getComputedStyle(el).fontSize));
+      const touch=getComputedStyle(document.body).touchAction;
+      sample.remove();
+      return {sizes,touch};
+    });
+    assert(probe.sizes.every(size=>size>=16),'Small editable control may trigger iOS focus zoom: '+JSON.stringify(probe));
+    assert(probe.touch.includes('pan-x')&&probe.touch.includes('pan-y')&&!probe.touch.includes('pinch-zoom'),'Unexpected touch-action: '+probe.touch);
+  }
+}
+async function standaloneAuthZoom(engine,browser){
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block'});
+  await context.addInitScript(()=>Object.defineProperty(navigator,'standalone',{configurable:true,value:true}));
+  const page=await context.newPage();
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==BASE)return route.abort();
+    if(url.pathname.startsWith('/api/'))return route.fulfill({status:401,json:{error:'Not authenticated'}});
+    return route.continue();
+  });
+  try {
+    for(const route of ['/','/login','/forgot-password','/reset-password?token=test-only','/candidate/login']){
+      await page.goto(BASE+route,{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>document.documentElement.hasAttribute('data-standalone-pwa'));
+      await page.locator('.auth-screen').waitFor({state:'visible'});
+      await checkZoomPolicy(page,true);
+      const editable=page.locator('.auth-screen input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):visible').first();
+      if(await editable.count()){
+        assert(await editable.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16),'Auth field smaller than 16px: '+route);
+        await editable.tap();
+        assert(await editable.evaluate(el=>document.activeElement===el),'Auth field not focusable: '+route);
+      }
+      await page.setViewportSize({width:844,height:390});
+      await checkZoomPolicy(page,true);
+      await page.setViewportSize({width:390,height:844});
+      await checkZoomPolicy(page,true);
+      await page.locator('.auth-screen').waitFor({state:'visible'});
+    }
+    report(engine,'pwa-auth','390x844 / 844x390','standalone no-zoom policy across auth pages, focus sizing and rotation','passed');
+  }catch(e){report(engine,'pwa-auth','390x844','standalone auth viewport policy','failed',e);}
+  finally{await context.close();}
+}
+
 async function checkStandalone(page,enabled) {
   await page.waitForFunction(enabled=>document.documentElement.hasAttribute('data-standalone-pwa')===enabled,enabled);
   const state=await page.evaluate(()=>{
@@ -110,6 +163,7 @@ async function checkStandalone(page,enabled) {
   assert.equal(state.blocked,false);
   assert.equal(state.inert,false);
   assert.equal(state.oldOverlay,false);
+  await checkZoomPolicy(page,enabled);
 }
 async function standaloneLifecycle(engine,browser,size) {
   const s=await setup(browser,'employee',size,'no-preference',true,true);
@@ -326,6 +380,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
     }
     await rotationPage(engine,browser);
     await adminRestriction(engine,browser);
+    await standaloneAuthZoom(engine,browser);
     for(const size of [[320,568],[360,800],[390,844],[430,932],[768,1024],[1024,1366]]) await standaloneLifecycle(engine,browser,size);
   }finally{await browser.close();}
 }
