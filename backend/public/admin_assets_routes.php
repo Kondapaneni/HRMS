@@ -249,7 +249,7 @@ $app->get('/api/admin/assets/{id}/history', function (Request $request, Response
                 e.\"firstName\",
                 e.\"lastName\"
             FROM audit_logs al
-            LEFT JOIN employee e ON e.id = (al.new_values->>'assigned_to')::uuid
+            LEFT JOIN employee e ON e.id = CASE WHEN pg_input_is_valid(al.new_values->>'assigned_to', 'uuid') THEN CAST(al.new_values->>'assigned_to' AS uuid) END
             WHERE al.entity_type = 'assets' AND al.entity_id = ?
             ORDER BY al.timestamp DESC
         ";

@@ -37,6 +37,8 @@ jobs:
           trap 'rm -f backend/.env' EXIT
           docker build --tag hrms-validation .
           docker run --rm --entrypoint sh hrms-validation -c 'test ! -e /var/www/html/.env && test ! -e /var/www/html/composer.phar'
+      - name: Restore schema and verify native database operations in isolated PostgreSQL
+        run: bash scripts/phase07_database_ci.sh
   history-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15

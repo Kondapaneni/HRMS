@@ -305,10 +305,7 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
                 la.created_at, 
                 la.updated_at
             FROM public.loan_applications la
-            LEFT JOIN public.branches b ON (
-                la.branch = b.id::text OR 
-                (la.branch ~ \'^[0-9a-fA-F-]{36}$\' AND la.branch::uuid = b.id)
-            )
+            LEFT JOIN public.branches b ON b.id = CASE WHEN pg_input_is_valid(la.branch, \'uuid\') THEN CAST(la.branch AS uuid) END
             WHERE la.created_by = ? OR ? = \'admin\'
             ORDER BY la.created_at DESC
         ');
