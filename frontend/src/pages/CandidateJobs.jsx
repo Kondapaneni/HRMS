@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -411,15 +412,12 @@ const CandidateJobs = () => {
                     {/* Actions Column */}
                     <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0 lg:w-48 justify-center">
                       {job.description_pdf_url && (
-                        <a 
-                          href={job.description_pdf_url} 
-                          target="_blank" 
-                          rel="noreferrer"
+                        <button type="button" onClick={() => downloadJobDescription(job.id)}
                           className="w-full flex items-center justify-center gap-1.5 h-10 px-4 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-alt)] text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)] transition-all shadow-xs"
                         >
                           <ExternalLink size={14} />
                           <span>View PDF Spec</span>
-                        </a>
+                        </button>
                       )}
 
                       {application ? (
@@ -513,16 +511,13 @@ const CandidateJobs = () => {
                 </div>
 
                 {selectedJob.description_pdf_url && (
-                  <a
-                    href={selectedJob.description_pdf_url}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button type="button" onClick={() => downloadJobDescription(selectedJob.id)}
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-deep)] hover:underline pt-1"
                   >
                     <FileText size={13} />
                     <span>View Full Role Specification (PDF)</span>
                     <ExternalLink size={11} />
-                  </a>
+                  </button>
                 )}
               </div>
 

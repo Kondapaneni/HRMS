@@ -76,6 +76,9 @@ namespace {
                 $this->result=['id'=>$d->other,'created_by'=>$d->owner,'assigned_to'=>$d->other];
             } elseif (str_contains($q,'FROM assessments WHERE id = ?')) {
                 $this->result=['id'=>$d->other,'assigned_employee_ids'=>json_encode([$d->owner])];
+            } elseif (str_contains($q,'SELECT description_pdf_url FROM public.jobs')) {
+                if ($d->role!=='admin' && !str_contains($q,"status='Published'")) throw new \RuntimeException('Unpublished job file exposed');
+                $this->result=false; // Simulate a missing or unpublished job.
             } elseif (preg_match('/^\s*(?:INSERT|UPDATE|DELETE)\b/i',$q)) {
                 $d->writes[]=$q;$this->affected=1;
             } else { throw new \RuntimeException('Unexpected SQL in route test: '.$q); }
@@ -93,7 +96,7 @@ namespace {
     $_ENV['JWT_SECRET']=str_repeat('test-only-policy-key-',5);
     $db=new PolicyPDO(); Database::$connection=$db;
     $app=AppFactory::create();
-    foreach (['admin_reports_routes','admin_performance_routes','admin_employees_routes','origination_loans_application_routes','branch_operations_application_routes','origination_activities_routes','employee_assessments_routes','admin_chatbot_routes','employee_training_routes'] as $file) {
+    foreach (['admin_reports_routes','admin_performance_routes','admin_employees_routes','origination_loans_application_routes','branch_operations_application_routes','origination_activities_routes','employee_assessments_routes','admin_chatbot_routes','employee_training_routes','admin_recruitment_routes','candidate_recruitment_routes'] as $file) {
         require __DIR__.'/../public/'.$file.'.php';
     }
     function callApi($app,PolicyPDO $db,string $method,string $path,array $body=[],bool $authenticated=true): int {
@@ -146,6 +149,9 @@ namespace {
     $db->features=['canLoanOrigination'=>true,'canBranchOperations'=>true];
     check(callApi($app,$db,'GET','/api/loans/applications')===403,'candidate cannot access finance features');
     check(callApi($app,$db,'GET','/api/employee/training/videos')===403,'candidate cannot access employee training');
+    check(callApi($app,$db,'GET','/api/admin/jobs/'.$id.'/description',[],false)===401,'job document requires authentication');
+    check(callApi($app,$db,'GET','/api/admin/jobs/'.$id.'/description')===403,'candidate cannot use admin job document route');
+    check(callApi($app,$db,'GET','/api/candidate/jobs/'.$id.'/description')===404,'candidate cannot download missing or unpublished job document');
     check(!$db->tx,'denied routes close transactions');
     // The delete predicate is executed, but the fake database returns zero matching rows.
     check($db->writes===['scoped-delete'],'denied requests performed no unscoped writes');

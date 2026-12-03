@@ -41,3 +41,15 @@ ob_start();imagepng($im);$png=ob_get_clean();imagedestroy($im);
 check($ext==='webp' && (new finfo(FILEINFO_MIME_TYPE))->buffer($clean)==='image/webp','image re-encoded as WebP');
 check(!str_contains($clean,'TEST_TRAILING_METADATA'),'appended image data stripped');
 echo "Private media regression suite passed\n";
+
+use App\Utils\JobDescriptionFiles;
+check(PrivateMedia::mime('job_descriptions',$prefix.'.pdf')==='application/pdf','job description PDF key allowed');
+check(PrivateMedia::mime('job_descriptions',$prefix.'.webp')===null,'job description image key denied');
+check(rejectsMedia('job_descriptions',$png),'job description image payload denied');
+check(rejectsMedia('job_descriptions','<html>fake PDF</html>'),'job description fake PDF denied');
+[$jd,$jdExt]=PrivateMedia::sanitize('job_descriptions',"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+check($jdExt==='pdf','valid job description PDF allowed');
+$job=['id'=>$owner,'description_pdf_url'=>$prefix.'.pdf'];
+check(JobDescriptionFiles::present($job,true)['description_pdf_url']==='/api/admin/jobs/'.$owner.'/description','admin job link contains record ID, not storage key');
+check(JobDescriptionFiles::present($job,false)['description_pdf_url']==='/api/candidate/jobs/'.$owner.'/description','candidate job link contains record ID, not storage key');
+check(JobDescriptionFiles::present(['id'=>$owner,'description_pdf_url'=>'https://example.invalid/file.pdf'],false)['description_pdf_url']===null,'arbitrary job file URL denied');

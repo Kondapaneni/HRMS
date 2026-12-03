@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 
 const CandidateMobileJobs = ({ 
   jobs, appliedJobs, departments, jobTypes, 
@@ -212,15 +213,12 @@ const CandidateMobileJobs = ({
                 {/* Action Buttons */}
                 <div className="pt-2 border-t border-[var(--line)] flex items-center gap-2">
                   {job.description_pdf_url && (
-                    <a 
-                      href={job.description_pdf_url} 
-                      target="_blank" 
-                      rel="noreferrer"
+                    <button type="button" onClick={() => downloadJobDescription(job.id)}
                       className="flex-1 h-10 rounded-full border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-alt)] text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)] flex items-center justify-center gap-1.5 transition-all"
                     >
                       <ExternalLink size={13} />
                       <span>PDF Spec</span>
-                    </a>
+                    </button>
                   )}
 
                   {application ? (

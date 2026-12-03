@@ -12,8 +12,9 @@ final class PrivateMedia
 
     public static function mime(string $bucket,string $key): ?string
     {
-        if (!in_array($bucket,['holidays','expenses','attendance'],true) ||
+        if (!in_array($bucket,['holidays','expenses','attendance','job_descriptions'],true) ||
             !preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{48}\.(jpg|png|webp|pdf)\z/',$key,$m)) return null;
+        if ($bucket==='job_descriptions') return $m[1]==='pdf'?self::TYPES['pdf']:null;
         return $bucket!=='expenses'&&$m[1]==='pdf'?null:self::TYPES[$m[1]];
     }
     public static function owned(string $bucket,string $key,string $owner): bool
@@ -24,7 +25,7 @@ final class PrivateMedia
     {
         if (strlen($bytes)<1 || strlen($bytes)>self::LIMIT) throw new \InvalidArgumentException('File must be at most 5 MiB.');
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
-        if ($mime==='application/pdf' && $bucket==='expenses') {
+        if ($mime==='application/pdf' && in_array($bucket,['expenses','job_descriptions'],true)) {
             if (!CandidateFileStorage::validPdf($bytes)) throw new \InvalidArgumentException('Invalid PDF.');
             return [$bytes,'pdf'];
         }

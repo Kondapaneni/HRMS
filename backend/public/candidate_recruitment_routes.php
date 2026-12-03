@@ -4,6 +4,7 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Utils\JobDescriptionFiles;
 
 // Get Candidate Profile
 /** @var \Slim\App $app */
@@ -254,7 +255,7 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
         $stmt->bindValue($paramIndex++, $limit, PDO::PARAM_INT);
         $stmt->bindValue($paramIndex, $offset, PDO::PARAM_INT);
         $stmt->execute();
-        $jobs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $jobs = array_map(static fn(array $job) => JobDescriptionFiles::present($job,false),$stmt->fetchAll(PDO::FETCH_ASSOC));
 
         $stmtCount = $conn->prepare("SELECT COUNT(*) FROM jobs {$where}");
         $paramIndex = 1;
@@ -274,6 +275,15 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
+
+$app->get('/api/candidate/jobs/{id}/description', function (Request $request, Response $response, $args) {
+    try {
+        return JobDescriptionFiles::download((new Database())->getConnection(),$response,(string)$args['id'],false);
+    } catch (\Throwable $e) {
+        error_log('Private job description retrieval failed');
+        return $response->withStatus(503)->withHeader('Cache-Control','no-store');
+    }
+})->add(new AuthMiddleware(['candidate','employee']));
 
 // Get Candidate Applications
 $app->get('/api/candidate/applications', function (Request $request, Response $response, $args) {

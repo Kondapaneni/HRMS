@@ -887,9 +887,7 @@ $app->get('/Resume/{filename:.+}', function (Request $request, Response $respons
 
 // Job Description proxy route for clean URLs
 $app->get('/Job-Description/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/job_descriptions/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'attachment');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Offer Letter proxy route for clean URLs

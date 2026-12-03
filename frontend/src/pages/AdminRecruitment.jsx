@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
+import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 
 import { 
   Briefcase, 
@@ -139,23 +140,13 @@ const AdminRecruitment = () => {
 
   const createJobMutation = useMutation({
     mutationFn: async () => {
-      let description_pdf_url = null;
-      if (jobFile) {
-        const fileExt = jobFile.name.split('.').pop();
-        const safeTitle = jobFormData.title ? jobFormData.title.trim().replace(/\s+/g, '-') : 'Job';
-        const fileName = `${safeTitle}-Job-Description-${Date.now()}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage.from('job_descriptions').upload(fileName, jobFile);
-        if (uploadError) throw uploadError;
-        
-        description_pdf_url = window.location.origin + "/Job-Description/" + fileName;
-      }
-
-      const jobDataToInsert = { ...jobFormData, description_pdf_url, status: submitStatus };
-      if (!jobDataToInsert.deadline) {
-        delete jobDataToInsert.deadline;
-      }
-
-      await api.post('/admin/jobs', jobDataToInsert);
+      if (jobFile && (jobFile.size > 5 * 1024 * 1024 || jobFile.size === 0)) throw new Error('Upload a PDF of at most 5 MiB.');
+      const form = new FormData();
+      Object.entries({ ...jobFormData, status: submitStatus }).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) form.append(key, String(value));
+      });
+      if (jobFile) form.append('description_file', jobFile);
+      await api.post('/admin/jobs', form, { headers: { 'Content-Type': 'multipart/form-data' } });
       return submitStatus;
     },
     onSuccess: (status) => {
@@ -637,15 +628,12 @@ const AdminRecruitment = () => {
                       </Button>
                     )}
                     {job.description_pdf_url && (
-                      <a 
-                        href={job.description_pdf_url} 
-                        target="_blank" 
-                        rel="noreferrer"
+                      <button type="button" onClick={() => downloadJobDescription(job.id, true)}
                         className="w-8 h-8 rounded-full bg-[var(--surface-alt)] hover:bg-[var(--line)] text-[var(--muted)] flex items-center justify-center transition-colors"
                         title="Download JD document"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>

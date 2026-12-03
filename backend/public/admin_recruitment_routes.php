@@ -4,6 +4,8 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Utils\PrivateMedia;
+use App\Utils\JobDescriptionFiles;
 
 // Get all candidate users
 /** @var \Slim\App $app */
@@ -124,6 +126,7 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
         foreach ($jobs as &$job) {
             $job['applications'] = [['count' => (int)$job['applications_count']]];
             unset($job['applications_count']);
+            $job = JobDescriptionFiles::present($job, true);
         }
         unset($job);
 
@@ -148,12 +151,22 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
 
 // Create a new job
 $app->post('/api/admin/jobs', function (Request $request, Response $response, $args) {
-    $data = $request->getParsedBody();
+    $data = $request->getParsedBody() ?? [];
+    $file = $request->getUploadedFiles()['description_file'] ?? null;
+    if (!is_array($data) || !is_string($data['title'] ?? null) || trim($data['title']) === '' ||
+        !empty($data['description_pdf_url']) || ($file !== null && !$file instanceof \Psr\Http\Message\UploadedFileInterface)) {
+        $response->getBody()->write(json_encode(['error'=>'Provide a title and an optional PDF attachment, not a file URL.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
+    $key = null;
     
     $db = new Database();
     $conn = $db->getConnection();
     
     try {
+        if ($file !== null) {
+            $key = PrivateMedia::upload($conn,'job_descriptions',(string)$request->getAttribute('user')->id,$file);
+        }
         $stmtInsert = $conn->prepare('
             INSERT INTO jobs (
                 title, department, location, type, status, description, 
@@ -182,16 +195,30 @@ $app->post('/api/admin/jobs', function (Request $request, Response $response, $a
             $data['skills'] ?? null,
             $data['qualification'] ?? null,
             $deadline,
-            $data['description_pdf_url'] ?? null
+            $key
         ]);
         
         $newJob = $stmtInsert->fetch(PDO::FETCH_ASSOC);
 
-        $response->getBody()->write(json_encode(['message' => 'Job created', 'job' => $newJob]));
+        $response->getBody()->write(json_encode(['message' => 'Job created', 'job' => JobDescriptionFiles::present($newJob,true)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-    } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+    } catch (\InvalidArgumentException $e) {
+        $response->getBody()->write(json_encode(['error'=>'Upload a valid PDF of at most 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        // An uncertain database write must not delete an attached document. Scoped orphan cleanup handles unused keys.
+        error_log('Job creation or private description storage failed');
+        $response->getBody()->write(json_encode(['error'=>'Unable to create job. Please try again.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(503);
+    }
+})->add(new AuthMiddleware(['admin'], 'recruitment'));
+
+$app->get('/api/admin/jobs/{id}/description', function (Request $request, Response $response, $args) {
+    try {
+        return JobDescriptionFiles::download((new Database())->getConnection(),$response,(string)$args['id'],true);
+    } catch (\Throwable $e) {
+        error_log('Private job description retrieval failed');
+        return $response->withStatus(503)->withHeader('Cache-Control','no-store');
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
