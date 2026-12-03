@@ -32,4 +32,45 @@ BEGIN
  RAISE NOTICE 'Phase 07 schema and employee UUID relationship checks passed';
 END
 $test$;
+
+-- Loan integrity: valid parent references, explicit deletion ordering, legacy compatibility.
+DO $loan$
+DECLARE l uuid:='30000000-0000-4000-8000-000000000001'; a uuid:='40000000-0000-4000-8000-000000000001'; missing uuid:='50000000-0000-4000-8000-000000000001';
+BEGIN
+ INSERT INTO public.loan_leads(id,name) VALUES(l,'CI fixture');
+ INSERT INTO public.loan_applications(id,lead_id) VALUES(a,l::text);
+ INSERT INTO public.loan_documents(application_id,slot_key,url) VALUES(a::text,'applicant_photo',a::text||'/'||repeat('a',48)||'.webp');
+ IF NOT EXISTS(SELECT 1 FROM public.loan_documents WHERE application_uuid=a) THEN RAISE EXCEPTION 'Generated document reference missing'; END IF;
+ BEGIN
+  INSERT INTO public.loan_applications(lead_id) VALUES(missing::text);
+  RAISE EXCEPTION 'Orphan lead accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+  DELETE FROM public.loan_leads WHERE id=l;
+  RAISE EXCEPTION 'Referenced lead deleted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ BEGIN
+  INSERT INTO public.loan_documents(application_id,slot_key,url) VALUES(missing::text,'applicant_photo',missing::text||'/'||repeat('a',48)||'.webp');
+  SET CONSTRAINTS loan_documents_application_uuid_fk IMMEDIATE;
+  RAISE EXCEPTION 'Orphan loan document accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL;
+ END;
+ SET CONSTRAINTS loan_documents_application_uuid_fk DEFERRED;
+ DELETE FROM public.loan_documents WHERE application_uuid=a;
+ DELETE FROM public.loan_applications WHERE id=a;
+ SET CONSTRAINTS loan_documents_application_uuid_fk IMMEDIATE;
+ -- Existing main's parent-first transaction remains supported until deployment.
+ INSERT INTO public.loan_applications(id,lead_id) VALUES(a,l::text);
+ INSERT INTO public.loan_documents(application_id,slot_key,url) VALUES(a::text,'applicant_photo',a::text||'/'||repeat('a',48)||'.webp');
+ SET CONSTRAINTS loan_documents_application_uuid_fk DEFERRED;
+ DELETE FROM public.loan_applications WHERE id=a;
+ DELETE FROM public.loan_documents WHERE application_id=a::text;
+ SET CONSTRAINTS loan_documents_application_uuid_fk IMMEDIATE;
+ DELETE FROM public.loan_leads WHERE id=l;
+ RAISE NOTICE 'Loan integrity and both deletion orders passed';
+END
+$loan$;
+
 ROLLBACK;

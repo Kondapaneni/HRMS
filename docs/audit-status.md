@@ -29,8 +29,8 @@ Original report: AUDIT_REPORT.md at 8136ba4b842a3bea378db9537fe6249430cf3cd8. Ph
 | SEC-014 | Geofence validation | 06 |
 | SEC-015 | Arbitrary email HTML | 06 |
 | SEC-016 | Private Google key exposure | 05 (new key restrictions and Render save confirmed by user; old key revocation outstanding) |
-| SEC-018 | Database configuration | 07 |
-| SEC-019 | Database integrity | 07 |
+| SEC-018 | Database configuration | 07 (implemented on PR #138; latest CI and merge pending) |
+| SEC-019 | Database integrity | 07 (implemented on PR #138; latest CI and merge pending) |
 | SEC-020 | Maintenance bypass | 05 (changes staged; CI pending) |
 | SEC-021 | Browser session and sensitive caching | 06 |
 | SEC-022 | XSS sinks | 06 |
@@ -39,13 +39,13 @@ Original report: AUDIT_REPORT.md at 8136ba4b842a3bea378db9537fe6249430cf3cd8. Ph
 | PERF-003 | Query caching | 08 |
 | PERF-004 | Polling and artificial delay | 08 |
 | PERF-006 | Query projection / pagination | 08 |
-| PERF-007 | Indexes / UUID conversions | 07 |
+| PERF-007 | Indexes / UUID conversions | 07 (implemented on PR #138; latest CI and merge pending) |
 | PERF-008 | Connection / resource optimization | 08 |
 | QUAL-001 | Frontend lint and runtime errors | 09 |
 | QUAL-003 | Backend architecture | 09 |
 | QUAL-004 | Fabricated KPIs | 09 |
 | QUAL-005 | Date / service worker issues | 09 |
-| QUAL-006 | Schema baseline | 07 |
+| QUAL-006 | Schema baseline | 07 (implemented on PR #138; latest CI and merge pending) |
 | QUAL-007 | PII masking | 06 |
 
 ## Not verified (1)
