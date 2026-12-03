@@ -504,7 +504,7 @@ body.hide-mobile-nav [data-mobile-nav] {
   nav,
   .mobile-bottom-nav,
   [data-mobile-nav],
-  .orientation-warning,
+  .rotate-device-page,
   .no-print,
   .print\:hidden,
   button,
@@ -675,4 +675,44 @@ video::-webkit-media-controls-overlay-play-button {
 }
 @media (prefers-reduced-motion: reduce) {
   .employee-chat-panel *, [data-mobile-chat-launcher], [data-desktop-chat-launcher] { animation: none !important; transition: none !important; }
+}
+
+/* Mutually exclusive pages, in normal document flow. No fixed warning layer,
+   z-index, transition, global pointer-event toggle, or orientation JS timer. */
+.orientation-page-gate,
+.orientation-workspace { display: contents; }
+.rotate-device-page { display: none; }
+@media screen and (orientation: landscape) and (max-width: 1024px) {
+  [data-rotation-guard="enabled"] > .orientation-workspace { display: none; }
+  [data-rotation-guard="enabled"] > .rotate-device-page {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: auto;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    background: var(--bg);
+    color: var(--text);
+  }
+  /* Existing dialogs using document.body portals sit outside the workspace
+     DOM subtree. Hide those body siblings only while this page is selected,
+     so an open dialog cannot cover the rotation screen or capture a tap. */
+  body:has(#root [data-rotation-guard="enabled"]) > :not(#root):not(script):not(style):not(link) {
+    display: none !important;
+  }
+}
+.rotate-device-content {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: min(100%, 520px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
 }

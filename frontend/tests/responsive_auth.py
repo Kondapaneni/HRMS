@@ -146,6 +146,7 @@ with sync_playwright() as pw:
         page.set_viewport_size({'width':844,'height':390})
         expect(page.locator('.auth-screen')).to_be_visible()
         assert page.locator('.orientation-warning').count()==0
+        assert page.locator('.rotate-device-page').count()==0
         assert geometry(page)['y']<=1,geometry(page)
         results.append({'viewport':'reduced motion / rotation','result':'passed'})
     except Exception as e:

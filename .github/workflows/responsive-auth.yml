@@ -41,7 +41,7 @@ jobs:
           npm run lint > responsive-results/lint.txt 2>&1 || echo "::warning::Repository lint reported failures; inspect the lint artifact."
       - name: Require clean lint in changed authentication components
         working-directory: frontend
-        run: npx --no-install eslint --max-warnings=0 src/components/AuthLayout.jsx src/components/AuthSideCarousel.jsx src/components/LandscapeOverlay.jsx src/pages/Login.jsx src/pages/CandidateActivate.jsx src/pages/CandidateLogin.jsx src/pages/ChangePassword.jsx src/pages/ForgotPassword.jsx src/pages/ResetPassword.jsx
+        run: npx --no-install eslint --max-warnings=0 src/components/AuthLayout.jsx src/components/AuthSideCarousel.jsx src/components/OrientationPageGate.jsx src/pages/RotateDevice.jsx src/pages/Login.jsx src/pages/CandidateActivate.jsx src/pages/CandidateLogin.jsx src/pages/ChangePassword.jsx src/pages/ForgotPassword.jsx src/pages/ResetPassword.jsx
       - name: Install browser test runner
         run: |
           pip install playwright==1.51.0

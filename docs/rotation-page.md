@@ -1,0 +1,5 @@
+# Rotation page
+
+The former fixed, blurred, animated LandscapeOverlay is deleted. OrientationPageGate renders a standalone, normal-flow RotateDevice page on non-auth routes at layout viewport width <=1024px and width > height (the pre-existing restriction). The workspace is display:none while the page is visible and display:contents otherwise. Mounted route state and effects are preserved; no navigation or timer is introduced. Direct body portal siblings are excluded only during the rotation screen via a scoped media query. Login and other previously exempt auth routes are unchanged. Admin's independent desktop-only restriction is unchanged.
+
+Browser tests check the absence of the former overlay, page hit-testing and viewport bounds, body portal hiding, real logout dialog restoration/cancellation, repeated rotation, navigation and theme touches, exact 1024px breakpoint, and both Chromium/WebKit. Test fixtures are local only. Device OS keyboard and native physical rotation must still be tested manually; this change does not prove the physical-device freeze's sole cause.

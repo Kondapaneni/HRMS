@@ -101,7 +101,7 @@ import NotFound from './pages/NotFound'
 import { Toaster } from 'react-hot-toast'
 import Offline from './pages/Offline'
 import UpdateOverlay from './components/UpdateOverlay'
-import LandscapeOverlay from './components/LandscapeOverlay'
+import OrientationPageGate from './components/OrientationPageGate'
 
 
 const queryClient = new QueryClient({
@@ -135,8 +135,8 @@ function App() {
         <AuthProvider>
           <ThemeProvider>
 
+            <OrientationPageGate>
             <UpdateOverlay />
-            <LandscapeOverlay />
             <Offline />
             <Toaster
             position="top-right"
@@ -374,6 +374,7 @@ function App() {
             {/* Catch-all 404 Route */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+            </OrientationPageGate>
           </ThemeProvider>
         </AuthProvider>
       </Router>
