@@ -1,0 +1,13 @@
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+ALTER TABLE public.attendance ADD CONSTRAINT attendance_employee_fk FOREIGN KEY ("employeeId") REFERENCES public.employee(id) ON DELETE RESTRICT;
+ALTER TABLE public.leaves ADD CONSTRAINT leaves_employee_fk FOREIGN KEY ("employeeId") REFERENCES public.employee(id) ON DELETE RESTRICT;
+ALTER TABLE public.leave_balances ADD CONSTRAINT leave_balances_employee_fk FOREIGN KEY ("employeeId") REFERENCES public.employee(id) ON DELETE RESTRICT;
+ALTER TABLE public.payslips ADD CONSTRAINT payslips_employee_fk FOREIGN KEY ("employeeId") REFERENCES public.employee(id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS attendance_date_employee_idx ON public.attendance (date, "employeeId");
+CREATE INDEX IF NOT EXISTS leaves_status_dates_idx ON public.leaves (status, "startDate", "endDate");
+CREATE INDEX IF NOT EXISTS payslips_period_employee_idx ON public.payslips (year, month, "employeeId");
+CREATE INDEX IF NOT EXISTS loan_leads_branch_created_idx ON public.loan_leads (branch, created_at DESC);
+CREATE INDEX IF NOT EXISTS loan_applications_branch_created_idx ON public.loan_applications (branch, created_at DESC);
+CREATE INDEX IF NOT EXISTS sale_leads_branch_created_idx ON public.sale_leads (branch, created_at DESC);
+CREATE INDEX IF NOT EXISTS origination_activities_creator_idx ON public.origination_activities (created_by);
