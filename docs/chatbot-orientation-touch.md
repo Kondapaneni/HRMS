@@ -10,3 +10,6 @@ Immediate removal of closed panels and suggestions, bounded visual viewport geom
 
 ## Validation
 GitHub Actions includes locked frontend build, scoped lint, existing security suites, built-app Chromium and WebKit touch matrix at 13 sizes and test-only AppShell integration. Keyboard metrics are simulated, not a native OS keyboard; physical device validation remains pending. CI results must be checked against the final head. No production fixtures or requests.
+
+## Browser input coverage correction
+Previous CI run 47183604958 passed 57/58 cases (all 52 viewport cases and four keyboard/request cases). The sole failure was Playwright's unsupported mouse.wheel in mobile WebKit. The mobile WebKit case still uses real touch taps and hit-testing before and after a real DOM scroll; native swipe is not available through the runner. A separate desktop WebKit context at 390x844 tests native wheel scrolling and subsequent touch taps. Chromium continues to use native CDP touch swipes. No scenarios removed, and a 59th case is added. Physical iOS swipe and real system keyboard behavior require device testing.

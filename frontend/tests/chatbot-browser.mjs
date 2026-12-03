@@ -20,8 +20,8 @@ const report = (engine, role, size, scenario, status, error) => {
   result.push(row); console.log(JSON.stringify(row));
 };
 
-async function setup(browser, role, size, reducedMotion='no-preference') {
-  const context = await browser.newContext({viewport:dimensions(size),hasTouch:true,isMobile:size[0]<=1024,deviceScaleFactor:1,reducedMotion,serviceWorkers:'block'});
+async function setup(browser, role, size, reducedMotion='no-preference', mobile=size[0]<=1024) {
+  const context = await browser.newContext({viewport:dimensions(size),hasTouch:true,isMobile:mobile,deviceScaleFactor:1,reducedMotion,serviceWorkers:'block'});
   const page = await context.newPage();
   let requestCount=0;
   let pending=null;
@@ -195,8 +195,9 @@ async function keyboardAndRequest(engine,browser,role){
   } catch(error) { report(engine,role,size.join('x'),'keyboard/request','failed',error); }
   finally{s.release();await s.context.close();}
 }
-async function shellDrawer(engine,browser){
-  const s=await setup(browser,'employee',[390,844]);
+async function shellDrawer(engine,browser,mobile=true){
+  const s=await setup(browser,'employee',[390,844],'no-preference',mobile);
+  const scrollMode=engine==='chromium'?'native touch swipe':mobile?'mobile WebKit DOM scroll (native swipe unavailable)':'desktop WebKit wheel';
   const {page}=s;
   let stage='fixture initialization';
   try{
@@ -217,8 +218,10 @@ async function shellDrawer(engine,browser){
     stage='shell touch recovery';
     const action=page.locator('[data-test="shell-action"]');
     await tap(action);assert.match(await action.innerText(),/Shell taps: 1/);
-    // Exercise actual browser scrolling; Chromium supports native CDP touch
-    // swipes, WebKit uses browser wheel input plus native touch taps.
+    // Chromium supports native CDP touch swipes. Mobile WebKit supports
+    // native touch taps, but Playwright cannot send swipes or wheel input there.
+    // Verify its real DOM scroll recovery, plus native wheel in a separate
+    // desktop WebKit context at the same dimensions. Do not report a swipe.
     stage='scroll recovery';
     const scroll=page.locator('#main-scroll-container');
     const box=await scroll.boundingBox();
@@ -228,7 +231,12 @@ async function shellDrawer(engine,browser){
       await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
       for(let i=1;i<=6;i++){await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-i*40}]});await page.waitForTimeout(30);}
       await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await client.detach();
-    }else{await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.wheel(0,350);}
+    }else if(mobile){
+      await scroll.evaluate(el=>el.scrollBy({top:350,behavior:'instant'}));
+    }else{
+      await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+      await page.mouse.wheel(0,350);
+    }
     await page.waitForFunction(()=>document.getElementById('main-scroll-container').scrollTop>30);
     // Momentum scrolling can legitimately consume a tap to stop the fling.
     // Require the scroll position to settle before testing a new activation.
@@ -249,16 +257,16 @@ async function shellDrawer(engine,browser){
     assert.equal(await composer(page,'employee').inputValue(),'Drawer draft');
     await tap(close(page,'employee'));
     assert.deepEqual(s.errors,[]);
-    report(engine,'employee','390x844','real AppShell test fixture: drawer, touch action, scroll, preserved draft','passed');
+    report(engine,'employee','390x844','real AppShell test fixture: drawer, touch action, '+scrollMode+', preserved draft','passed');
   }catch(error){
-    await page.screenshot({path:out+'/'+engine+'-drawer-failure.png'}).catch(()=>{});
-    report(engine,'employee','390x844','shell drawer: '+stage,'failed',error);
+    await page.screenshot({path:out+'/'+engine+(mobile?'-mobile':'-desktop')+'-drawer-failure.png'}).catch(()=>{});
+    report(engine,'employee','390x844','shell drawer ('+scrollMode+'): '+stage,'failed',error);
   }
   finally{s.release();await s.context.close();}
 }
 for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
   const browser=await type.launch();
-  try{await scenarioMatrix(engine,browser);await keyboardAndRequest(engine,browser,'employee');await keyboardAndRequest(engine,browser,'admin');await shellDrawer(engine,browser);}
+  try{await scenarioMatrix(engine,browser);await keyboardAndRequest(engine,browser,'employee');await keyboardAndRequest(engine,browser,'admin');await shellDrawer(engine,browser);if(engine==='webkit')await shellDrawer(engine,browser,false);}
   finally{await browser.close();}
 }
 await writeFile(out+'/results.json',JSON.stringify(result,null,2));
