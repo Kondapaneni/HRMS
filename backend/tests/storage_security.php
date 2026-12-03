@@ -25,7 +25,7 @@ check(PrivateMedia::mime('holidays',$prefix.'.webp')==='image/webp','holiday key
 check(PrivateMedia::mime('holidays',$prefix.'.pdf')===null,'holiday PDF denied');
 check(PrivateMedia::mime('expenses',$prefix.'.pdf')==='application/pdf','expense PDF allowed');
 check(!PrivateMedia::owned('expenses',$prefix.'.pdf','22222222-2222-4222-8222-222222222222'),'foreign expense key denied');
-check(PrivateMedia::mime('avatars',$prefix.'.webp')===null,'unimplemented bucket denied');
+check(PrivateMedia::mime('avatars',$prefix.'.webp')==='image/webp','avatar image allowed');
 check(PrivateMedia::mime('attendance',$prefix.'.webp')==='image/webp','attendance image key accepted');
 check(PrivateMedia::mime('attendance',$prefix.'.pdf')===null,'attendance PDF denied');
 check(PrivateMedia::mime('expenses',$owner.'/../file.pdf')===null,'media traversal denied');
@@ -95,3 +95,9 @@ check(PrivateMedia::mime('training_videos',$prefix.'.pdf')===null,'PDF denied as
 check(rejectsMedia('training_videos','<html>fake video</html>'),'fake video denied');
 check(TrainingFiles::present(['id'=>$owner,'video_url'=>$prefix.'.mp4'],false)['video_url']==='/api/employee/training/videos/'.$owner.'/file','employee video link is record scoped');
 check(TrainingFiles::present(['id'=>$owner,'video_url'=>'https://example.invalid/video.mp4'],true)['video_url']===null,'external video URL rejected');
+
+use App\Utils\AvatarFiles;
+check(PrivateMedia::mime('avatars',$prefix.'.pdf')===null,'avatar PDF denied');
+check(rejectsMedia('avatars','<svg></svg>'),'avatar SVG denied');
+check(AvatarFiles::path('employee',$owner,$prefix.'.webp')==='/api/media/avatars/employee/'.$owner.'/'.str_repeat('a',48),'avatar path tied to employee record and version');
+check(AvatarFiles::path('employee','22222222-2222-4222-8222-222222222222',$prefix.'.webp')===null,'foreign avatar owner denied');

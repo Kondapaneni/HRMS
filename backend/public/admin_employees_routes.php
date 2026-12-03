@@ -274,7 +274,7 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
         // Build dynamic update query
         $updateFields = [];
         $updateValues = [];
-        $allowedFields = ['firstName', 'lastName', 'email', 'phone', 'address', 'gender', 'maritalStatus', 'nationality', 'dateOfBirth', 'bloodGroup', 'workEmail', 'panNumber', 'department', 'position', 'branch', 'salary', 'employmentType', 'noticePeriod', 'shiftTime', 'workMode', 'weekOff', 'joinDate', 'managerId', 'avatar', 'emergencyContact', 'emergencyPhone'];
+        $allowedFields = ['firstName', 'lastName', 'email', 'phone', 'address', 'gender', 'maritalStatus', 'nationality', 'dateOfBirth', 'bloodGroup', 'workEmail', 'panNumber', 'department', 'position', 'branch', 'salary', 'employmentType', 'noticePeriod', 'shiftTime', 'workMode', 'weekOff', 'joinDate', 'managerId', 'emergencyContact', 'emergencyPhone'];
         
         foreach ($allowedFields as $field) {
             if (array_key_exists($field, $data)) {
@@ -331,6 +331,24 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['admin'], 'employees'));
+
+$app->post('/api/admin/employees/{id}/avatar', function (Request $request, Response $response, $args) {
+    $file=$request->getUploadedFiles()['avatar_file']??null;
+    if (!$file instanceof \Psr\Http\Message\UploadedFileInterface) return $response->withStatus(400);
+    try {
+        $conn=(new Database())->getConnection();
+        $owner=(string)$args['id'];
+        if ($owner===null) return $response->withStatus(404);
+        $path=\App\Utils\AvatarFiles::replace($conn,'employee',$owner,$file);
+        if ($path===null) return $response->withStatus(404);
+        $response->getBody()->write(json_encode(['avatar'=>$path,'message'=>'Profile photo updated']));
+        return $response->withHeader('Content-Type','application/json');
+    } catch (\InvalidArgumentException $e) {
+        $response->getBody()->write(json_encode(['error'=>'Use a valid JPG, PNG or WebP image up to 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {error_log('Avatar upload failed');return $response->withStatus(503);}
+
+})->add(new AuthMiddleware(['admin'],'employees'));
 
 // Update employee settings for admin
 $app->put('/api/admin/employees/{id}/settings', function (Request $request, Response $response, $args) {

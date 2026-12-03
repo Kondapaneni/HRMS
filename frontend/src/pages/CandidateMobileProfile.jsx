@@ -1,3 +1,4 @@
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { downloadResume } from '../utils/resumeFiles';
 import React from 'react';
 import { 
@@ -31,7 +32,7 @@ const CandidateMobileProfile = ({
             <label className="cursor-pointer block relative">
               <div className="w-16 h-16 rounded-[16px] bg-[var(--brand-tint)] border border-[var(--line)] shadow-xs overflow-hidden text-xl font-bold text-[var(--brand-deep)] flex items-center justify-center relative">
                 {formData.avatarUrl ? (
-                  <img src={formData.avatarUrl} alt="Candidate Profile" className="h-full w-full object-cover" />
+                  <PrivateAvatarImage src={formData.avatarUrl} alt="Candidate Profile" className="h-full w-full object-cover" />
                 ) : (
                   <span>{formData.firstName?.charAt(0) || 'C'}</span>
                 )}

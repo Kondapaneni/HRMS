@@ -12,7 +12,7 @@ import MfaSecurityCard from '../components/MfaSecurityCard';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
-import { supabase } from '../lib/supabase';
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
@@ -84,41 +84,18 @@ const EmployeeMobileProfile = () => {
     return new Date(val).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
   };
 
-  const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload an image file');
-      return;
-    }
-    try {
-      setIsUploading(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${employeeId || 'avatar'}-${Math.random()}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      if (avatar) {
-        const parts = avatar.split('/Avatar/');
-        if (parts.length > 1) {
-          const oldStoragePath = parts[1];
-          await supabase.storage.from('avatars').remove([oldStoragePath]);
-        }
-      }
-
-      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, file);
-      if (uploadError) throw uploadError;
-
-      const avatarUrl = window.location.origin + "/Avatar/" + fileName;
-      await api.post('/employee/profile/avatar', { avatar: avatarUrl });
-
-      toast.success('Profile photo updated successfully!');
-      queryClient.invalidateQueries(['employee', 'profile']);
-      if (fetchProfile) await fetchProfile();
-    } catch (error) {
-      toast.error(error.message || 'Error uploading image');
-    } finally {
-      setIsUploading(false);
-    }
+  const handleImageUpload=async(e)=>{
+    const file=e.target.files?.[0];e.target.value='';if(!file)return;
+    if(file.size<1||file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))return toast.error('Choose a JPG, PNG or WebP image up to 5 MB.');
+    setIsUploading(true);
+    try{
+      const form=new FormData();form.append('avatar_file',file);
+      const {data}=await api.post('/employee/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
+      queryClient.invalidateQueries({queryKey:['employee','profile']});
+      await fetchProfile();
+      toast.success('Profile picture updated successfully!');
+    }catch(error){toast.error(error.response?.data?.error||'Unable to upload profile photo.');}
+    finally{setIsUploading(false);}
   };
 
   const sections = [
@@ -167,7 +144,7 @@ const EmployeeMobileProfile = () => {
       <div className="flex items-center gap-3 p-3 bg-[var(--surface-alt)] rounded-[14px] border border-[var(--line)]">
         <div className="w-10 h-10 rounded-[12px] bg-[var(--brand-tint)] flex items-center justify-center shrink-0 overflow-hidden font-semibold text-[var(--brand-deep)] border border-[var(--brand)]/20 shadow-2xs">
           {employee.avatar ? (
-            <img src={employee.avatar} alt="Avatar" className="w-full h-full object-cover" />
+            <PrivateAvatarImage src={employee.avatar} alt="Avatar" className="w-full h-full object-cover" />
           ) : (
             <span className="text-xs">{initial}</span>
           )}
@@ -396,7 +373,7 @@ const EmployeeMobileProfile = () => {
           <div className="relative">
             <div className="w-20 h-20 rounded-[18px] border-2 border-[var(--line)] shadow-xs bg-[var(--surface-alt)] overflow-hidden flex items-center justify-center text-xl font-bold text-[var(--text)]">
               {avatar ? (
-                <img src={avatar} alt="Avatar" className="w-full h-full object-cover" />
+                <PrivateAvatarImage src={avatar} alt="Avatar" className="w-full h-full object-cover" />
               ) : (
                 <span>{initials}</span>
               )}

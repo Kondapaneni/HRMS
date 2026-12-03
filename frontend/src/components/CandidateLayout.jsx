@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { useLocation, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '../lib/supabase';
 import MaintenanceOverlay from './MaintenanceOverlay';
 import AppShell from './AppShell';
 import api from '../api/axios';
@@ -31,12 +30,8 @@ const CandidateLayout = () => {
   const { data: profileData } = useQuery({
     queryKey: ['candidate', 'profile', profile?.id],
     queryFn: async () => {
-      const { data } = await supabase
-        .from('candidate_profiles')
-        .select('avatar_url, documents_tab_seen_at')
-        .eq('user_id', profile.id)
-        .maybeSingle();
-      return data;
+      const { data } = await api.get('/candidate/profile');
+      return data?.profile || null;
     },
     enabled: !!profile?.id,
   });

@@ -19,7 +19,7 @@ $app->get('/api/candidate/profile', function (Request $request, Response $respon
     $conn = $db->getConnection();
     
     try {
-        $stmt = $conn->prepare('SELECT id, user_id, phone, address, current_title, experience, resume_url, avatar_url, created_at, updated_at FROM candidate_profiles WHERE user_id = ?');
+        $stmt = $conn->prepare('SELECT id, user_id, phone, address, current_title, experience, resume_url, avatar_url, documents_tab_seen_at, created_at, updated_at FROM candidate_profiles WHERE user_id = ?');
         $stmt->execute([$decodedToken->id]);
         $profile = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -39,9 +39,9 @@ $app->put('/api/candidate/profile', function (Request $request, Response $respon
     $data=$request->getParsedBody()??[];
     $conn=(new Database())->getConnection();
     try {
-        $stmt=$conn->prepare('INSERT INTO public.candidate_profiles (user_id,phone,address,current_title,experience,avatar_url) VALUES (?,?,?,?,?,?)
-            ON CONFLICT(user_id) DO UPDATE SET phone=EXCLUDED.phone,address=EXCLUDED.address,current_title=EXCLUDED.current_title,experience=EXCLUDED.experience,avatar_url=EXCLUDED.avatar_url,updated_at=now()');
-        $stmt->execute([$actor->id,$data['phone']??null,$data['address']??null,$data['currentTitle']??null,$data['experience']??null,$data['avatar']??null]);
+        $stmt=$conn->prepare('INSERT INTO public.candidate_profiles (user_id,phone,address,current_title,experience) VALUES (?,?,?,?,?)
+            ON CONFLICT(user_id) DO UPDATE SET phone=EXCLUDED.phone,address=EXCLUDED.address,current_title=EXCLUDED.current_title,experience=EXCLUDED.experience,updated_at=now()');
+        $stmt->execute([$actor->id,$data['phone']??null,$data['address']??null,$data['currentTitle']??null,$data['experience']??null]);
         $response->getBody()->write(json_encode(['message'=>'Profile updated successfully']));
         return $response->withHeader('Content-Type','application/json');
     } catch (\Throwable $e) {
@@ -49,6 +49,24 @@ $app->put('/api/candidate/profile', function (Request $request, Response $respon
         $response->getBody()->write(json_encode(['error'=>'Unable to update profile.']));
         return $response->withHeader('Content-Type','application/json')->withStatus(500);
     }
+})->add(new AuthMiddleware(['candidate','employee']));
+
+$app->post('/api/candidate/profile/avatar', function (Request $request, Response $response, $args) {
+    $file=$request->getUploadedFiles()['avatar_file']??null;
+    if (!$file instanceof \Psr\Http\Message\UploadedFileInterface) return $response->withStatus(400);
+    try {
+        $conn=(new Database())->getConnection();
+        $owner=(string)$request->getAttribute('user')->id;
+        if ($owner===null) return $response->withStatus(404);
+        $path=\App\Utils\AvatarFiles::replace($conn,'candidate',$owner,$file);
+        if ($path===null) return $response->withStatus(404);
+        $response->getBody()->write(json_encode(['avatar'=>$path,'message'=>'Profile photo updated']));
+        return $response->withHeader('Content-Type','application/json');
+    } catch (\InvalidArgumentException $e) {
+        $response->getBody()->write(json_encode(['error'=>'Use a valid JPG, PNG or WebP image up to 5 MiB.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {error_log('Avatar upload failed');return $response->withStatus(503);}
+
 })->add(new AuthMiddleware(['candidate','employee']));
 
 $app->post('/api/candidate/resumes', function (Request $request, Response $response, $args) {

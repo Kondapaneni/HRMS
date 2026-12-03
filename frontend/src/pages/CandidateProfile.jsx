@@ -16,13 +16,13 @@ import {
   ExternalLink
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { supabase } from '../lib/supabase';
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import api from '../api/axios';
 import { downloadResume } from '../utils/resumeFiles';
 import CandidateMobileProfile from './CandidateMobileProfile';
 
 const CandidateProfile = () => {
-  const { profile } = useAuth();
+  const { profile, fetchProfile } = useAuth();
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
@@ -74,8 +74,7 @@ const CandidateProfile = () => {
         phone: updatedData.phone,
         address: updatedData.address,
         currentTitle: updatedData.currentTitle,
-        experience: updatedData.experience,
-        avatar: updatedData.avatarUrl
+        experience: updatedData.experience
       });
     },
     onSuccess: () => {
@@ -140,48 +139,20 @@ const CandidateProfile = () => {
     } catch { toast.error('Unable to remove resume.'); }
   };
 
-  const handleAvatarUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload a valid image file');
-      return;
-    }
-
-    try {
-      setIsUploadingAvatar(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `candidate-${profile?.id || 'avatar'}-${Math.random()}.${fileExt}`;
-
-      if (formData.avatarUrl) {
-        const parts = formData.avatarUrl.split('/Avatar/');
-        if (parts.length > 1) {
-          const oldStoragePath = parts[1];
-          await supabase.storage.from('avatars').remove([oldStoragePath]);
-        }
-      }
-
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(fileName, file);
-
-      if (uploadError) throw uploadError;
-
-      const proxyUrl = window.location.origin + "/Avatar/" + fileName;
-
-      setFormData(prev => {
-        const newData = { ...prev, avatarUrl: proxyUrl };
-        saveMutation.mutate(newData);
-        return newData;
-      });
+  const handleAvatarUpload=async(e)=>{
+    const file=e.target.files?.[0];e.target.value='';if(!file)return;
+    if(file.size<1||file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))return toast.error('Choose a JPG, PNG or WebP image up to 5 MB.');
+    setIsUploadingAvatar(true);
+    try{
+      const form=new FormData();form.append('avatar_file',file);
+      const {data}=await api.post('/candidate/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
+      setFormData(prev=>({...prev,avatarUrl:data.avatar}));
+      queryClient.setQueryData(['candidate','profile',profile?.id],prev=>prev?{...prev,avatar_url:data.avatar}:prev);
+      queryClient.invalidateQueries({queryKey:['candidate','dashboard']});
+      await fetchProfile();
       toast.success('Profile picture updated successfully!');
-    } catch (error) {
-      toast.error('Failed to upload profile picture');
-      console.error(error);
-    } finally {
-      setIsUploadingAvatar(false);
-    }
+    }catch(error){toast.error(error.response?.data?.error||'Unable to upload profile photo.');}
+    finally{setIsUploadingAvatar(false);}
   };
 
   if (isLoadingProfile && !profileData) {
@@ -245,7 +216,7 @@ const CandidateProfile = () => {
               <div className="relative group cursor-pointer shrink-0">
                 <div className="w-24 h-24 rounded-[20px] bg-[var(--brand-tint)] border border-[var(--line)] shadow-xs overflow-hidden text-2xl font-bold text-[var(--brand-deep)] flex items-center justify-center relative">
                   {formData.avatarUrl ? (
-                    <img src={formData.avatarUrl} alt="Candidate Profile" className="h-full w-full object-cover" />
+                    <PrivateAvatarImage src={formData.avatarUrl} alt="Candidate Profile" className="h-full w-full object-cover" />
                   ) : (
                     <span>{formData.firstName?.charAt(0) || 'C'}</span>
                   )}

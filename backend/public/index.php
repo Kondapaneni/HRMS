@@ -510,6 +510,10 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
             $user['avatar'] = $settings['admin_avatar'];
         }
         
+        if ($user['role']==='candidate') {
+            $s=$conn->prepare('SELECT avatar_url FROM public.candidate_profiles WHERE user_id=?');$s->execute([$decodedToken->id]);
+            $user['avatar']=$s->fetchColumn()?:null;
+        }
         $user['news_headlines'] = isset($settings['news_headlines']) ? json_decode($settings['news_headlines'], true) : [];
 
         if (isset($user['canAttendance'])) {
@@ -927,11 +931,17 @@ function streamSupabaseFile($supabaseUrl, Response $response, $filename, $dispos
         ->withHeader('X-Content-Type-Options','nosniff');
 }
 
-// Avatar proxy route
+// Record-scoped private avatars. Never redirect to public storage.
+$app->get('/api/media/avatars/{kind}/{id}/{version}', function (Request $request, Response $response, $args) {
+    try {
+        $conn=(new Database())->getConnection();
+        $key=\App\Utils\AvatarFiles::readKey($conn,$request->getAttribute('user'),$args['kind'],$args['id'],$args['version']);
+        if ($key===null) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
+        return \App\Utils\PrivateMedia::deliver($conn,$response,'avatars',$key);
+    } catch (\Throwable $e) {return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
+})->add(new \App\Middleware\AuthMiddleware(['admin','employee','candidate']));
 $app->get('/Avatar/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/avatars/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Holiday proxy route

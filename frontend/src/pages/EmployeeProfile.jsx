@@ -13,7 +13,7 @@ import { Tree, TreeNode } from 'react-organizational-chart';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
-import { supabase } from '../lib/supabase';
+import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import EmployeeMobileProfile from './EmployeeMobileProfile';
@@ -78,51 +78,18 @@ const EmployeeProfile = () => {
     return new Date(val).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   };
 
-  const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload an image file');
-      return;
-    }
-
-    try {
-      setIsUploading(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${employeeId || 'avatar'}-${Math.random()}.${fileExt}`;
-      const filePath = `${fileName}`;
-
-      // Delete old avatar if it exists
-      if (avatar) {
-        const parts = avatar.split('/Avatar/');
-        if (parts.length > 1) {
-          const oldStoragePath = parts[1];
-          await supabase.storage.from('avatars').remove([oldStoragePath]);
-        }
-      }
-
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const avatarUrl = window.location.origin + "/Avatar/" + fileName;
-
-      await api.post('/employee/profile/avatar', { avatar: avatarUrl });
-      
+  const handleImageUpload=async(e)=>{
+    const file=e.target.files?.[0];e.target.value='';if(!file)return;
+    if(file.size<1||file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))return toast.error('Choose a JPG, PNG or WebP image up to 5 MB.');
+    setIsUploading(true);
+    try{
+      const form=new FormData();form.append('avatar_file',file);
+      const {data}=await api.post('/employee/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
+      queryClient.invalidateQueries({queryKey:['employee','profile']});
+      await fetchProfile();
       toast.success('Profile picture updated successfully!');
-      queryClient.invalidateQueries(['employee', 'profile']);
-      
-      if (fetchProfile) {
-        await fetchProfile();
-      }
-    } catch (error) {
-      toast.error(error.message || 'Error uploading image');
-    } finally {
-      setIsUploading(false);
-    }
+    }catch(error){toast.error(error.response?.data?.error||'Unable to upload profile photo.');}
+    finally{setIsUploading(false);}
   };
 
   const renderTimeline = () => {
@@ -207,7 +174,7 @@ const EmployeeProfile = () => {
         <div className="absolute -top-6 w-12 h-12 rounded-[14px] bg-[var(--surface)] flex items-center justify-center p-0.5 border border-[var(--line)] shadow-xs z-20 transition-transform group-hover:scale-105">
           <div className="w-full h-full rounded-[12px] bg-[var(--brand-tint)] flex items-center justify-center text-[var(--brand-deep)] font-bold text-sm overflow-hidden">
             {employee.avatar ? (
-              <img src={employee.avatar} alt="Avatar" className="w-full h-full object-cover" />
+              <PrivateAvatarImage src={employee.avatar} alt="Avatar" className="w-full h-full object-cover" />
             ) : (
               getInitials(employee.firstName, employee.lastName)
             )}
@@ -416,7 +383,7 @@ const EmployeeProfile = () => {
             <div className="relative group cursor-pointer shrink-0">
               <div className="flex h-24 w-24 items-center justify-center rounded-[18px] bg-[var(--brand-tint)] border border-[var(--line)] overflow-hidden text-2xl font-bold text-[var(--brand-deep)] relative">
                 {avatar ? (
-                  <img src={avatar} alt="Profile" className="h-full w-full object-cover" />
+                  <PrivateAvatarImage src={avatar} alt="Profile" className="h-full w-full object-cover" />
                 ) : (
                   <span>{initials}</span>
                 )}

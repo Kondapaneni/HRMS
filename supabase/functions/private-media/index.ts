@@ -3,7 +3,7 @@ const MAX=5242880;
 const limit=(bucket:string)=>bucket==='training_videos'?52428800:MAX;
 const types:Record<string,string>={jpg:"image/jpeg",png:"image/png",webp:"image/webp",pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",mp4:"video/mp4",mov:"video/quicktime",webm:"video/webm"};
 const images=[types.jpg,types.png,types.webp];
-const allowed:Record<string,string[]>={holidays:images,expenses:[...images,types.pdf],attendance:images,job_descriptions:[types.pdf],offer_letters:[types.pdf],resumes:[types.pdf,types.doc,types.docx],training_videos:[types.mp4,types.mov,types.webm]};
+const allowed:Record<string,string[]>={holidays:images,expenses:[...images,types.pdf],attendance:images,avatars:images,job_descriptions:[types.pdf],offer_letters:[types.pdf],resumes:[types.pdf,types.doc,types.docx],training_videos:[types.mp4,types.mov,types.webm]};
 const reply=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function readExact(req:Request,size:number,max:number){
  if(!req.body||!Number.isInteger(size)||size<1||size>max)throw Error("size");
