@@ -877,11 +877,7 @@ $app->get('/Holiday/{filename:.+}', function (Request $request, Response $respon
 });
 
 // Attendance proxy route
-$app->get('/Attendance/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/attendance/" . rawurlencode($filename);
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
-});
+$app->get('/Attendance/{filename:.+}',function(Request $request,Response $response,$args){return $response->withStatus(404)->withHeader('Cache-Control','no-store');});
 
 // Legacy candidate document URLs must never serve a private document.
 $app->get('/Candidate-Document/{filename:.+}', function (Request $request, Response $response, $args) {

@@ -12,9 +12,9 @@ final class PrivateMedia
 
     public static function mime(string $bucket,string $key): ?string
     {
-        if (!in_array($bucket,['holidays','expenses'],true) ||
+        if (!in_array($bucket,['holidays','expenses','attendance'],true) ||
             !preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{48}\.(jpg|png|webp|pdf)\z/',$key,$m)) return null;
-        return $bucket==='holidays'&&$m[1]==='pdf'?null:self::TYPES[$m[1]];
+        return $bucket!=='expenses'&&$m[1]==='pdf'?null:self::TYPES[$m[1]];
     }
     public static function owned(string $bucket,string $key,string $owner): bool
     {
@@ -28,7 +28,7 @@ final class PrivateMedia
             if (!CandidateFileStorage::validPdf($bytes)) throw new \InvalidArgumentException('Invalid PDF.');
             return [$bytes,'pdf'];
         }
-        if (!in_array($bucket,['holidays','expenses'],true)||!in_array($mime,['image/jpeg','image/png','image/webp'],true)) throw new \InvalidArgumentException('Unsupported file type.');
+        if (!in_array($bucket,['holidays','expenses','attendance'],true)||!in_array($mime,['image/jpeg','image/png','image/webp'],true)) throw new \InvalidArgumentException('Unsupported file type.');
         $size=@getimagesizefromstring($bytes);
         if (!$size||$size[0]<1||$size[1]<1||$size[0]>4096||$size[1]>4096||$size[0]*$size[1]>8000000||($size['mime']??'')!==$mime) throw new \InvalidArgumentException('Invalid or oversized image dimensions.');
         $image=@imagecreatefromstring($bytes);

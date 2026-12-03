@@ -56,6 +56,15 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     $lng = $data['longitude'] ?? null;
     $address = $data['address'] ?? null;
     $photoUrl = $data['photo'] ?? null;
+    $file=$request->getUploadedFiles()['file']??null;
+    if (!in_array($action,['check-in','check-out','punch'],true) ||
+        ($file&&!($file instanceof \Psr\Http\Message\UploadedFileInterface)) ||
+        ($file&&!empty($photoUrl)) ||
+        (!empty($photoUrl)&&!in_array($photoUrl,['Web Checkin','Web Checkout','Web Punch','Tracker'],true)) ||
+        ($photoUrl==='Tracker'&&$action!=='punch')) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid attendance photo or action.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
 
     // If no photo provided (web attendance), store descriptive text label
     if (empty($photoUrl)) {
@@ -90,7 +99,18 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     $db = new Database();
     $conn = $db->getConnection();
     
-    // Face verification removed for attendance punch
+    // Store a validated camera image only through the authenticated request.
+    try {
+        if ($file) {
+            if (!\App\Utils\RateLimiter::reserve($conn,\App\Utils\RateLimiter::getClientIp(),'attendance_photo_upload',30,10,$decodedToken->id)) return $response->withStatus(429);
+            $photoUrl=\App\Utils\PrivateMedia::upload($conn,'attendance',$decodedToken->id,$file);
+        }
+    } catch (\InvalidArgumentException $e) {
+        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        return $response->withStatus(503);
+    }
 
     try {
         $conn->beginTransaction();
@@ -322,3 +342,27 @@ $app->get('/api/employee/holidays', function (Request $request, Response $respon
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware(['employee']));
+
+
+// Attendance photos are retrieved only through their exact attendance/punch record.
+$app->get('/api/attendance-files/{id}/{kind}',function(Request $request,Response $response,$args){
+    $actor=$request->getAttribute('user');
+    $conn=(new Database())->getConnection();
+    $sql=match($args['kind']){
+        'check-in'=>'SELECT "employeeId" AS owner,"checkInPhoto" AS photo FROM attendance WHERE id::text=?',
+        'check-out'=>'SELECT "employeeId" AS owner,"checkOutPhoto" AS photo FROM attendance WHERE id::text=?',
+        'punch'=>'SELECT "employeeId" AS owner,photo FROM attendance_punches WHERE id::text=?',
+        default=>null
+    };
+    if ($sql===null) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
+    $q=$conn->prepare($sql);$q->execute([(string)$args['id']]);$row=$q->fetch(PDO::FETCH_ASSOC);
+    if (!$row||!\App\Utils\PrivateMedia::owned('attendance',(string)$row['photo'],(string)$row['owner'])) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
+    if ($actor->id!==$row['owner']) {
+        if (!\App\Utils\AccessPolicy::hasFeature($conn,$actor,'attendance')) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
+        $scope=\App\Utils\HierarchyHelper::getReportingScope($conn,$actor);
+        if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope,(string)$row['owner'])) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
+    }
+    if (!\App\Utils\RateLimiter::reserve($conn,\App\Utils\RateLimiter::getClientIp(),'attendance_photo_read',100,10,$actor->id)) return $response->withStatus(429);
+    try{return \App\Utils\PrivateMedia::deliver($conn,$response,'attendance',$row['photo']);}
+    catch(\Throwable $e){return $response->withStatus(503);}
+})->add(new AuthMiddleware(['employee','admin']));

@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Camera, RefreshCw, UploadCloud, X, AlertCircle, Check } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../api/axios';
-import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 
 const EmployeeMobileCamera = () => {
@@ -184,27 +183,14 @@ const EmployeeMobileCamera = () => {
     setIsSubmitting(true);
 
     try {
-      // 1. Upload photo to Supabase Storage (using 'avatars' bucket for convenience)
-      const blob = b64toBlob(photoDataUrl, 'image/jpeg');
-      const fileName = `attendance-${profile?.employeeId || 'emp'}-${Date.now()}.jpg`;
-
-      const { error: uploadError } = await supabase.storage.from('attendance').upload(fileName, blob, {
-        contentType: 'image/jpeg',
-        upsert: false
-      });
-
-      if (uploadError) throw new Error('Failed to upload photo: ' + uploadError.message);
-
-      const publicUrl = window.location.origin + "/Attendance/" + fileName;
-
-      // 2. Submit Punch to backend
-      const punchRes = await api.post('/employee/attendance/punch', {
-        action,
-        latitude,
-        longitude,
-        address,
-        photo: publicUrl
-      });
+      const blob=b64toBlob(photoDataUrl,'image/jpeg');
+      const form=new FormData();
+      form.append('action',action);
+      if(latitude!=null)form.append('latitude',String(latitude));
+      if(longitude!=null)form.append('longitude',String(longitude));
+      if(address)form.append('address',address);
+      form.append('file',blob,'attendance.jpg');
+      const punchRes=await api.post('/employee/attendance/punch',form,{headers:{'Content-Type':'multipart/form-data'}});
 
       const updatedAtt = punchRes.data?.attendance;
 

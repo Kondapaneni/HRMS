@@ -26,6 +26,8 @@ check(PrivateMedia::mime('holidays',$prefix.'.pdf')===null,'holiday PDF denied')
 check(PrivateMedia::mime('expenses',$prefix.'.pdf')==='application/pdf','expense PDF allowed');
 check(!PrivateMedia::owned('expenses',$prefix.'.pdf','22222222-2222-4222-8222-222222222222'),'foreign expense key denied');
 check(PrivateMedia::mime('avatars',$prefix.'.webp')===null,'unimplemented bucket denied');
+check(PrivateMedia::mime('attendance',$prefix.'.webp')==='image/webp','attendance image key accepted');
+check(PrivateMedia::mime('attendance',$prefix.'.pdf')===null,'attendance PDF denied');
 check(PrivateMedia::mime('expenses',$owner.'/../file.pdf')===null,'media traversal denied');
 function rejectsMedia(string $bucket,string $bytes):bool{
     try{PrivateMedia::sanitize($bucket,$bytes);return false;}catch(InvalidArgumentException $e){return true;}

@@ -19,6 +19,8 @@ const AdminAttendanceLocation = () => {
   const markersRef = useRef({ checkIn: null, checkOut: null, punch: [] });
   const infoWindowRef = useRef(null);
   const pinnedMarkerRef = useRef(null);
+  const photoRequest=useRef(0);
+  const photoObjectUrl=useRef(null);
 
   const { data, isLoading: loading } = useQuery({
     queryKey: ['admin', 'attendance-location', id],
@@ -34,62 +36,48 @@ const AdminAttendanceLocation = () => {
   });
 
   const hidePhotoInfo = () => {
-    if (infoWindowRef.current) infoWindowRef.current.close();
+    photoRequest.current++;
+    if(photoObjectUrl.current){URL.revokeObjectURL(photoObjectUrl.current);photoObjectUrl.current=null;}
+    infoWindowRef.current?.close();
   };
 
-  const showPhotoInfo = (key, marker, index) => {
-    const infoWindow = infoWindowRef.current;
-    const map = mapInstanceRef.current;
-    if (!infoWindow || !map || !data) return;
-
-    const { record, punches } = data;
-    let photoUrl, lat, lng, address, title;
-
-    if (key === 'checkIn') {
-      photoUrl = record?.checkInPhoto;
-      lat = record?.checkInLat;
-      lng = record?.checkInLng;
-      address = record?.checkInAddress;
-      title = 'Check In';
-    } else if (key === 'checkOut') {
-      photoUrl = record?.checkOutPhoto;
-      lat = record?.checkOutLat;
-      lng = record?.checkOutLng;
-      address = record?.checkOutAddress;
-      title = 'Check Out';
-    } else if (key === 'punch') {
-      const punch = (punches && punches[index]) || {};
-      photoUrl = punch.photo;
-      lat = punch.latitude;
-      lng = punch.longitude;
-      address = punch.address;
-      const isTracker = punch.photo === 'Tracker';
-      title = isTracker ? `Tracker Punch #${index + 1}` : `Punch In #${index + 1}`;
+  const showPhotoInfo = async (key, marker, index) => {
+    const infoWindow=infoWindowRef.current,map=mapInstanceRef.current;
+    if(!infoWindow||!map||!data)return;
+    hidePhotoInfo();
+    const request=++photoRequest.current;
+    const {record,punches}=data;
+    const punch=key==='punch'?(punches?.[index]||{}):null;
+    const photo=key==='checkIn'?record.checkInPhoto:key==='checkOut'?record.checkOutPhoto:punch?.photo;
+    const lat=key==='checkIn'?record.checkInLat:key==='checkOut'?record.checkOutLat:punch?.latitude;
+    const lng=key==='checkIn'?record.checkInLng:key==='checkOut'?record.checkOutLng:punch?.longitude;
+    const address=key==='checkIn'?record.checkInAddress:key==='checkOut'?record.checkOutAddress:punch?.address;
+    const title=key==='checkIn'?'Check In':key==='checkOut'?'Check Out':photo==='Tracker'?'Tracker Punch #'+(index+1):'Punch In #'+(index+1);
+    const panel=document.createElement('div');panel.style.cssText='max-width:320px;font-family:Inter,system-ui,sans-serif;color:#131315;padding:4px;';
+    const heading=document.createElement('strong');heading.textContent=title;panel.append(heading);
+    const body=document.createElement('div');body.style.cssText='display:flex;gap:10px;align-items:flex-start;margin-top:8px;';panel.append(body);
+    const imageSlot=document.createElement('div');imageSlot.style.cssText='flex-shrink:0;width:105px;font-size:11px;color:#6B6B75;';body.append(imageSlot);
+    const label=['Web Checkin','Web Checkout','Web Punch','Tracker'].includes(photo)?photo:null;
+    imageSlot.textContent=label||(!photo?'No photo':'Loading photo...');
+    const details=document.createElement('div');details.style.cssText='font-size:11.5px;line-height:1.5;color:#6B6B75;word-break:break-word;flex:1;';
+    const coordinates=document.createElement('div');coordinates.textContent='Location: '+(lat!=null&&lng!=null?Number(lat).toFixed(6)+', '+Number(lng).toFixed(6):'Not available');
+    const locationText=document.createElement('div');locationText.textContent='Address: '+(address||'Not available');
+    details.append(coordinates,locationText);body.append(details);
+    infoWindow.setContent(panel);infoWindow.open(map,marker);
+    if(!label&&photo){
+      try{
+        const id=key==='punch'?punch?.id:record.id;
+        const kind=key==='checkIn'?'check-in':key==='checkOut'?'check-out':'punch';
+        const {data:blob}=await axios.get('/attendance-files/'+encodeURIComponent(id)+'/'+kind,{responseType:'blob'});
+        if(request!==photoRequest.current)return;
+        if(!(blob instanceof Blob)||!['image/jpeg','image/png','image/webp'].includes(blob.type)||blob.size>5*1024*1024)throw Error('Invalid image');
+        const url=URL.createObjectURL(blob);photoObjectUrl.current=url;
+        const img=document.createElement('img');img.src=url;img.alt=title;img.style.cssText='width:100%;max-height:130px;object-fit:cover;border-radius:12px;';
+        imageSlot.replaceChildren(img);
+      }catch{if(request===photoRequest.current)imageSlot.textContent='Photo unavailable';}
     }
-
-    let content = `<div style="max-width:320px;font-family:Inter,system-ui,sans-serif;color:#131315;padding:4px;">
-      <div style="font-weight:600;margin-bottom:8px;font-size:13px;color:#131315;">${title}</div>
-      <div style="display:flex;gap:10px;align-items:flex-start;">`;
-
-    const isWebLabel = (url) => url && !url.startsWith('http') && !url.startsWith('data:') && !url.startsWith('/');
-
-    if (photoUrl && !isWebLabel(photoUrl)) {
-      content += `<div style="flex-shrink:0;width:105px;"><img src="${photoUrl}" alt="${title}" style="width:100%;height:auto;max-height:130px;object-fit:cover;border-radius:12px;box-shadow:0 4px 12px rgba(19,19,21,0.08);" /></div>`;
-    } else if (photoUrl && isWebLabel(photoUrl)) {
-      content += `<div style="flex-shrink:0;width:95px;padding:12px 6px;background:#EAF0FA;border:1px solid #D2E0F5;border-radius:10px;color:#5B86C2;font-size:11px;text-align:center;box-sizing:border-box;font-weight:600;">${photoUrl}</div>`;
-    } else {
-      content += `<div style="flex-shrink:0;width:95px;padding:12px 6px;background:#F8F8F8;border:1px solid #EFEFF1;border-radius:10px;color:#6B6B75;font-size:11px;text-align:center;box-sizing:border-box;">No photo</div>`;
-    }
-
-    content += `<div style="font-size:11.5px;line-height:1.5;color:#6B6B75;flex-grow:1;min-width:0;">
-      <div style="word-break:break-word;"><strong style="color:#131315;">Location:</strong><br/>${lat && lng ? `${parseFloat(lat).toFixed(6)}, ${parseFloat(lng).toFixed(6)}` : 'Not available'}</div>
-      <div style="margin-top:6px;word-break:break-word;"><strong style="color:#131315;">Address:</strong><br/>${address || 'Not available'}</div>
-    </div>
-    </div></div>`;
-
-    infoWindow.setContent(content);
-    infoWindow.open(map, marker);
   };
+  useEffect(()=>()=>{photoRequest.current++;if(photoObjectUrl.current)URL.revokeObjectURL(photoObjectUrl.current);},[]);
 
   useEffect(() => {
     if (!data || !data.googleMapsApiKey || !mapRef.current) return;

@@ -1,0 +1,6 @@
+ALTER TABLE private_storage.media_file_tickets DROP CONSTRAINT media_file_tickets_bucket_check,
+ ADD CONSTRAINT media_file_tickets_bucket_check CHECK(bucket IN ('holidays','expenses','attendance')),
+ ADD CONSTRAINT media_attendance_image_only_ck CHECK(bucket<>'attendance' OR mime<>'application/pdf');
+ALTER TABLE public.attendance ADD CONSTRAINT attendance_checkin_private_photo_ck CHECK ("checkInPhoto" IS NULL OR "checkInPhoto" IN ('','Web Checkin','Web Checkout','Web Punch','Tracker') OR "checkInPhoto" ~ ('^'||"employeeId"::text||'/[a-f0-9]{48}\.webp$'));
+ALTER TABLE public.attendance ADD CONSTRAINT attendance_checkout_private_photo_ck CHECK ("checkOutPhoto" IS NULL OR "checkOutPhoto" IN ('','Web Checkin','Web Checkout','Web Punch','Tracker') OR "checkOutPhoto" ~ ('^'||"employeeId"::text||'/[a-f0-9]{48}\.webp$'));
+ALTER TABLE public.attendance_punches ADD CONSTRAINT attendance_punch_private_photo_ck CHECK (photo IS NULL OR photo IN ('','Web Checkin','Web Checkout','Web Punch','Tracker') OR photo ~ ('^'||"employeeId"::text||'/[a-f0-9]{48}\.webp$'));

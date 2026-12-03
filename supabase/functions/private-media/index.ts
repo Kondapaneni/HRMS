@@ -23,7 +23,7 @@ Deno.serve(async req=>{
  const client=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
  const claim=await client.rpc("claim_media_file_ticket",{p_token:token,p_operation:op});
  const t=claim.data?.[0];
- if(claim.error||!t||!["holidays","expenses"].includes(t.bucket)||!/^[a-f0-9-]{36}\/[a-f0-9]{48}\.(jpg|png|webp|pdf)$/.test(t.object_key)||types[t.object_key.split(".").pop()]!==t.mime||(t.bucket==="holidays"&&t.mime==="application/pdf"))return reply(401,{error:"unauthorized"});
+ if(claim.error||!t||!["holidays","expenses","attendance"].includes(t.bucket)||!/^[a-f0-9-]{36}\/[a-f0-9]{48}\.(jpg|png|webp|pdf)$/.test(t.object_key)||types[t.object_key.split(".").pop()]!==t.mime||(t.bucket!=="expenses"&&t.mime==="application/pdf"))return reply(401,{error:"unauthorized"});
  const store=client.storage.from(t.bucket);
  if(op==="upload"){
  let b:Uint8Array;try{b=await readExact(req,Number(t.byte_count));}catch{return reply(400,{error:"invalid_length"});}
