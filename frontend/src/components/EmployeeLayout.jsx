@@ -298,7 +298,12 @@ const EmployeeLayout = () => {
       )}
 
 
+      <EmployeeChatbot>
+        {({ mobileLauncher, panel, isOpen }) => (
       <AppShell
+        mobileHeaderAction={mobileLauncher}
+        assistantPanel={panel}
+        assistantOpen={isOpen}
         portalName="KaryaHR"
         portalSubtitle="Employee Workspace"
         railGroups={railGroups}
@@ -341,9 +346,8 @@ const EmployeeLayout = () => {
 
         <Outlet />
       </AppShell>
-
-      {/* Employee AI Assistant Chatbot */}
-      <EmployeeChatbot />
+        )}
+      </EmployeeChatbot>
     </>
   );
 };

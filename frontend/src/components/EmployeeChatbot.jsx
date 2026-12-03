@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MessageSquare, X, RotateCcw, Copy, Check, Plus,
@@ -21,7 +21,7 @@ const INITIAL_SUGGESTIONS = [
   { label: 'Upcoming Holidays', query: 'When is the next company holiday?' }
 ];
 
-const EmployeeChatbot = () => {
+const EmployeeChatbot = ({ children }) => {
   const { profile } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
@@ -29,15 +29,23 @@ const EmployeeChatbot = () => {
     try {
       const saved = sessionStorage.getItem('hrms_employee_chat_history');
       if (saved) return JSON.parse(saved);
-    } catch (_) {}
-    return [];
+    } catch { /* Storage unavailable. */ }
+    const firstName = profile?.firstName || 'there';
+    const welcomeMsg = {
+      role: 'assistant',
+      content: `Hi **${firstName}**!\n\nI am your **HR Assistant**. I can answer all questions regarding your personal and employment records:\n* **Your Name & Employee ID** (e.g. "What is my name?")\n* **Your Profile & Role** (Designation, Department, Branch)\n* **Reporting Manager** & Contact info\n* **Leave balances** & leave requests\n* **Attendance**, check-in/out & logged hours\n* **Salary** & latest payslip breakdown\n* **Shift timings** & weekly off\n* **Assigned company assets**\n* **Business Apps** (Loans, Sales, Branch Operations)\n\nAsk me anything about your records or select one of the suggestions below.`
+    };
+    return [welcomeMsg];
   });
   const [loading, setLoading] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [showSuggestionsMenu, setShowSuggestionsMenu] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const messagesEndRef = useRef(null);
+  const messageListRef = useRef(null);
+  const panelRef = useRef(null);
+  const copyTimer = useRef(null);
+  const openRef = useRef(false);
   const inputRef = useRef(null);
 
   // Dynamic suggestion chips based on user's business app permissions
@@ -58,44 +66,80 @@ const EmployeeChatbot = () => {
     return list;
   }, [profile]);
 
-  // Initialize greeting on first load if empty (clean text, no emojis)
-  useEffect(() => {
-    if (messages.length === 0) {
-      const firstName = profile?.firstName || 'there';
-      const welcomeMsg = {
-        role: 'assistant',
-        content: `Hi **${firstName}**!\n\nI am your **HR Assistant**. I can answer all questions regarding your personal and employment records:\n* **Your Name & Employee ID** (e.g. "What is my name?")\n* **Your Profile & Role** (Designation, Department, Branch)\n* **Reporting Manager** & Contact info\n* **Leave balances** & leave requests\n* **Attendance**, check-in/out & logged hours\n* **Salary** & latest payslip breakdown\n* **Shift timings** & weekly off\n* **Assigned company assets**\n* **Business Apps** (Loans, Sales, Branch Operations)\n\nAsk me anything about your records or select one of the suggestions below.`
-      };
-      setMessages([welcomeMsg]);
-      try {
-        sessionStorage.setItem('hrms_employee_chat_history', JSON.stringify([welcomeMsg]));
-      } catch (_) {}
-    }
-  }, [profile]);
-
   // Persist messages to sessionStorage
   useEffect(() => {
     if (messages.length > 0) {
       try {
         sessionStorage.setItem('hrms_employee_chat_history', JSON.stringify(messages));
-      } catch (_) {}
+      } catch { /* Storage unavailable. */ }
     }
   }, [messages]);
 
-  // Auto-scroll to bottom on new messages
+  const closeChat = () => {
+    inputRef.current?.blur();
+    openRef.current = false;
+    setIsOpen(false);
+    setShowSuggestionsMenu(false);
+  };
+
+  const toggleChat = () => {
+    if (openRef.current) {
+      closeChat();
+    } else {
+      openRef.current = true;
+      setUnreadCount(0);
+      setIsOpen(true);
+    }
+  };
+
+  // Close on restricted landscape; retain all message and draft state.
   useEffect(() => {
-    if (isOpen) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const warning = window.matchMedia('(orientation: landscape) and (max-width: 1024px)');
+    const onRotation = () => {
+      if (warning.matches) {
+        inputRef.current?.blur();
+        openRef.current = false;
+        setIsOpen(false);
+        setShowSuggestionsMenu(false);
+      }
+    };
+    warning.addEventListener('change', onRotation);
+    window.addEventListener('resize', onRotation);
+    return () => {
+      warning.removeEventListener('change', onRotation);
+      window.removeEventListener('resize', onRotation);
+      window.clearTimeout(copyTimer.current);
+    };
+  }, []);
+
+  // Bound the in-flow mobile panel to the visual viewport, including keyboard changes.
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const panel = panelRef.current;
+    const viewport = window.visualViewport;
+    const measure = () => {
+      if (!panel) return;
+      const available = Math.max(0, (viewport?.height || window.innerHeight) +
+        (viewport?.offsetTop || 0) - panel.getBoundingClientRect().top - 12);
+      panel.style.setProperty('--employee-chat-available', available + 'px');
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    viewport?.addEventListener('resize', measure);
+    viewport?.addEventListener('scroll', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      viewport?.removeEventListener('resize', measure);
+      viewport?.removeEventListener('scroll', measure);
+    };
+  }, [isOpen]);
+
+  // Never scroll the surrounding workspace or automatically open the keyboard.
+  useEffect(() => {
+    if (isOpen && messageListRef.current) {
+      messageListRef.current.scrollTop = messageListRef.current.scrollHeight;
     }
   }, [messages, isOpen, loading]);
-
-  // Focus input on open
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 250);
-      setUnreadCount(0);
-    }
-  }, [isOpen]);
 
   const handleSendMessage = async (textToSend) => {
     const text = typeof textToSend === 'string' ? textToSend.trim() : inputMessage.trim();
@@ -126,7 +170,7 @@ const EmployeeChatbot = () => {
       const newMessages = [...updatedMessages, { role: 'assistant', content: botReply }];
       setMessages(newMessages);
 
-      if (!isOpen) {
+      if (!openRef.current) {
         setUnreadCount(prev => prev + 1);
       }
     } catch (err) {
@@ -153,7 +197,7 @@ const EmployeeChatbot = () => {
     setMessages([welcomeMsg]);
     try {
       sessionStorage.setItem('hrms_employee_chat_history', JSON.stringify([welcomeMsg]));
-    } catch (_) {}
+    } catch { /* Storage unavailable. */ }
     toast.success('Conversation reset');
   };
 
@@ -161,7 +205,8 @@ const EmployeeChatbot = () => {
     navigator.clipboard.writeText(text);
     setCopiedIndex(index);
     toast.success('Copied to clipboard', { duration: 1500 });
-    setTimeout(() => setCopiedIndex(null), 2000);
+    window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopiedIndex(null), 2000);
   };
 
   // Simple clean Markdown renderer
@@ -178,7 +223,7 @@ const EmployeeChatbot = () => {
       }
       // Bullet list
       if (line.trim().startsWith('* ') || line.trim().startsWith('- ')) {
-        const itemText = line.trim().replace(/^[\*\-]\s+/, '');
+        const itemText = line.trim().replace(/^[*-]\s+/, '');
         return (
           <div key={idx} className="flex items-start gap-1.5 ml-1 my-1 text-xs text-[var(--text-2)] leading-relaxed">
             <span className="text-[var(--brand-deep)] font-bold select-none">•</span>
@@ -217,61 +262,33 @@ const EmployeeChatbot = () => {
     });
   };
 
-  return (
-    <>
-      {/* 1. Floating Circular Action Button (FAB) */}
-      <div className="fixed bottom-[var(--chatbot-bottom)] right-5 md:right-6 z-40 select-none">
-        <motion.button
-          onClick={() => setIsOpen(prev => !prev)}
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.94 }}
-          aria-label={isOpen ? 'Close chat' : 'Open HR Assistant'}
-          className="relative flex items-center justify-center w-14 h-14 rounded-full bg-[var(--ink)] hover:bg-[var(--ink-2)] text-white shadow-lg shadow-black/15 border border-[var(--line)] focus:outline-none transition-all cursor-pointer"
-        >
-          <AnimatePresence mode="wait">
-            {isOpen ? (
-              <motion.div
-                key="close"
-                initial={{ rotate: -90, opacity: 0 }}
-                animate={{ rotate: 0, opacity: 1 }}
-                exit={{ rotate: 90, opacity: 0 }}
-                transition={{ duration: 0.15 }}
-              >
-                <X className="w-6 h-6 text-white" />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="chat"
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.8, opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="relative"
-              >
-                <MessageSquare className="w-6 h-6 text-white" />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--brand-deep)] text-[10px] font-bold text-white ring-2 ring-[var(--surface)]">
-                    {unreadCount}
-                  </span>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.button>
-      </div>
+  const mobileLauncher = (
+    <button
+      type="button"
+      onClick={toggleChat}
+      title={isOpen ? 'Close HR Assistant' : 'Open HR Assistant'}
+      aria-label={isOpen ? 'Close HR Assistant' : 'Open HR Assistant'}
+      aria-expanded={isOpen}
+      aria-controls={isOpen ? 'employee-chat-panel' : undefined}
+      data-mobile-chat-launcher
+      className="md:hidden relative w-10 h-10 shrink-0 rounded-full bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--brand-deep)] flex items-center justify-center border border-[var(--line)] shadow-none transition-colors cursor-pointer active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+    >
+      {isOpen ? <X size={18} strokeWidth={1.7} /> : <MessageSquare size={18} strokeWidth={1.7} />}
+      {!isOpen && unreadCount > 0 && (
+        <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand-deep)] text-[10px] font-bold text-white">{unreadCount}</span>
+      )}
+    </button>
+  );
 
-      {/* 2. Floating Chat Modal Window */}
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 320 }}
-            className="fixed bottom-[var(--chatbot-modal-bottom)] right-4 sm:right-6 z-50 w-[calc(100vw-32px)] sm:w-[410px] h-[580px] max-h-[75vh] flex flex-col bg-[var(--surface)] border border-[var(--line)] rounded-[24px] shadow-2xl overflow-hidden antialiased font-sans"
+  const panel = isOpen && (
+          <section
+            ref={panelRef}
+            id="employee-chat-panel"
+            aria-label="HR Assistant"
+            className="employee-chat-panel flex flex-col bg-[var(--surface)] border border-[var(--line)] rounded-[24px] shadow-2xl overflow-hidden antialiased font-sans"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-[var(--surface)]">
+            <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-[var(--line)] bg-[var(--surface)]">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-[10px] bg-[var(--brand-tint)] border border-[var(--line)] flex items-center justify-center text-[var(--brand-deep)] shrink-0 shadow-2xs">
                   <Sparkles className="w-4 h-4 text-[var(--brand-deep)]" />
@@ -297,8 +314,9 @@ const EmployeeChatbot = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsOpen(false)}
+                  onClick={closeChat}
                   title="Close Assistant"
+                  aria-label="Close Assistant"
                   className="p-1.5 rounded-full hover:bg-[var(--surface-alt)] text-[var(--muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -307,7 +325,7 @@ const EmployeeChatbot = () => {
             </div>
 
             {/* Conversation Messages Area */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[var(--bg)] scrollbar-thin">
+            <div ref={messageListRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3 bg-[var(--bg)] scrollbar-thin break-words">
               {messages.map((msg, index) => {
                 const isUser = msg.role === 'user';
                 return (
@@ -368,11 +386,10 @@ const EmployeeChatbot = () => {
                 </motion.div>
               )}
 
-              <div ref={messagesEndRef} />
             </div>
 
             {/* Quick Suggestion Chips Carousel */}
-            <div className="px-3 py-2 border-t border-[var(--line)] bg-[var(--surface)]">
+            <div className="shrink-0 px-3 py-2 border-t border-[var(--line)] bg-[var(--surface)]">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                 {activeSuggestions.map((sug, idx) => (
                   <button
@@ -389,7 +406,7 @@ const EmployeeChatbot = () => {
             </div>
 
             {/* Input Bar */}
-            <div className="p-3 border-t border-[var(--line)] bg-[var(--surface)]">
+            <div className="shrink-0 p-3 border-t border-[var(--line)] bg-[var(--surface)]">
               <div className="relative flex items-center bg-[var(--surface-alt)] focus-within:bg-[var(--surface)] border border-[var(--line)] focus-within:border-[var(--brand-deep)] focus-within:ring-2 focus-within:ring-[var(--brand)]/20 rounded-full px-2 py-1.5 transition-all">
                 
                 {/* Plus (+) Button for quick prompt menu */}
@@ -411,7 +428,8 @@ const EmployeeChatbot = () => {
                   onKeyDown={handleKeyDown}
                   placeholder="Ask about leaves, attendance, payroll, apps..."
                   disabled={loading}
-                  className="flex-1 bg-transparent px-2.5 text-xs text-[var(--text)] placeholder-[var(--muted)] focus:outline-none disabled:opacity-60"
+                  aria-label="Chat message"
+                  className="min-w-0 flex-1 bg-transparent px-2.5 text-base md:text-xs text-[var(--text)] placeholder-[var(--muted)] focus:outline-none disabled:opacity-60"
                 />
 
                 {/* Send Button */}
@@ -427,13 +445,9 @@ const EmployeeChatbot = () => {
               </div>
 
               {/* Suggestions Popup Popover */}
-              <AnimatePresence>
-                {showSuggestionsMenu && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    className="absolute bottom-16 left-4 right-4 bg-[var(--surface)] border border-[var(--line)] rounded-[20px] p-2.5 shadow-xl z-20"
+              {showSuggestionsMenu && (
+                  <div
+                    className="employee-chat-suggestions absolute bottom-16 left-4 right-4 bg-[var(--surface)] border border-[var(--line)] rounded-[20px] p-2.5 shadow-xl z-20"
                   >
                     <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[var(--line)] px-2">
                       <span className="text-[11px] font-semibold text-[var(--muted)] uppercase tracking-wider">Suggested Topics</span>
@@ -445,7 +459,7 @@ const EmployeeChatbot = () => {
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="max-h-52 overflow-y-auto space-y-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="min-h-0 max-h-52 overflow-y-auto space-y-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       {activeSuggestions.map((sug, i) => (
                         <button
                           key={i}
@@ -458,13 +472,58 @@ const EmployeeChatbot = () => {
                         </button>
                       ))}
                     </div>
-                  </motion.div>
+                  </div>
                 )}
-              </AnimatePresence>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </section>
+  );
+
+  return (
+    <>
+      {children({ mobileLauncher, panel, isOpen })}
+      {/* 1. Floating Circular Action Button (FAB) */}
+      <div data-desktop-chat-launcher className="hidden md:block fixed bottom-[var(--chatbot-bottom)] right-5 md:right-6 z-40 select-none">
+        <motion.button
+          onClick={toggleChat}
+          whileHover={{ scale: 1.06 }}
+          whileTap={{ scale: 0.94 }}
+          aria-label={isOpen ? 'Close HR Assistant' : 'Open HR Assistant'}
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? 'employee-chat-panel' : undefined}
+          className="relative flex items-center justify-center w-14 h-14 rounded-full bg-[var(--ink)] hover:bg-[var(--ink-2)] text-white shadow-lg shadow-black/15 border border-[var(--line)] focus:outline-none transition-all cursor-pointer"
+        >
+          <AnimatePresence mode="wait">
+            {isOpen ? (
+              <motion.div
+                key="close"
+                initial={{ rotate: -90, opacity: 0 }}
+                animate={{ rotate: 0, opacity: 1 }}
+                exit={{ rotate: 90, opacity: 0 }}
+                transition={{ duration: 0.15 }}
+              >
+                <X className="w-6 h-6 text-white" />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="chat"
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.8, opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="relative"
+              >
+                <MessageSquare className="w-6 h-6 text-white" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--brand-deep)] text-[10px] font-bold text-white ring-2 ring-[var(--surface)]">
+                    {unreadCount}
+                  </span>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.button>
+      </div>
+
     </>
   );
 };
