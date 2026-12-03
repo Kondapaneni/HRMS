@@ -85,6 +85,9 @@ namespace {
             } elseif (str_contains($q,'SELECT candidate_id,offer_letter_key FROM public.applications')) {
                 if ($d->role!=='admin' && (!str_contains($q,'candidate_id::text=?') || count($p)!==2 || $p[1]!==$d->uid || !str_contains($q,'status IN'))) throw new \RuntimeException('Unscoped candidate offer access');
                 $this->result=false;
+            } elseif (str_contains($q,'SELECT tv.video_url,tv.created_by FROM public.training_videos')) {
+                if ($d->role!=='admin' && (count($p)!==2||$p[1]!==$d->uid||!str_contains($q,'assigned_employee_ids @>'))) throw new \RuntimeException('Unscoped training video access');
+                $this->result=false;
             } elseif (str_contains($q,'SELECT description_pdf_url FROM public.jobs')) {
                 if ($d->role!=='admin' && !str_contains($q,"status='Published'")) throw new \RuntimeException('Unpublished job file exposed');
                 $this->result=false; // Simulate a missing or unpublished job.
@@ -158,6 +161,8 @@ namespace {
     $db->features=['canLoanOrigination'=>true,'canBranchOperations'=>true];
     check(callApi($app,$db,'GET','/api/loans/applications')===403,'candidate cannot access finance features');
     check(callApi($app,$db,'GET','/api/employee/training/videos')===403,'candidate cannot access employee training');
+    check(callApi($app,$db,'GET','/api/employee/training/videos/'.$id.'/file')===403,'candidate cannot download employee video');
+    check(callApi($app,$db,'GET','/api/employee/training/videos/'.$id.'/file',[],false)===401,'video requires login');
     check(callApi($app,$db,'GET','/api/admin/jobs/'.$id.'/description',[],false)===401,'job document requires authentication');
     check(callApi($app,$db,'GET','/api/admin/jobs/'.$id.'/description')===403,'candidate cannot use admin job document route');
     check(callApi($app,$db,'GET','/api/candidate/jobs/'.$id.'/description')===404,'candidate cannot download missing or unpublished job document');

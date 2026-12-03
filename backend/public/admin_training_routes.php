@@ -4,6 +4,8 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Utils\PrivateMedia;
+use App\Utils\TrainingFiles;
 
 /** @var \Slim\App $app */
 
@@ -54,6 +56,7 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
         $totalCount = (int)$stmtCount->fetchColumn();
 
         foreach ($videos as &$video) {
+            $video=TrainingFiles::present($video,true);
             if (!empty($video['assigned_employee_ids']) && is_string($video['assigned_employee_ids'])) {
                 $video['assigned_employee_ids'] = json_decode($video['assigned_employee_ids'], true);
             } else {
@@ -74,36 +77,42 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
     }
 })->add(new AuthMiddleware(['admin'], 'canAdminAssessments'));
 
-// POST /api/admin/training/videos - Add a new training video
+// POST /api/admin/training/videos - authenticated multipart upload
 $app->post('/api/admin/training/videos', function (Request $request, Response $response, $args) {
-    $user = $request->getAttribute('user');
-    $data = json_decode($request->getBody()->getContents(), true);
-
-    $title = trim($data['title'] ?? '');
-    $videoUrl = trim($data['video_url'] ?? '');
-
-    $assignedEmployeeIds = isset($data['assigned_employee_ids']) ? json_encode($data['assigned_employee_ids']) : '[]';
-
-    if (empty($title) || empty($videoUrl)) {
-        $response->getBody()->write(json_encode(['error' => 'Title and video URL are required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    $user=$request->getAttribute('user');
+    $data=$request->getParsedBody()??[];
+    $file=$request->getUploadedFiles()['video_file']??null;
+    $title=is_array($data)&&is_string($data['title']??null)?trim($data['title']):'';
+    if ($title===''||strlen($title)>200||!$file instanceof \Psr\Http\Message\UploadedFileInterface||!empty($data['video_url'])) {
+        $response->getBody()->write(json_encode(['error'=>'Provide a title and a video file, not a URL.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
     }
-
-    $db = new Database();
-    $conn = $db->getConnection();
-
+    $conn=(new Database())->getConnection();
     try {
-        $sql = 'INSERT INTO training_videos (title, video_url, created_by, assigned_employee_ids) VALUES (?, ?, ?, ?)';
-        $stmt = $conn->prepare($sql);
-        $stmt->execute([$title, $videoUrl, $user->id, $assignedEmployeeIds]);
-
-        $response->getBody()->write(json_encode(['message' => 'Video added successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
-    } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        ini_set('memory_limit','256M');
+        $key=PrivateMedia::upload($conn,'training_videos',(string)$user->id,$file);
+        $stmt=$conn->prepare("INSERT INTO public.training_videos (title,video_url,created_by,assigned_employee_ids) VALUES (?,?,?,'[]'::jsonb)");
+        $stmt->execute([$title,$key,$user->id]);
+        $response->getBody()->write(json_encode(['message'=>'Video added successfully']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(201);
+    } catch (\InvalidArgumentException $e) {
+        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        error_log('Private training upload failed');
+        $response->getBody()->write(json_encode(['error'=>'Video upload unavailable.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(503);
     }
-})->add(new AuthMiddleware(['admin'], 'canAdminAssessments'));
+})->add(new AuthMiddleware(['admin'],'canAdminAssessments'));
+
+$app->get('/api/admin/training/videos/{id}/file', function (Request $request, Response $response, $args) {
+    try {
+        $conn=(new Database())->getConnection();$key=TrainingFiles::key($conn,(string)$args['id'],null);
+        if ($key===null) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
+        ini_set('memory_limit','256M');
+        return PrivateMedia::deliver($conn,$response,'training_videos',$key);
+    } catch (\Throwable $e) {return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
+})->add(new AuthMiddleware(['admin'],'canAdminAssessments'));
 
 // DELETE /api/admin/training/videos/{id} - Delete a training video
 $app->delete('/api/admin/training/videos/{id}', function (Request $request, Response $response, $args) {
@@ -112,10 +121,11 @@ $app->delete('/api/admin/training/videos/{id}', function (Request $request, Resp
     $conn = $db->getConnection();
 
     try {
-        // Optionally, one could delete the file from Supabase storage here,
-        // but for now we just delete the database record.
-        $stmt = $conn->prepare('DELETE FROM training_videos WHERE id = ?');
+        $stmt=$conn->prepare('DELETE FROM public.training_videos WHERE id::text=? RETURNING video_url');
         $stmt->execute([$id]);
+        $key=$stmt->fetchColumn();
+        if (!$key) return $response->withStatus(404);
+        PrivateMedia::remove($conn,'training_videos',(string)$key);
 
         $response->getBody()->write(json_encode(['message' => 'Video deleted successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);

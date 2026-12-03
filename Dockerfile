@@ -51,7 +51,7 @@ RUN mkdir -p /usr/local/share/hrms \
     && chmod 644 /usr/local/share/hrms/supabase-root-ca.crt
 
 # Allow bounded multipart PDF requests; individual routes enforce stricter byte limits.
-RUN printf 'upload_max_filesize=5M\npost_max_size=7M\n' > /usr/local/etc/php/conf.d/private-file-uploads.ini
+RUN printf 'upload_max_filesize=50M\npost_max_size=55M\n' > /usr/local/etc/php/conf.d/private-file-uploads.ini
 
 # Enable Apache mod_rewrite and mod_headers
 RUN a2enmod rewrite headers

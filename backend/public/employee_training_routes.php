@@ -4,6 +4,8 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Utils\PrivateMedia;
+use App\Utils\TrainingFiles;
 
 /** @var \Slim\App $app */
 
@@ -56,7 +58,7 @@ $app->get('/api/employee/training/videos', function (Request $request, Response 
         // Normalize boolean is_completed
         $formattedVideos = array_map(function($v) {
             $v['is_completed'] = filter_var($v['is_completed'], FILTER_VALIDATE_BOOLEAN);
-            return $v;
+            return TrainingFiles::present($v,false);
         }, $videos);
 
         $response->getBody()->write(json_encode($formattedVideos));
@@ -65,6 +67,16 @@ $app->get('/api/employee/training/videos', function (Request $request, Response 
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
+})->add(new AuthMiddleware(['employee']));
+
+$app->get('/api/employee/training/videos/{id}/file', function (Request $request, Response $response, $args) {
+    try {
+        $conn=(new Database())->getConnection();
+        $key=TrainingFiles::key($conn,(string)$args['id'],(string)$request->getAttribute('user')->id);
+        if ($key===null) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
+        ini_set('memory_limit','256M');
+        return PrivateMedia::deliver($conn,$response,'training_videos',$key);
+    } catch (\Throwable $e) {return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
 })->add(new AuthMiddleware(['employee']));
 
 // POST /api/employee/training/progress - Mark a video as completed or uncompleted

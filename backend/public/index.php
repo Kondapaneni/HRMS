@@ -969,14 +969,10 @@ $app->get('/Loan-Signature/{filename:.+}', function (Request $request, Response 
     return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
 });
 
-// Training Video proxy route (redirect to Supabase for native video caching and range requests)
+// Legacy public video URLs must not expose private files.
 $app->get('/Training-Video/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/training_videos/" . $encodedFilename;
-    return $response->withHeader('Location', $supabaseUrl)->withHeader('Cache-Control','no-store')->withStatus(302);
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
-
 
 // Run app
 $app->run();

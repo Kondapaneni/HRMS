@@ -86,3 +86,12 @@ $zip->open($tmp);$zip->addFromString('word/vbaProject.bin','unsafe');$zip->close
 check(rejectsMedia('resumes',file_get_contents($tmp)),'DOCX macro project rejected');
 unlink($tmp);
 check(ResumeFiles::presentApplication(['id'=>$owner,'resume_id'=>$owner,'resume_name'=>'resume.pdf','resume_url'=>'https://example.invalid/a'],true)['resume_url']==='/api/admin/applications/'.$owner.'/resume','application uses record-scoped resume link');
+
+use App\Utils\TrainingFiles;
+check(PrivateMedia::limit('training_videos')===52428800,'video size capped at 50 MiB');
+check(PrivateMedia::mime('training_videos',$prefix.'.mp4')==='video/mp4','MP4 video allowed');
+check(PrivateMedia::mime('training_videos',$prefix.'.webm')==='video/webm','WebM video allowed');
+check(PrivateMedia::mime('training_videos',$prefix.'.pdf')===null,'PDF denied as video');
+check(rejectsMedia('training_videos','<html>fake video</html>'),'fake video denied');
+check(TrainingFiles::present(['id'=>$owner,'video_url'=>$prefix.'.mp4'],false)['video_url']==='/api/employee/training/videos/'.$owner.'/file','employee video link is record scoped');
+check(TrainingFiles::present(['id'=>$owner,'video_url'=>'https://example.invalid/video.mp4'],true)['video_url']===null,'external video URL rejected');
