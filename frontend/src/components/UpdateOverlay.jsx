@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { RefreshCw, Download, Sparkles } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
-import api, { REMOTE_ORIGIN, isNativeApp } from '../api/axios';
+import api from '../api/axios';
 import { useAuth } from '../contexts/AuthContext';
 
 const PUBLIC_ROUTES = [
@@ -79,9 +79,7 @@ export default function UpdateOverlay() {
       }
 
       try {
-        const versionUrl = (isNativeApp && REMOTE_ORIGIN)
-          ? `${REMOTE_ORIGIN}/version.json?t=${Date.now()}`
-          : `/version.json?t=${Date.now()}`;
+        const versionUrl = `/version.json?t=${Date.now()}`;
 
         const res = await fetch(versionUrl, {
           cache: 'no-store',
@@ -122,11 +120,7 @@ export default function UpdateOverlay() {
       });
     }
     setTimeout(() => {
-      if (isNativeApp && REMOTE_ORIGIN) {
-        window.location.href = REMOTE_ORIGIN;
-      } else {
-        window.location.reload(true);
-      }
+      window.location.reload();
     }, 800);
   };
 

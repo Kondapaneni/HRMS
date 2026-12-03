@@ -6,12 +6,12 @@ import {
   Shield, CreditCard, Heart, HeartHandshake, Globe, Clock3, Laptop,
   Calendar, Clock, UserCheck, Users, Camera, ChevronRight, FileText,
   X, Edit2, Sparkles, Building, CheckCircle2, AlertCircle,
-  Download, RefreshCw, ShieldCheck
+  RefreshCw, ShieldCheck
 } from 'lucide-react';
 import MfaSecurityCard from '../components/MfaSecurityCard';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import api, { isNativeApp, isIOS, getAssetUrl } from '../api/axios';
+import api from '../api/axios';
 import { supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
@@ -488,18 +488,6 @@ const EmployeeMobileProfile = () => {
           Build {import.meta.env.VITE_APP_VERSION || '2026.08.28'}
         </p>
 
-        {!isNativeApp && !isIOS && (
-          <div className="pt-1">
-            <a
-              href={getAssetUrl('/downloads/Acme%20HRMS.apk')}
-              download="Acme HRMS.apk"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-deep)] hover:underline cursor-pointer active:scale-95 transition-all"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download Mobile App (APK)</span>
-            </a>
-          </div>
-        )}
       </div>
 
       {/* Slide-Up Bottom Sheet Drawer */}

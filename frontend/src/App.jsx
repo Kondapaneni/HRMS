@@ -104,9 +104,6 @@ import { Toaster } from 'react-hot-toast'
 import Offline from './pages/Offline'
 import UpdateOverlay from './components/UpdateOverlay'
 import LandscapeOverlay from './components/LandscapeOverlay'
-import CapacitorLifecycle from './components/CapacitorLifecycle'
-import BackgroundLocationTracker from './components/BackgroundLocationTracker'
-import TrackerPermissionGate from './components/TrackerPermissionGate'
 
 
 const queryClient = new QueryClient({
@@ -139,11 +136,10 @@ function App() {
   return (
     <PersistQueryClientProvider client={queryClient} persistOptions={{ persister }}>
       <Router>
-        <CapacitorLifecycle />
+
         <AuthProvider>
           <ThemeProvider>
-            <BackgroundLocationTracker />
-            <TrackerPermissionGate />
+
             <UpdateOverlay />
             <LandscapeOverlay />
             <Offline />

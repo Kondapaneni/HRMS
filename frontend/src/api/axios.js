@@ -1,15 +1,13 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
-import { Capacitor } from '@capacitor/core';
 import { SERVICE_MESSAGE, isAuthEndpoint, validateAuthResponse } from './authResponse';
 
 const DEACTIVATED_ACCOUNT_MESSAGE = 'Your account has been deactivated. Please contact your administrator.';
 let deactivationRedirectScheduled = false;
 
-export const isNativeApp = Capacitor.isNativePlatform();
+export const isNativeApp = false;
 export const isIOS = (() => {
   if (typeof window === 'undefined') return false;
-  if (Capacitor.getPlatform() === 'ios') return true;
   const ua = window.navigator.userAgent || window.navigator.vendor || window.opera || '';
   const platform = window.navigator.platform || '';
   const isApple = (/iPad|iPhone|iPod/i.test(ua) || /iPad|iPhone|iPod/i.test(platform)) && !window.MSStream;
@@ -22,13 +20,13 @@ export const REMOTE_ORIGIN = import.meta.env.VITE_BACKEND_URL || (typeof window 
 export const getAssetUrl = (path) => {
   if (!path) return '';
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) return path;
-  const base = isNativeApp ? REMOTE_ORIGIN : window.location.origin;
+  const base = window.location.origin;
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   return `${base}${cleanPath}`;
 };
 
 const api = axios.create({
-  baseURL: isNativeApp ? REMOTE_API_URL : '/api',
+  baseURL: '/api',
   headers: {
     'Content-Type': 'application/json',
   },
