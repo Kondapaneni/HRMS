@@ -212,3 +212,7 @@ CREATE INDEX employee_training_progress_user_id_idx ON public.employee_training_
 CREATE INDEX employee_training_progress_video_id_idx ON public.employee_training_progress USING btree (video_id);
 CREATE INDEX loan_application_audit_logs_application_idx ON public.loan_application_audit_logs USING btree (loan_application_id);
 CREATE INDEX training_videos_created_by_idx ON public.training_videos USING btree (created_by);
+
+CREATE INDEX leaves_employee_status_start_idx ON public.leaves ("employeeId", status, "startDate" DESC);
+CREATE INDEX audit_logs_module_timestamp_idx ON public.audit_logs (module_name, "timestamp" DESC);
+CREATE INDEX audit_logs_action_timestamp_idx ON public.audit_logs (action_type, "timestamp" DESC);

@@ -1,6 +1,6 @@
 {
   "postgres_major": 17,
-  "migration": "20261203184534",
+  "migration": "20261203184645",
   "schema": "public",
   "objects": [
     {
@@ -106,7 +106,7 @@
     {
       "kind": "table",
       "name": "audit_logs",
-      "fingerprint": "a4f8c4e005e2f0bae8fe422310e68d34"
+      "fingerprint": "233304fbb0ee4a44feb62464533a1ada"
     },
     {
       "kind": "table",
@@ -191,7 +191,7 @@
     {
       "kind": "table",
       "name": "leaves",
-      "fingerprint": "edb4761b39fa1887081692aa359db665"
+      "fingerprint": "fe87dcbcb6f50ae0cd3c1865422b6854"
     },
     {
       "kind": "table",
