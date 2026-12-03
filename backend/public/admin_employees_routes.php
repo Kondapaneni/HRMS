@@ -453,22 +453,52 @@ $app->post('/api/admin/employees/convert', function (Request $request, Response 
 // Create Employee endpoint
 $app->post('/api/employees', function (Request $request, Response $response, $args) {
     $data = $request->getParsedBody();
-    
-    $email = $data['email'] ?? '';
-    $password = $data['password'] ?? '';
-    $firstName = $data['firstName'] ?? '';
-    $lastName = $data['lastName'] ?? '';
-    $phone = $data['phone'] ?? '';
-    $department = $data['department'] ?? '';
-    $position = $data['position'] ?? '';
-    $branch = $data['branch_id'] ?? '';
-    $joinDate = $data['joinDate'] ?? null;
-    $salary = $data['salary'] ?? 0;
-    $status = strtolower($data['status'] ?? 'active');
-    $managerId = $data['manager_id'] ?? null;
+    if (!is_array($data)) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid employee details.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
 
-    if (empty($email) || empty($password)) {
-        $response->getBody()->write(json_encode(['error' => 'Email and password are required']));
+    $requiredFields = [
+        'firstName' => 'First name', 'lastName' => 'Last name',
+        'email' => 'Email address', 'phone' => 'Phone number',
+        'department' => 'Department', 'position' => 'Position',
+        'branch_id' => 'Assigned branch', 'joinDate' => 'Joining date',
+        'password' => 'Initial password'
+    ];
+    foreach ($requiredFields as $field => $label) {
+        if (!isset($data[$field]) || !is_string($data[$field]) || trim($data[$field]) === '') {
+            $response->getBody()->write(json_encode(['error' => $label . ' is required.']));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        }
+    }
+
+    $email = trim($data['email']);
+    $password = $data['password'];
+    $firstName = trim($data['firstName']);
+    $lastName = trim($data['lastName']);
+    $phone = trim($data['phone']);
+    $department = trim($data['department']);
+    $position = trim($data['position']);
+    $branch = trim($data['branch_id']);
+    $joinDate = trim($data['joinDate']);
+    $salary = $data['salary'] ?? null;
+    $status = 'active';
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $response->getBody()->write(json_encode(['error' => 'Enter a valid email address.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    if (!preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i', $branch)) {
+        $response->getBody()->write(json_encode(['error' => 'Select a valid assigned branch.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $joinDate, $dateParts) ||
+        !checkdate((int)$dateParts[2], (int)$dateParts[3], (int)$dateParts[1])) {
+        $response->getBody()->write(json_encode(['error' => 'Enter a valid joining date.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    if (!is_numeric($salary) || !is_finite((float)$salary) || (float)$salary < 0) {
+        $response->getBody()->write(json_encode(['error' => 'Enter a valid monthly salary.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
@@ -479,6 +509,14 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
 
     $db = new Database();
     $conn = $db->getConnection();
+
+    // Only existing branches can be assigned during employee creation.
+    $stmtBranch = $conn->prepare('SELECT id FROM branches WHERE id = ?');
+    $stmtBranch->execute([$branch]);
+    if (!$stmtBranch->fetchColumn()) {
+        $response->getBody()->write(json_encode(['error' => 'The selected branch does not exist.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
 
     // Check if email already exists
     $stmtCheck = $conn->prepare('SELECT id FROM users WHERE email = ?');
@@ -506,13 +544,13 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
         $stmtEmp = $conn->prepare('
             INSERT INTO employee (
                 "employeeId", "userId", "firstName", "lastName", email, phone, 
-                branch, department, position, "joinDate", salary, status, "managerId"
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                branch, department, position, "joinDate", salary, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
         ');
         
         $stmtEmp->execute([
             $employeeId, $userId, $firstName, $lastName, $email, $phone,
-            $branch, $department, $position, $joinDate, $salary, $status, $managerId
+            $branch, $department, $position, $joinDate, $salary, $status
         ]);
         $empPkId = $stmtEmp->fetchColumn();
 
@@ -546,8 +584,11 @@ $app->post('/api/employees', function (Request $request, Response $response, $ar
         return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
 
     } catch (\Exception $e) {
-        $conn->rollBack();
-        
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        error_log('Employee creation failed: ' . get_class($e) . ' (code ' . $e->getCode() . ')');
+
         $errorMsg = 'An error occurred while creating the employee.';
         if (strpos($e->getMessage(), '23505') !== false && strpos($e->getMessage(), 'users_email_key') !== false) {
             $errorMsg = 'An employee with this email address already exists.';

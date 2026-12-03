@@ -28,8 +28,7 @@ const AddEmployeeModal = ({ isOpen, onClose, onSuccess }) => {
     branch_id: '',
     joinDate: '',
     salary: '',
-    status: 'Active',
-    manager_id: ''
+    status: 'Active'
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -95,8 +94,26 @@ const AddEmployeeModal = ({ isOpen, onClose, onSuccess }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setError(null);
+
+    const requiredFields = ['firstName', 'lastName', 'email', 'phone', 'department', 'position', 'branch_id', 'joinDate', 'salary', 'password'];
+    if (requiredFields.some(field => !String(formData[field] ?? '').trim())) {
+      setError('Please complete all required fields.');
+      toast.error('Please complete all required fields.');
+      return;
+    }
+    if (!branches.some(branch => branch.id === formData.branch_id)) {
+      setError('Please select a valid assigned branch.');
+      toast.error('Please select a valid assigned branch.');
+      return;
+    }
+    const salary = Number(formData.salary);
+    if (!Number.isFinite(salary) || salary < 0) {
+      setError('Please enter a valid monthly salary.');
+      toast.error('Please enter a valid monthly salary.');
+      return;
+    }
+    setLoading(true);
 
     try {
       let avatarUrl = null;
@@ -120,7 +137,7 @@ const AddEmployeeModal = ({ isOpen, onClose, onSuccess }) => {
 
       const res = await api.post('/employees', {
         ...formData,
-        salary: parseFloat(formData.salary),
+        salary,
         ...(avatarUrl && { avatar: avatarUrl })
       });
       setLoading(false);
@@ -289,6 +306,7 @@ const AddEmployeeModal = ({ isOpen, onClose, onSuccess }) => {
                   onChange={handleChange} 
                   className="w-full px-3.5 py-2 border border-[var(--line)] rounded-[12px] bg-[var(--surface-alt)] text-xs text-[var(--text)] focus:bg-[var(--surface)] focus:border-[var(--brand)] outline-none transition-all cursor-pointer"
                 >
+                  <option value="" disabled>Select an assigned branch</option>
                   {branches.map(b => (
                     <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
@@ -317,6 +335,7 @@ const AddEmployeeModal = ({ isOpen, onClose, onSuccess }) => {
                     required 
                     type="number" 
                     step="1" 
+                    min="0"
                     name="salary" 
                     value={formData.salary} 
                     onChange={handleChange} 
@@ -353,7 +372,7 @@ const AddEmployeeModal = ({ isOpen, onClose, onSuccess }) => {
           <button 
             type="submit" 
             form="add-employee-form" 
-            disabled={loading} 
+            disabled={loading || !branches.some(branch => branch.id === formData.branch_id)} 
             className="px-6 py-2 text-xs font-semibold text-white bg-[var(--ink)] hover:bg-[var(--ink-2)] rounded-full shadow-xs transition-all disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
           >
             {loading ? 'Creating...' : 'Add Employee'}
