@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import AuthSideCarousel from '../components/AuthSideCarousel';
 
 const ChangePassword = () => {
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -63,7 +64,7 @@ const ChangePassword = () => {
     setIsLoading(true);
 
     try {
-      await api.put('/change-password', { newPassword });
+      await api.put('/change-password', { newPassword, currentPassword });
       toast.success('Password updated successfully. Please sign in again.');
       await signOut();
       navigate('/', { replace: true });
@@ -136,6 +137,7 @@ const ChangePassword = () => {
             </AnimatePresence>
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
+              {!profile?.forcePasswordChange && <input type="password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} placeholder="Current password" aria-label="Current password" required autoComplete="current-password" className="w-full h-12 px-5 rounded-full border border-neutral-300 bg-white text-sm" />}
               {/* New Password */}
               <div className="relative">
                 <input

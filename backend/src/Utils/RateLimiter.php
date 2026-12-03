@@ -34,6 +34,34 @@ class RateLimiter
         return $attempts < $maxAttempts;
     }
 
+    public static function reserve(PDO $conn, string $ip, string $action, int $maxAttempts, int $windowMinutes, ?string $subject = null): bool
+    {
+        $maxAttempts = max(1,min(100,$maxAttempts));
+        $windowMinutes = max(1,min(1440,$windowMinutes));
+        $buckets = [$ip => $subject === null ? $maxAttempts : min(1000,$maxAttempts*10)];
+        if ($subject !== null) $buckets['account:'.hash('sha256',strtolower(trim($subject)))] = $maxAttempts;
+        ksort($buckets);
+        $conn->beginTransaction();
+        try {
+            // Separate statements after taking the lock ensure a fresh READ COMMITTED snapshot.
+            $conn->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+            $lock = $conn->prepare('SELECT pg_advisory_xact_lock(hashtext(?),hashtext(?))');
+            foreach ($buckets as $key => $limit) $lock->execute([$action,$key]);
+            foreach ($buckets as $key => $limit) {
+                if (!self::checkLimit($conn,$key,$action,$limit,$windowMinutes)) {
+                    $conn->rollBack();
+                    return false;
+                }
+            }
+            foreach ($buckets as $key => $limit) self::recordAttempt($conn,$key,$action);
+            $conn->commit();
+            return true;
+        } catch (\Throwable $e) {
+            if ($conn->inTransaction()) $conn->rollBack();
+            throw $e;
+        }
+    }
+
     /**
      * Gets the remaining time in seconds until the lockout expires.
      * Returns null if not locked out.
@@ -105,18 +133,8 @@ class RateLimiter
      */
     public static function getClientIp(): string
     {
-        $keys = ['HTTP_CLIENT_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_FORWARDED', 'HTTP_X_CLUSTER_CLIENT_IP', 'HTTP_FORWARDED_FOR', 'HTTP_FORWARDED', 'REMOTE_ADDR'];
-        foreach ($keys as $key) {
-            if (array_key_exists($key, $_SERVER) === true) {
-                foreach (explode(',', $_SERVER[$key]) as $ip) {
-                    $ip = trim($ip);
-                    // just to be safe
-                    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
-                        return $ip;
-                    }
-                }
-            }
-        }
-        return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+        // Never accept arbitrary forwarding headers as an authenticated client address.
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        return filter_var($ip,FILTER_VALIDATE_IP) ? $ip : 'unknown';
     }
 }

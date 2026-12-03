@@ -263,12 +263,11 @@ $app->get('/api/employee/geofences', function (Request $request, Response $respo
         $maxAttempts = $settings['maps_rate_limit_attempts'] ?? 5;
         $windowMinutes = $settings['maps_rate_limit_window'] ?? 10;
 
-        if (!RateLimiter::checkLimit($conn, $ip, $action, $maxAttempts, $windowMinutes)) {
+        if (!RateLimiter::reserve($conn, $ip, $action, $maxAttempts, $windowMinutes, (string)($decodedToken->id ?? ""))) {
             $response->getBody()->write(json_encode(['error' => "Too many map loads. Please try again in {$windowMinutes} minutes."]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
         }
         
-        RateLimiter::recordAttempt($conn, $ip, $action);
 
         $stmt = $conn->query('SELECT id, name, latitude, longitude, radius FROM geofences ORDER BY id ASC');
         $geofences = $stmt->fetchAll(PDO::FETCH_ASSOC);

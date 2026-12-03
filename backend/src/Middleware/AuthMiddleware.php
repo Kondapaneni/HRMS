@@ -30,8 +30,8 @@ class AuthMiddleware
     {
         $authHeader = $request->getHeader('Authorization');
         $token = null;
-        if (!empty($authHeader)) {
-            $token = str_replace('Bearer ', '', $authHeader[0]);
+        if (count($authHeader) === 1 && preg_match('/\ABearer ([A-Za-z0-9_.-]+)\z/i',$authHeader[0],$parts)) {
+            $token = $parts[1];
         }
 
         if (empty($token)) {
@@ -66,7 +66,7 @@ class AuthMiddleware
             $identity = $stmt->fetch();
             if (!$identity) return $this->unauthorizedResponse("User account not found.");
             if (!in_array($identity['isActive'], [true,1,'1','true','t'], true))
-                return $this->forbiddenResponse("Your account has been deactivated.");
+                return $this->forbiddenResponse("Your account has been deactivated. Please contact your administrator.");
             if ($identity['role'] !== $decoded->role || $identity['email'] !== ($decoded->email ?? ''))
                 return $this->unauthorizedResponse("Account changed. Please sign in again.");
             if (in_array($identity['mfa_configured'], [true,1,'1','true','t'], true) && ($decoded->mfa ?? false) !== true)
@@ -78,9 +78,14 @@ class AuthMiddleware
             return $response->withHeader('Content-Type','application/json')->withStatus(503);
         }
 
+        if (in_array($identity['forcePasswordChange'],[true,1,'1','true','t'],true) &&
+            !in_array($request->getUri()->getPath(), ['/api/me','/api/change-password','/api/logout'],true)) {
+            return $this->forbiddenResponse("Password change required.");
+        }
+
         // Check roles if specified
         $roleAllowed = false;
-        if (empty($this->requiredRoles) || in_array($decoded->role, $this->requiredRoles)) {
+        if ((empty($this->requiredRoles) && !$this->requiredFeature) || in_array($decoded->role, $this->requiredRoles,true)) {
             $roleAllowed = true;
         }
 

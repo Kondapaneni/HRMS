@@ -33,7 +33,7 @@ $app->post('/api/candidate/register', function (Request $request, Response $resp
     $action = 'candidate_register';
     
     // Check rate limit (e.g. max 3 registrations per hour from same IP)
-    if (!RateLimiter::checkLimit($conn, $ip, $action, 3, 60)) {
+    if (!RateLimiter::reserve($conn, $ip, $action, 3, 60, $email)) {
         $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, 3, 60);
         $response->getBody()->write(json_encode([
             'error' => 'Too Many Registration Attempts. Please Try Again Later.',
@@ -51,7 +51,6 @@ $app->post('/api/candidate/register', function (Request $request, Response $resp
     $stmt = $conn->prepare('SELECT id FROM users WHERE email = :email');
     $stmt->execute(['email' => $email]);
     if ($stmt->fetch()) {
-        RateLimiter::recordAttempt($conn, $ip, $action);
         $response->getBody()->write(json_encode(['error' => 'Email is already registered']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
@@ -101,7 +100,6 @@ $app->post('/api/candidate/register', function (Request $request, Response $resp
         'body' => $emailBody
     ]);
 
-    RateLimiter::recordAttempt($conn, $ip, $action);
 
     $response->getBody()->write(json_encode(['message' => 'Registration successful! Please check your email to activate your account.']));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
@@ -144,7 +142,7 @@ $app->post('/api/candidate/login', function (Request $request, Response $respons
     $action = 'candidate_login';
     
     // Rate limits
-    if (!RateLimiter::checkLimit($conn, $ip, $action, 5, 15)) {
+    if (!RateLimiter::reserve($conn, $ip, $action, 5, 15, $email)) {
         $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, 5, 15);
         $response->getBody()->write(json_encode([
             'error' => 'Too Many Login Attempts. Please Try Again Later.',
@@ -160,7 +158,6 @@ $app->post('/api/candidate/login', function (Request $request, Response $respons
     if ($user && password_verify($password, $user['password'])) {
         $isActive = ($user['isActive'] === true || $user['isActive'] === 'true' || $user['isActive'] === 't' || $user['isActive'] == 1);
         if (!$isActive) {
-            RateLimiter::recordAttempt($conn, $ip, $action);
             $response->getBody()->write(json_encode(['error' => 'Please activate your account by clicking the link sent to your email.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
         }
@@ -180,11 +177,9 @@ $app->post('/api/candidate/login', function (Request $request, Response $respons
             'user' => $user
         ]));
         
-        RateLimiter::clearAttempts($conn, $ip, $action);
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     }
 
-    RateLimiter::recordAttempt($conn, $ip, $action);
     $response->getBody()->write(json_encode(['error' => 'Invalid email or password']));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
 });

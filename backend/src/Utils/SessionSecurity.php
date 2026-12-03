@@ -24,6 +24,24 @@ final class SessionSecurity
             'ver'=>$version,'mfa'=>$mfa],$secret,'HS256');
     }
 
+    public static function consumeTotp(PDO $conn, string $userId, string $secret, string $code, bool $confirmed = true): bool
+    {
+        if (!preg_match('/\A[0-9]{6}\z/',$code)) return false;
+        $now=time();
+        $counter=null;
+        for ($delta=-1;$delta<=1;$delta++) {
+            $at=$now+$delta*30;
+            if (hash_equals(TotpHelper::generateCode($secret,$at),$code)) {
+                $candidate=intdiv($at,30);
+                $counter=max($counter ?? 0,$candidate);
+            }
+        }
+        if ($counter === null) return false;
+        $stmt=$conn->prepare('UPDATE mfa_secrets SET last_used_step=? WHERE user_id=? AND secret=? AND confirmed=? AND (last_used_step IS NULL OR last_used_step<?)');
+        $stmt->execute([$counter,$userId,$secret,$confirmed?'true':'false',$counter]);
+        return $stmt->rowCount() === 1;
+    }
+
     public static function valid(PDO $conn, object $token, string $purpose, bool $consume = false): bool
     {
         if (($token->iss ?? '') !== 'acme_hrms' || ($token->type ?? '') !== $purpose ||

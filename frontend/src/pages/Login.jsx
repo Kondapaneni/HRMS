@@ -135,8 +135,7 @@ const Login = () => {
       } else if (userData.role === 'employee') {
         navigate('/employee');
       } else if (userData.role === 'candidate') {
-        if (signOut) await signOut();
-        throw new Error('Please use the Candidate Portal to sign in.');
+        navigate('/candidate/dashboard');
       } else {
         throw new Error(`Unrecognised account role '${userData.role}'. Contact your administrator.`);
       }
@@ -183,8 +182,7 @@ const Login = () => {
       } else if (verifiedUser.role === 'employee') {
         navigate('/employee');
       } else if (verifiedUser.role === 'candidate') {
-        if (signOut) await signOut();
-        throw new Error('Please use the Candidate Portal to sign in.');
+        navigate('/candidate/dashboard');
       } else {
         navigate('/');
       }
@@ -326,8 +324,7 @@ const Login = () => {
       } else if (userData.role === 'employee') {
         navigate('/employee');
       } else if (userData.role === 'candidate') {
-        if (signOut) await signOut();
-        throw new Error('Please use the Candidate Portal to sign in.');
+        navigate('/candidate/dashboard');
       } else {
         throw new Error(`Unrecognised account role '${userData.role}'. Contact your administrator.`);
       }

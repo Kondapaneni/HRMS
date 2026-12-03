@@ -20,9 +20,11 @@ import { QRCodeSVG } from 'qrcode.react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
+import { useAuth } from '../contexts/AuthContext';
 
 export default function MfaSecurityCard() {
   const queryClient = useQueryClient();
+  const { signOut } = useAuth();
 
   // Dialog & Flow States
   const [isSetupOpen, setIsSetupOpen] = useState(false);
@@ -77,6 +79,7 @@ export default function MfaSecurityCard() {
       return res.data;
     },
     onSuccess: (data) => {
+      if (typeof data.token === 'string' && data.token) localStorage.setItem('token',data.token);
       setBackupCodes(data.backupCodes || []);
       setSetupStep(3);
       queryClient.invalidateQueries(['mfa', 'status']);
@@ -114,7 +117,8 @@ export default function MfaSecurityCard() {
       setDisablePassword('');
       setDisableCode('');
       queryClient.invalidateQueries(['mfa', 'status']);
-      toast.success('Two-factor authentication disabled');
+      toast.success('Two-factor authentication disabled. Sign in again.');
+      signOut();
     },
     onError: (err) => {
       toast.error(err.response?.data?.error || 'Failed to disable 2FA');

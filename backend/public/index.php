@@ -193,11 +193,11 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
     $windowMinutes = $settings['login_rate_limit_window'] ?? 15;
     $sessionTimeout = $settings['session_timeout'] ?? '30';
 
-    if (!RateLimiter::checkLimit($conn, $ip, $action, $maxAttempts, $windowMinutes)) {
+    if (!RateLimiter::reserve($conn, $ip, $action, $maxAttempts, $windowMinutes, $email)) {
         $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, $maxAttempts, $windowMinutes);
         $response->getBody()->write(json_encode([
             'error' => "Too Many Login Attempts. Please Try Again Later.",
-            'secondsRemaining' => $secondsRemaining
+            'secondsRemaining' => $secondsRemaining ?? 60
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
@@ -267,14 +267,12 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
             'user' => $user
         ]));
         
-        RateLimiter::clearAttempts($conn, $ip, $action);
         
         return $response
             ->withHeader('Content-Type', 'application/json')
             ->withStatus(200);
     }
 
-    RateLimiter::recordAttempt($conn, $ip, $action);
 
     $response->getBody()->write(json_encode(['error' => 'Invalid email or password']));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
@@ -298,16 +296,15 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
     $action = 'otp_send';
 
     // Rate limit check: max 5 OTP requests per 10 minutes
-    if (!RateLimiter::checkLimit($conn, $ip, $action, 5, 10)) {
+    if (!RateLimiter::reserve($conn, $ip, $action, 5, 10, $email)) {
         $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, 5, 10);
         $response->getBody()->write(json_encode([
             'error' => "Too many verification attempts. Please wait before requesting another code.",
-            'secondsRemaining' => $secondsRemaining
+            'secondsRemaining' => $secondsRemaining ?? 60
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
 
-    RateLimiter::recordAttempt($conn, $ip, $action);
 
     // Verify user exists and is active
     $stmt = $conn->prepare('SELECT id, email, "firstName", "lastName", "isActive" FROM users WHERE LOWER(email) = LOWER(?)');
@@ -373,11 +370,11 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     $action = 'otp_verify';
 
     // Rate limit check
-    if (!RateLimiter::checkLimit($conn, $ip, $action, 6, 15)) {
+    if (!RateLimiter::reserve($conn, $ip, $action, 6, 15, $email)) {
         $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, 6, 15);
         $response->getBody()->write(json_encode([
             'error' => "Too Many Login Attempts. Please Try Again Later.",
-            'secondsRemaining' => $secondsRemaining
+            'secondsRemaining' => $secondsRemaining ?? 60
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
@@ -391,7 +388,6 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$user) {
-        RateLimiter::recordAttempt($conn, $ip, $action);
         $response->getBody()->write(json_encode(['error' => 'Invalid email or verification code']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
     }
@@ -403,19 +399,16 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     }
 
     if (empty($user['otp_code']) || empty($user['otp_expires_at'])) {
-        RateLimiter::recordAttempt($conn, $ip, $action);
         $response->getBody()->write(json_encode(['error' => 'No active verification code found. Please request a new code.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
     if (strtotime($user['otp_expires_at']) < time()) {
-        RateLimiter::recordAttempt($conn, $ip, $action);
         $response->getBody()->write(json_encode(['error' => 'Verification code has expired. Please request a new one.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
     if ($user['otp_code'] !== $otp) {
-        RateLimiter::recordAttempt($conn, $ip, $action);
         $response->getBody()->write(json_encode(['error' => 'Invalid verification code. Please check your email.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
     }
@@ -466,7 +459,6 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
         ];
     }
 
-    RateLimiter::clearAttempts($conn, $ip, $action);
 
     $response->getBody()->write(json_encode([
         'token' => $jwt,
@@ -613,6 +605,10 @@ $app->put('/api/change-password', function (Request $request, Response $response
     $conn = $db->getConnection();
     
     try {
+        if (!RateLimiter::reserve($conn,RateLimiter::getClientIp(),'change_password',5,15,(string)$decodedToken->id)) {
+            $response->getBody()->write(json_encode(['error'=>'Too many password change attempts.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(429);
+        }
         $check=$conn->prepare('SELECT password,"forcePasswordChange" FROM users WHERE id=?');
         $check->execute([$decodedToken->id]);
         $current=$check->fetch(PDO::FETCH_ASSOC);
@@ -623,7 +619,7 @@ $app->put('/api/change-password', function (Request $request, Response $response
         }
         $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
         
-        $stmt = $conn->prepare('UPDATE users SET password = ?, "forcePasswordChange" = false WHERE id = ? AND auth_version = ?');
+        $stmt = $conn->prepare('UPDATE users SET password = ?, "forcePasswordChange" = false, reset_token=NULL, reset_token_expires=NULL, otp_code=NULL, otp_expires_at=NULL WHERE id = ? AND auth_version = ?');
         $stmt->execute([$hashedPassword, $decodedToken->id,$decodedToken->ver]);
         if ($stmt->rowCount() !== 1) {
             $response->getBody()->write(json_encode(['error'=>'Session changed. Sign in again.']));
@@ -707,16 +703,15 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
     $maxAttempts = $settings['forgot_password_rate_limit_attempts'] ?? 3;
     $windowMinutes = $settings['forgot_password_rate_limit_window'] ?? 60;
 
-    if (!RateLimiter::checkLimit($conn, $ip, $action, $maxAttempts, $windowMinutes)) {
+    if (!RateLimiter::reserve($conn, $ip, $action, $maxAttempts, $windowMinutes, $email)) {
         $secondsRemaining = RateLimiter::getLockoutRemainingTime($conn, $ip, $action, $maxAttempts, $windowMinutes);
         $response->getBody()->write(json_encode([
             'error' => "Too Many Reset Attempts. Please Try Again Later.",
-            'secondsRemaining' => $secondsRemaining
+            'secondsRemaining' => $secondsRemaining ?? 60
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
     
-    RateLimiter::recordAttempt($conn, $ip, $action);
 
     // Check if user exists
     $stmt = $conn->prepare('SELECT id, "firstName", "lastName" FROM users WHERE email = :email AND "isActive" = true');
@@ -798,7 +793,7 @@ $app->post('/api/reset-password', function (Request $request, Response $response
     $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
 
     // Update password and clear token
-    $updateStmt = $conn->prepare("UPDATE users SET password = :hash, reset_token = NULL, reset_token_expires = NULL, \"forcePasswordChange\" = false WHERE id = :id AND reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP AND \"isActive\" = true");
+    $updateStmt = $conn->prepare("UPDATE users SET password = :hash, reset_token = NULL, reset_token_expires = NULL, otp_code=NULL, otp_expires_at=NULL, \"forcePasswordChange\" = false WHERE id = :id AND reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP AND \"isActive\" = true");
     $updateStmt->execute([
         'hash' => $passwordHash,
         'id' => $user['id'],
