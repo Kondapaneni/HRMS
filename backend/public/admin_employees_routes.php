@@ -40,7 +40,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
             $queryParams=array_merge($queryParams,$ids);
         }
     }
-    $sql = 'SELECT e.id, e."userId", e."employeeId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch, e."joinDate", ' . $salaryColumn . ', e.status, e.avatar, e."managerId", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch::uuid = b.id' . $whereClause . ' ORDER BY e."firstName" ASC LIMIT ? OFFSET ?';
+    $sql = 'SELECT e.id, e."userId", e."employeeId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch, e."joinDate", ' . $salaryColumn . ', e.status, e.avatar, e."managerId", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id' . $whereClause . ' ORDER BY e."firstName" ASC LIMIT ? OFFSET ?';
 
     try {
         $stmt = $conn->prepare($sql);
@@ -99,7 +99,7 @@ $app->get('/api/admin/employees/{id}', function (Request $request, Response $res
         $stmt = $conn->prepare('
             SELECT e.*, b.name as branch_name, u."isActive", u."mfaEnabled" 
             FROM employee e 
-            LEFT JOIN branches b ON e.branch::uuid = b.id
+            LEFT JOIN branches b ON e.branch = b.id
             LEFT JOIN users u ON e."userId" = u.id
             WHERE e.id = ?
         ');
