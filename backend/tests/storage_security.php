@@ -101,3 +101,17 @@ check(PrivateMedia::mime('avatars',$prefix.'.pdf')===null,'avatar PDF denied');
 check(rejectsMedia('avatars','<svg></svg>'),'avatar SVG denied');
 check(AvatarFiles::path('employee',$owner,$prefix.'.webp')==='/api/media/avatars/employee/'.$owner.'/'.str_repeat('a',48),'avatar path tied to employee record and version');
 check(AvatarFiles::path('employee','22222222-2222-4222-8222-222222222222',$prefix.'.webp')===null,'foreign avatar owner denied');
+
+check(\App\Utils\PrivateMedia::limit('loan_documents')===10485760,'loan photo limit 10 MiB');
+check(\App\Utils\PrivateMedia::limit('loan_signatures')===2097152,'loan signature limit 2 MiB');
+$loanId='11111111-1111-4111-8111-111111111111';
+$loanKey=$loanId.'/'.str_repeat('a',48).'.webp';
+check(\App\Utils\LoanFiles::presentDocument($loanId,'applicant_photo',$loanKey)!==null,'canonical loan photo path');
+check(\App\Utils\LoanFiles::presentDocument($loanId,'invalid_slot',$loanKey)===null,'unknown photo slot denied');
+check(\App\Utils\LoanFiles::presentDocument($loanId,'applicant_photo','https://example.invalid/photo')===null,'external loan photo URL rejected');
+check(\App\Utils\LoanFiles::signaturePath($loanId,'22222222-2222-4222-8222-222222222222/'.str_repeat('a',48).'.webp')===null,'foreign signature key denied');
+check(\App\Utils\LoanFiles::requiredSlots(['has_co_applicant'=>'Yes','guarantor_2_name'=>'Test'])===['applicant_photo','co_applicant_photo','guarantor_2_photo'],'required photos derived from application');
+$transferRow=['id'=>$loanId,'form_data'=>['timeline'=>[['stage'=>'Branch Operations']]],'signatures'=>['Origination'=>$loanKey]];
+check(\App\Utils\LoanFiles::hasTransferred($transferRow),'signed transfer recognized');
+$transferRow['signatures']=[];
+check(!\App\Utils\LoanFiles::hasTransferred($transferRow),'timeline alone cannot grant branch access');

@@ -60,7 +60,7 @@ namespace {
                 $this->result=['id'=>$d->uid,'userId'=>$d->uid,'employeeId'=>'TEST'];
             } elseif (str_contains($q,'WITH RECURSIVE downstream_hierarchy')) {
                 $this->result=[];
-            } elseif (str_contains($q,'FROM public.loan_applications') && str_contains($q,'FOR UPDATE')) {
+            } elseif (str_contains($q,'FROM public.loan_applications') && (str_contains($q,'FOR UPDATE')||str_contains($q,'created_by=? OR ? ='))) {
                 // The query must itself bind the record-owner or branch predicate.
                 if (str_contains($q,'created_by=? OR ? =') || str_contains($q,'created_by=? OR ?=')) {
                     if (count($p)!==4) throw new \RuntimeException('Owner predicate not bound');
@@ -69,6 +69,9 @@ namespace {
                     if (count($p)!==3) throw new \RuntimeException('Branch predicate not bound');
                     if ($p[2]===$d->otherBranch) $this->result=['id'=>$d->other,'form_data'=>'{}'];
                 } else { throw new \RuntimeException('Unscoped loan read'); }
+            } elseif (str_contains($q,'FROM public.loan_applications WHERE id::text=?')) {
+                $key=$d->other.'/'.str_repeat('a',48).'.webp';
+                $this->result=['id'=>$d->other,'created_by'=>$d->owner,'branch'=>$d->otherBranch,'status'=>'Under Review','form_data'=>json_encode(['timeline'=>[['stage'=>'Branch Operations']]]),'signatures'=>json_encode(['Origination'=>$key])];
             } elseif (str_contains($q,'DELETE FROM public.loan_applications')) {
                 if (!str_contains($q,'created_by=?') || count($p)!==4) throw new \RuntimeException('Unscoped delete');
                 $d->writes[]='scoped-delete';
@@ -175,6 +178,21 @@ namespace {
     check(callApi($app,$db,'GET','/api/admin/applications/'.$id.'/resume')===403,'candidate denied admin resume route');
     check(callApi($app,$db,'GET','/api/candidate/applications/'.$id.'/resume')===404,'candidate denied foreign application resume');
     check(callApi($app,$db,'POST','/api/candidate/applications',['job_id'=>$id,'resume_url'=>'https://example.invalid/resume.pdf'])===400,'untrusted resume URL rejected');
+    $loanFile='/api/media/loan-applications/'.$id.'/documents/applicant_photo/'.str_repeat('a',48);
+    $signatureFile='/api/media/loan-applications/'.$id.'/signature/'.str_repeat('a',48);
+    check(callApi($app,$db,'GET',$loanFile,[],false)===401,'loan file requires authentication');
+    check(callApi($app,$db,'GET',$signatureFile)===403,'candidate denied loan signature');
+    $db->role='employee';$db->features=[];
+    check(callApi($app,$db,'GET',$loanFile)===403,'ordinary employee denied loan photo');
+    $db->features=['canLoanOrigination'=>true];
+    check(callApi($app,$db,'GET',$loanFile)===404,'loan delegate denied foreign photo');
+    check(callApi($app,$db,'POST','/api/loans/applications/'.$id.'/transfer')===404,'loan delegate denied foreign transfer');
+    $db->features=['canBranchOperations'=>true];
+    check(callApi($app,$db,'GET',$signatureFile)===404,'branch delegate denied foreign signature');
+    $signed=['id'=>$id,'created_by'=>$db->owner,'branch'=>$db->branch,'form_data'=>['timeline'=>[['stage'=>'Branch Operations']]],'signatures'=>['Origination'=>$id.'/'.str_repeat('a',48).'.webp']];
+    check(\App\Utils\LoanFiles::canRead($db,(object)['id'=>$db->uid,'role'=>'employee'],$signed),'same branch delegate allowed signed transfer');
+    $signed['signatures']=[];
+    check(!\App\Utils\LoanFiles::canRead($db,(object)['id'=>$db->uid,'role'=>'employee'],$signed),'same branch cannot read untransferred application');
     check(!$db->tx,'denied routes close transactions');
     // The delete predicate is executed, but the fake database returns zero matching rows.
     check($db->writes===['scoped-delete'],'denied requests performed no unscoped writes');

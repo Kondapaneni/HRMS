@@ -1,0 +1,55 @@
+ALTER TABLE public.loan_documents ADD CONSTRAINT loan_private_photo_ck CHECK (application_id ~ '^[a-f0-9-]{36}$' AND slot_key IN ('applicant_photo','co_applicant_photo','guarantor_1_photo','guarantor_2_photo','guarantor_3_photo') AND url ~ ('^'||application_id||'/[a-f0-9]{48}\.webp$'));
+ALTER TABLE public.loan_applications ADD CONSTRAINT loan_private_signature_ck CHECK (signatures IS NULL OR signatures='{}'::jsonb OR (jsonb_typeof(signatures)='object' AND (signatures-'Origination')='{}'::jsonb AND coalesce(signatures->>'Origination' ~ ('^'||id::text||'/[a-f0-9]{48}\.webp$'),false)));
+ALTER TABLE private_storage.media_file_tickets DROP CONSTRAINT media_file_tickets_bucket_check,
+ DROP CONSTRAINT media_file_tickets_check1,
+ ADD CONSTRAINT media_file_tickets_bucket_check CHECK(bucket IN ('holidays','expenses','attendance','job_descriptions','offer_letters','resumes','training_videos','avatars','loan_documents','loan_signatures')),
+ ADD CONSTRAINT media_file_tickets_check1 CHECK ((operation='upload' AND byte_count BETWEEN 1 AND CASE WHEN bucket='training_videos' THEN 52428800 WHEN bucket='loan_documents' THEN 10485760 WHEN bucket='loan_signatures' THEN 2097152 ELSE 5242880 END AND content_hash ~ '^[a-f0-9]{64}$' AND byte_count IS NOT NULL AND content_hash IS NOT NULL) OR (operation IN ('download','delete') AND byte_count IS NULL AND content_hash IS NULL)),
+ ADD CONSTRAINT media_loan_type_ck CHECK(bucket NOT IN ('loan_documents','loan_signatures') OR (mime IN ('image/jpeg','image/png','image/webp') AND object_key ~ '\.(jpg|png|webp)$'));
+CREATE OR REPLACE FUNCTION private_storage.enqueue_orphan_file_cleanup()
+RETURNS integer LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $f$
+DECLARE r record; token text; total integer:=0;
+BEGIN
+ FOR r IN
+ SELECT o.bucket_id,o.name FROM storage.objects o
+ WHERE o.created_at<now()-interval '24 hours'
+ AND (
+  (o.bucket_id='candidate_documents' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.pdf$' AND NOT EXISTS(SELECT 1 FROM public.candidate_documents d WHERE d.file_path=o.name))
+  OR (o.bucket_id='holidays' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.(jpg|png|webp)$' AND NOT EXISTS(SELECT 1 FROM public.company_holidays h WHERE h."holidayImage"=o.name))
+  OR (o.bucket_id='expenses' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.(jpg|png|webp|pdf)$' AND NOT EXISTS(SELECT 1 FROM public.expenses e WHERE e.bill_url=o.name))
+  OR (o.bucket_id='job_descriptions' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.pdf$' AND NOT EXISTS(SELECT 1 FROM public.jobs j WHERE j.description_pdf_url=o.name))
+  OR (o.bucket_id='offer_letters' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.pdf$' AND NOT EXISTS(SELECT 1 FROM public.applications a WHERE a.offer_letter_key=o.name))
+  OR (o.bucket_id='resumes' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.(pdf|doc|docx)$' AND NOT EXISTS(
+    SELECT 1 FROM public.candidate_resumes r WHERE r.storage_key=o.name AND (r.active OR EXISTS(SELECT 1 FROM public.applications a WHERE a.resume_id=r.id AND a.candidate_id=r.candidate_id))
+  ))
+  OR (o.bucket_id='training_videos' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.(mp4|mov|webm)$' AND NOT EXISTS(SELECT 1 FROM public.training_videos v WHERE v.video_url=o.name))
+  OR (o.bucket_id='avatars' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.webp$' AND NOT EXISTS(
+    SELECT 1 FROM private_storage.avatar_files a WHERE a.storage_key=o.name AND
+    ((a.kind='employee' AND EXISTS(SELECT 1 FROM public.employee e WHERE e.id=a.owner_id AND e.avatar=a.display_url)) OR
+     (a.kind='candidate' AND EXISTS(SELECT 1 FROM public.candidate_profiles cp WHERE cp.user_id=a.owner_id AND cp.avatar_url=a.display_url)))
+  ))
+  OR (o.bucket_id='loan_documents' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.webp$' AND NOT EXISTS(SELECT 1 FROM public.loan_documents d JOIN public.loan_applications a ON a.id::text=d.application_id WHERE d.url=o.name))
+  OR (o.bucket_id='loan_signatures' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.webp$' AND NOT EXISTS(SELECT 1 FROM public.loan_applications a WHERE a.signatures->>'Origination'=o.name))
+  OR (
+    o.bucket_id='attendance' AND o.name ~ '^[a-f0-9-]{36}/[a-f0-9]{48}\.webp$'
+    AND NOT EXISTS(SELECT 1 FROM public.attendance a WHERE (a."checkInPhoto"=o.name OR a."checkOutPhoto"=o.name))
+    AND NOT EXISTS(SELECT 1 FROM public.attendance_punches p WHERE p.photo=o.name)
+  )
+ )
+ ORDER BY o.created_at,o.id LIMIT 10
+ LOOP
+  token:=encode(extensions.gen_random_bytes(32),'hex');
+  IF r.bucket_id='candidate_documents' THEN
+   INSERT INTO private_storage.candidate_file_tickets(token_hash,operation,object_key) VALUES(encode(extensions.digest(token,'sha256'),'hex'),'delete',r.name);
+   PERFORM net.http_post(url:='https://usivcbuuolajkajkyvoh.supabase.co/functions/v1/candidate-files',
+     headers:=jsonb_build_object('Content-Type','application/json','X-File-Ticket',token,'X-File-Operation','delete'),body:='{}'::jsonb,timeout_milliseconds:=15000);
+  ELSE
+   INSERT INTO private_storage.media_file_tickets(token_hash,operation,bucket,object_key,mime)
+   VALUES(encode(extensions.digest(token,'sha256'),'hex'),'delete',r.bucket_id,r.name,CASE split_part(r.name,'.',2) WHEN 'jpg' THEN 'image/jpeg' WHEN 'png' THEN 'image/png' WHEN 'webp' THEN 'image/webp' WHEN 'doc' THEN 'application/msword' WHEN 'docx' THEN 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' WHEN 'mp4' THEN 'video/mp4' WHEN 'mov' THEN 'video/quicktime' WHEN 'webm' THEN 'video/webm' ELSE 'application/pdf' END);
+   PERFORM net.http_post(url:='https://usivcbuuolajkajkyvoh.supabase.co/functions/v1/private-media',
+     headers:=jsonb_build_object('Content-Type','application/json','X-File-Ticket',token,'X-File-Operation','delete'),body:='{}'::jsonb,timeout_milliseconds:=15000);
+  END IF;
+  total:=total+1;
+ END LOOP;
+ RETURN total;
+END $f$;
+REVOKE ALL ON FUNCTION private_storage.enqueue_orphan_file_cleanup() FROM PUBLIC,anon,authenticated,service_role,app_runtime;

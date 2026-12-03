@@ -3,6 +3,8 @@
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use App\Config\Database;
+use App\Utils\LoanFiles;
+use App\Utils\PrivateMedia;
 
 /**
  * Helper function to fetch all documents for a loan application from public.loan_documents table.
@@ -21,10 +23,8 @@ function getLoanDocumentsFromTable($conn, $appId, $uuidId = null, $leadId = null
 
     $docsMap = [];
     foreach ($rows as $r) {
-        $docsMap[$r['slot_key']] = [
-            'url' => $r['url'],
-            'slot_key' => $r['slot_key']
-        ];
+        $doc=\App\Utils\LoanFiles::presentDocument((string)($uuidId ?: $appId),$r['slot_key'],$r['url']);
+        if($doc!==null) $docsMap[$r['slot_key']]=$doc;
     }
     return $docsMap;
 }
@@ -80,38 +80,10 @@ function resolveLoanDocumentsForRow(array $docsByAppId, $appId, $uuidId = null, 
 
     $docsMap = [];
     foreach ($matched as $d) {
-        $docsMap[$d['slot_key']] = [
-            'url' => $d['url'],
-            'slot_key' => $d['slot_key']
-        ];
+        $doc=\App\Utils\LoanFiles::presentDocument((string)($uuidId ?: $appId),$d['slot_key'],$d['url']);
+        if($doc!==null) $docsMap[$d['slot_key']]=$doc;
     }
     return $docsMap;
-}
-
-/**
- * Helper function to upsert documents into public.loan_documents table.
- */
-function upsertLoanDocumentsToTable($conn, $appId, array $documents) {
-    if (empty($documents) || empty($appId)) return;
-
-    $upsertStmt = $conn->prepare('
-        INSERT INTO public.loan_documents (application_id, slot_key, url, updated_at)
-        VALUES (?, ?, ?, NOW())
-        ON CONFLICT (application_id, slot_key) DO UPDATE SET
-            url = EXCLUDED.url,
-            updated_at = NOW()
-    ');
-
-    foreach ($documents as $slotKey => $doc) {
-        $url = is_array($doc) ? ($doc['url'] ?? $doc['proxy_url'] ?? '') : (is_string($doc) ? $doc : '');
-        if (empty($url)) continue;
-
-        $upsertStmt->execute([
-            (string)$appId,
-            (string)$slotKey,
-            (string)$url
-        ]);
-    }
 }
 
 /**
@@ -132,7 +104,7 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
     $status = trim($data['status'] ?? 'Created');
     $formData = $data['form_data'] ?? $data;
     $leadId = $data['lead_id'] ?? $formData['lead_id'] ?? null;
-    $documents = $data['documents'] ?? $formData['documents'] ?? [];
+    if (!is_array($formData)||!in_array($status,['Draft','Created'],true)||!empty($data['documents'])||!empty($formData['documents'])) return LoanFiles::jsonResponse($response,400,['error'=>'Use the dedicated document upload and signed transfer routes.']);
 
     // Extract fallback name / phone from form_data if not top-level
     if (empty($applicantName) && !empty($formData['applicant_name'])) {
@@ -170,7 +142,7 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
         // Filter out empty string, null, or whitespace-only fields from form_data json payload
         $cleanedFormData = [];
         foreach ($formData as $k => $v) {
-            if (in_array(strtolower((string)$k),['documents','id','application_id','created_by','branch','signatures','edit_logs','audit_logs'],true)) continue;
+            if (in_array(strtolower((string)$k),['documents','id','application_id','created_by','branch','signatures','edit_logs','audit_logs','timeline','stage','current_stage','stage_history'],true)) continue;
             if ($v !== null && !(is_string($v) && trim($v) === '')) {
                 $cleanedFormData[$k] = $v;
             }
@@ -274,9 +246,7 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
             }
 
             $appId = $application['id'];
-            if (is_array($documents) && !empty($documents)) {
-                upsertLoanDocumentsToTable($conn, $appId, $documents);
-            }
+            $application=LoanFiles::presentRow($application);
             $application['documents'] = getLoanDocumentsFromTable($conn, $appId, $application['id'], $application['lead_id']);
         }
 
@@ -399,6 +369,7 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
             if (isset($row['signatures']) && is_string($row['signatures'])) {
                 $row['signatures'] = json_decode($row['signatures'], true);
             }
+            $row=LoanFiles::presentRow($row);
             $row['documents'] = resolveLoanDocumentsForRow($docsByAppId, $row['application_id'], $row['id'], $row['lead_id']);
 
             $auditLogs = [];
@@ -435,216 +406,118 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
     }
 })->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
-/**
- * Endpoint to save or update documents for a loan application into dedicated public.loan_documents table.
- */
-$app->post('/api/loans/applications/{id}/documents', function (Request $request, Response $response, $args) {
-    $identifier = $args['id'];
-    $data = $request->getParsedBody();
-
-    if (!is_array($data)) {
-        $raw = (string)$request->getBody();
-        $data = json_decode($raw, true) ?: [];
-    }
-
-    $documents = $data['documents'] ?? [];
-
+// Photo bytes are accepted only through an owner-scoped, validated upload.
+$app->post('/api/loans/applications/{id}/documents', function(Request $request,Response $response,$args){
+    $conn=null;
     try {
-        $db = new Database();
-        $conn = $db->getConnection();
-        $actor=$request->getAttribute('user');
+        $conn=(new Database())->getConnection();$actor=$request->getAttribute('user');
+        $row=LoanFiles::findOwned($conn,$args['id'],$actor);
+        if(!$row) return LoanFiles::jsonResponse($response,404,['error'=>'Loan application not found']);
+        if(!LoanFiles::editable($row)) return LoanFiles::jsonResponse($response,409,['error'=>'Application is not editable']);
+        $slot=$request->getParsedBody()['slot_key']??null;$file=$request->getUploadedFiles()['file']??null;
+        if(!is_string($slot)||!in_array($slot,LoanFiles::requiredSlots(LoanFiles::json($row['form_data'])),true)||!$file instanceof \Psr\Http\Message\UploadedFileInterface) throw new \InvalidArgumentException('Select an applicable photo and upload a file.');
+        $id=(string)$row['id'];$key=PrivateMedia::upload($conn,'loan_documents',$id,$file);
         $conn->beginTransaction();
-
-        // Find application by UUID id or application_id or lead_id
-        $findStmt = $conn->prepare('
-            SELECT id, application_id, lead_id, loan_type, status, form_data
-            FROM public.loan_applications
-            WHERE (id::text = ? OR application_id = ?) AND (created_by=? OR ? = \'admin\')
-            ORDER BY created_at DESC
-            LIMIT 1 FOR UPDATE
-        ');
-        $findStmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
-        $appRow = $findStmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$appRow) {
-            $conn->rollBack();
-            $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+        $locked=LoanFiles::findOwned($conn,$id,$actor,true);
+        if(!$locked||!LoanFiles::editable($locked)||!in_array($slot,LoanFiles::requiredSlots(LoanFiles::json($locked['form_data'])),true)){
+            $conn->rollBack();return LoanFiles::jsonResponse($response,409,['error'=>'Application changed during upload']);
         }
-
-        $appId = $appRow['application_id'] ?: $appRow['id'];
-
-        $appId=$appRow['id'];
-        // Save/Upsert documents directly into dedicated public.loan_documents table
-        if (is_array($documents) && !empty($documents)) {
-            upsertLoanDocumentsToTable($conn, $appId, $documents);
-        }
-
-        // Fetch all current documents from dedicated public.loan_documents table
-        $allDocs = getLoanDocumentsFromTable($conn, $appId, $appRow['id'], $appRow['lead_id']);
-
-        if (isset($appRow['form_data']) && is_string($appRow['form_data'])) {
-            $appRow['form_data'] = json_decode($appRow['form_data'], true);
-        }
-        $appRow['documents'] = $allDocs;
-
+        $stmt=$conn->prepare('INSERT INTO public.loan_documents(application_id,slot_key,url,updated_at) VALUES(?,?,?,now()) ON CONFLICT(application_id,slot_key) DO UPDATE SET url=EXCLUDED.url,updated_at=now()');
+        $stmt->execute([$id,$slot,$key]);
+        $docs=getLoanDocumentsFromTable($conn,$id);
         $conn->commit();
-        $response->getBody()->write(json_encode([
-            'success' => true,
-            'message' => 'Documents saved successfully to loan_documents table',
-            'application' => $appRow,
-            'documents' => $allDocs
-        ]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
-    } catch (\Exception $e) {
-        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-        error_log("Error updating application documents: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'Failed to save documents: ' . $e->getMessage()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return LoanFiles::jsonResponse($response,200,['success'=>true,'documents'=>$docs]);
+    } catch(\InvalidArgumentException $e){
+        if($conn&&$conn->inTransaction())$conn->rollBack();
+        return LoanFiles::jsonResponse($response,400,['error'=>$e->getMessage()]);
+    } catch(\Throwable $e){
+        if($conn&&$conn->inTransaction())$conn->rollBack();
+        error_log('Loan photo upload failed');
+        return LoanFiles::jsonResponse($response,503,['error'=>'Unable to upload document']);
     }
-})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
+})->add(new \App\Middleware\AuthMiddleware(['admin'],'loanOrigination'));
 
-/**
- * Endpoint to delete a specific document from a loan application in dedicated public.loan_documents table.
- */
-$app->delete('/api/loans/applications/{id}/documents/{docKey}', function (Request $request, Response $response, $args) {
-    $identifier = $args['id'];
-    $docKey = $args['docKey'];
-
+$app->delete('/api/loans/applications/{id}/documents/{docKey}',function(Request $request,Response $response,$args){
+    $conn=null;
     try {
-        $db = new Database();
-        $conn = $db->getConnection();
-        $actor=$request->getAttribute('user');
-        $conn->beginTransaction();
-
-        $findStmt = $conn->prepare('
-            SELECT id, application_id, lead_id
-            FROM public.loan_applications
-            WHERE (id::text = ? OR application_id = ?) AND (created_by=? OR ? = \'admin\')
-            ORDER BY created_at DESC
-            LIMIT 1 FOR UPDATE
-        ');
-        $findStmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
-        $appRow = $findStmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$appRow) {
-            $conn->rollBack();
-            $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+        $conn=(new Database())->getConnection();$conn->beginTransaction();
+        $row=LoanFiles::findOwned($conn,$args['id'],$request->getAttribute('user'),true);
+        if(!$row){$conn->rollBack();return LoanFiles::jsonResponse($response,404,['error'=>'Loan application not found']);}
+        if(!LoanFiles::editable($row)||!in_array($args['docKey'],LoanFiles::SLOTS,true)){
+            $conn->rollBack();return LoanFiles::jsonResponse($response,409,['error'=>'Application or document is not editable']);
         }
+        $stmt=$conn->prepare('DELETE FROM public.loan_documents WHERE application_id=? AND slot_key=?');
+        $stmt->execute([(string)$row['id'],$args['docKey']]);
+        $docs=getLoanDocumentsFromTable($conn,(string)$row['id']);$conn->commit();
+        return LoanFiles::jsonResponse($response,200,['success'=>true,'documents'=>$docs]);
+    }catch(\Throwable $e){
+        if($conn&&$conn->inTransaction())$conn->rollBack();
+        return LoanFiles::jsonResponse($response,503,['error'=>'Unable to delete document']);
+    }
+})->add(new \App\Middleware\AuthMiddleware(['admin'],'loanOrigination'));
 
-        $appId = $appRow['application_id'] ?: $appRow['id'];
+// Do not allow a caller to inject a signature URL, timeline, or transfer status.
+$app->patch('/api/loans/applications/{id}/status',function(Request $request,Response $response,$args){
+    try{
+        $conn=(new Database())->getConnection();
+        $row=LoanFiles::findOwned($conn,$args['id'],$request->getAttribute('user'));
+        return $row?LoanFiles::jsonResponse($response,400,['error'=>'Use the signed transfer route.']):LoanFiles::jsonResponse($response,404,['error'=>'Loan application not found']);
+    }catch(\Throwable $e){return LoanFiles::jsonResponse($response,503,['error'=>'Unable to update application']);}
+})->add(new \App\Middleware\AuthMiddleware(['admin'],'loanOrigination'));
 
-        // Delete row from dedicated public.loan_documents table
-        $delStmt = $conn->prepare('
-            DELETE FROM public.loan_documents
-            WHERE application_id = ? AND slot_key = ?
-        ');
-        $delStmt->execute([(string)$appRow['id'],$docKey]);
-
-        // Fetch remaining documents from dedicated table
-        $remainingDocs = getLoanDocumentsFromTable($conn, $appId, $appRow['id'], $appRow['lead_id']);
-
+// Validate the signature and all required photos before atomically recording the transfer.
+$app->post('/api/loans/applications/{id}/transfer',function(Request $request,Response $response,$args){
+    $conn=null;
+    try{
+        $conn=(new Database())->getConnection();$actor=$request->getAttribute('user');
+        $row=LoanFiles::findOwned($conn,$args['id'],$actor);
+        if(!$row)return LoanFiles::jsonResponse($response,404,['error'=>'Loan application not found']);
+        $ready=function(array $r)use($conn):bool{
+            if(!LoanFiles::editable($r)||empty($r['branch']))return false;
+            $docs=getLoanDocumentsFromTable($conn,(string)$r['id']);
+            return !array_diff(LoanFiles::requiredSlots(LoanFiles::json($r['form_data'])),array_keys($docs));
+        };
+        if(!$ready($row))return LoanFiles::jsonResponse($response,409,['error'=>'Application must have an assigned branch and all required photos before transfer.']);
+        $file=$request->getUploadedFiles()['signature_file']??null;
+        if(!$file instanceof \Psr\Http\Message\UploadedFileInterface)throw new \InvalidArgumentException('Signature image is required.');
+        $id=(string)$row['id'];$key=PrivateMedia::upload($conn,'loan_signatures',$id,$file);
+        $conn->beginTransaction();$locked=LoanFiles::findOwned($conn,$id,$actor,true);
+        if(!$locked||!$ready($locked)){$conn->rollBack();return LoanFiles::jsonResponse($response,409,['error'=>'Application changed during transfer']);}
+        $form=LoanFiles::json($locked['form_data']);
+        $event=['stage'=>'Branch Operations','timestamp'=>gmdate('Y-m-d\TH:i:s\Z'),'signature'=>LoanFiles::signaturePath($id,$key),'signed_by'=>$actor->id];
+        $form['timeline']=is_array($form['timeline']??null)?$form['timeline']:[];
+        $form['timeline'][]=$event;
+        $stmt=$conn->prepare("UPDATE public.loan_applications SET status='Under Review',form_data=?::jsonb,signatures=?::jsonb,updated_at=now() WHERE id=?");
+        $stmt->execute([json_encode($form,JSON_UNESCAPED_SLASHES),json_encode(['Origination'=>$key]),$id]);
         $conn->commit();
-        $response->getBody()->write(json_encode([
-            'success' => true,
-            'message' => 'Document removed successfully from loan_documents table',
-            'documents' => $remainingDocs
-        ]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
-    } catch (\Exception $e) {
-        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-        error_log("Error deleting document: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'Failed to delete document']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return LoanFiles::jsonResponse($response,200,['success'=>true,'status'=>'Under Review','timelineEvent'=>$event]);
+    }catch(\InvalidArgumentException $e){
+        if($conn&&$conn->inTransaction())$conn->rollBack();return LoanFiles::jsonResponse($response,400,['error'=>$e->getMessage()]);
+    }catch(\Throwable $e){
+        if($conn&&$conn->inTransaction())$conn->rollBack();error_log('Signed loan transfer failed');return LoanFiles::jsonResponse($response,503,['error'=>'Unable to transfer application']);
     }
-})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
+})->add(new \App\Middleware\AuthMiddleware(['admin'],'loanOrigination'));
 
-/**
- * Endpoint to update loan application status and append to timeline
- */
-$app->patch('/api/loans/applications/{id}/status', function (Request $request, Response $response, $args) {
-    $identifier = $args['id'];
-    $data = $request->getParsedBody();
+$app->get('/api/media/loan-applications/{id}/documents/{slot}/{version}',function(Request $request,Response $response,$args){
+    try{
+        $conn=(new Database())->getConnection();$row=LoanFiles::readable($conn,$args['id'],$request->getAttribute('user'));
+        if(!$row||!in_array($args['slot'],LoanFiles::SLOTS,true))return LoanFiles::jsonResponse($response,404,['error'=>'Document not found']);
+        $stmt=$conn->prepare('SELECT url FROM public.loan_documents WHERE application_id=? AND slot_key=?');
+        $stmt->execute([$args['id'],$args['slot']]);$key=$stmt->fetchColumn();
+        $doc=LoanFiles::presentDocument($args['id'],$args['slot'],$key);
+        if(!$doc||$doc['url']!==$request->getUri()->getPath())return LoanFiles::jsonResponse($response,404,['error'=>'Document not found']);
+        return PrivateMedia::deliver($conn,$response,'loan_documents',$key);
+    }catch(\Throwable $e){return LoanFiles::jsonResponse($response,503,['error'=>'Unable to load document']);}
+})->add(new \App\Middleware\AuthMiddleware(['admin'],['loanOrigination','branchOperations']));
 
-    if (!is_array($data)) {
-        $raw = (string)$request->getBody();
-        $data = json_decode($raw, true) ?: [];
-    }
-
-    $status = trim($data['status'] ?? '');
-    $timelineEvent = $data['timelineEvent'] ?? null;
-    $signatureData = $data['signatureData'] ?? null;
-
-    if (empty($status)) {
-        $response->getBody()->write(json_encode(['error' => 'Status is required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
-    }
-
-    try {
-        $db = new Database();
-        $conn = $db->getConnection();
-        $actor=$request->getAttribute('user');
-        $conn->beginTransaction();
-
-        $findStmt = $conn->prepare('
-            SELECT id, form_data
-            FROM public.loan_applications
-            WHERE (id::text = ? OR application_id = ?) AND (created_by=? OR ? = \'admin\')
-            ORDER BY created_at DESC
-            LIMIT 1 FOR UPDATE
-        ');
-        $findStmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
-        $appRow = $findStmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$appRow) {
-            $conn->rollBack();
-            $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
-        }
-
-        $formData = is_string($appRow['form_data']) ? json_decode($appRow['form_data'], true) : ($appRow['form_data'] ?: []);
-
-        if ($timelineEvent) {
-            if (!isset($formData['timeline']) || !is_array($formData['timeline'])) {
-                $formData['timeline'] = [];
-            }
-            $formData['timeline'][] = $timelineEvent;
-        }
-
-        $jsonPayload = json_encode($formData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-
-        $updateQuery = 'UPDATE public.loan_applications SET status = ?, form_data = ?::jsonb, updated_at = NOW()';
-        $updateParams = [$status, $jsonPayload];
-
-        if ($signatureData && is_array($signatureData)) {
-            $signaturePayload = json_encode($signatureData);
-            $updateQuery = 'UPDATE public.loan_applications SET status = ?, form_data = ?::jsonb, signatures = COALESCE(signatures, \'{}\'::jsonb) || ?::jsonb, updated_at = NOW()';
-            $updateParams = [$status, $jsonPayload, $signaturePayload];
-        }
-
-        $updateQuery .= ' WHERE id = ?';
-        $updateParams[] = $appRow['id'];
-
-        $updateStmt = $conn->prepare($updateQuery);
-        $updateStmt->execute($updateParams);
-
-        $conn->commit();
-        $response->getBody()->write(json_encode([
-            'success' => true,
-            'message' => 'Status updated successfully'
-        ]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
-    } catch (\Exception $e) {
-        if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
-        error_log("Error updating application status: " . $e->getMessage());
-        $response->getBody()->write(json_encode(['error' => 'Failed to update application status']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
-    }
-})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
+$app->get('/api/media/loan-applications/{id}/signature/{version}',function(Request $request,Response $response,$args){
+    try{
+        $conn=(new Database())->getConnection();$row=LoanFiles::readable($conn,$args['id'],$request->getAttribute('user'));
+        $key=LoanFiles::json($row['signatures']??null)['Origination']??null;
+        if(!$row||LoanFiles::signaturePath($args['id'],$key)!==$request->getUri()->getPath())return LoanFiles::jsonResponse($response,404,['error'=>'Signature not found']);
+        return PrivateMedia::deliver($conn,$response,'loan_signatures',$key);
+    }catch(\Throwable $e){return LoanFiles::jsonResponse($response,503,['error'=>'Unable to load signature']);}
+})->add(new \App\Middleware\AuthMiddleware(['admin'],['loanOrigination','branchOperations']));
 
 /**
  * Endpoint to delete a loan application.

@@ -13,7 +13,7 @@ final class PrivateMedia
     public static function mime(string $bucket,string $key): ?string
     {
         $extensions=match($bucket){
-            'holidays','attendance','avatars'=>['jpg','png','webp'],
+            'holidays','attendance','avatars','loan_documents','loan_signatures'=>['jpg','png','webp'],
             'expenses'=>['jpg','png','webp','pdf'],
             'job_descriptions','offer_letters'=>['pdf'],
             'resumes'=>['pdf','doc','docx'],
@@ -29,7 +29,7 @@ final class PrivateMedia
     }
     public static function limit(string $bucket): int
     {
-        return $bucket==='training_videos'?52428800:self::LIMIT;
+        return match($bucket){'training_videos'=>52428800,'loan_documents'=>10485760,'loan_signatures'=>2097152,default=>self::LIMIT};
     }
     public static function sanitize(string $bucket,string $bytes): array
     {
@@ -46,7 +46,7 @@ final class PrivateMedia
             if (!CandidateFileStorage::validPdf($bytes)) throw new \InvalidArgumentException('Invalid PDF.');
             return [$bytes,'pdf'];
         }
-        if (!in_array($bucket,['holidays','expenses','attendance','avatars'],true)||!in_array($mime,['image/jpeg','image/png','image/webp'],true)) throw new \InvalidArgumentException('Unsupported file type.');
+        if (!in_array($bucket,['holidays','expenses','attendance','avatars','loan_documents','loan_signatures'],true)||!in_array($mime,['image/jpeg','image/png','image/webp'],true)) throw new \InvalidArgumentException('Unsupported file type.');
         $size=@getimagesizefromstring($bytes);
         if (!$size||$size[0]<1||$size[1]<1||$size[0]>4096||$size[1]>4096||$size[0]*$size[1]>8000000||($size['mime']??'')!==$mime) throw new \InvalidArgumentException('Invalid or oversized image dimensions.');
         $image=@imagecreatefromstring($bytes);
@@ -59,7 +59,7 @@ final class PrivateMedia
             $ok=imagewebp($image,null,85);
             $result=ob_get_contents();
         } finally {ob_end_clean();imagedestroy($image);}
-        if (!$ok||!is_string($result)||strlen($result)<1||strlen($result)>self::LIMIT||
+        if (!$ok||!is_string($result)||strlen($result)<1||strlen($result)>self::limit($bucket)||
             (new \finfo(FILEINFO_MIME_TYPE))->buffer($result)!=='image/webp') throw new \InvalidArgumentException('Image cannot be processed.');
         return [$result,'webp'];
     }

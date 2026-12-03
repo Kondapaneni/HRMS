@@ -965,18 +965,12 @@ $app->get('/Bills/{filename:.+}', function (Request $request, Response $response
 
 // Loan Document proxy route
 $app->get('/Loan-Document/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/loan_documents/" . $encodedFilename;
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Loan Signature proxy route
 $app->get('/Loan-Signature/{filename:.+}', function (Request $request, Response $response, $args) {
-    $filename = $args['filename'];
-    $encodedFilename = implode('/', array_map('rawurlencode', explode('/', $filename)));
-    $supabaseUrl = $_ENV['VITE_SUPABASE_URL'] . "/storage/v1/object/public/loan_signatures/" . $encodedFilename;
-    return streamSupabaseFile($supabaseUrl, $response, $filename, 'inline');
+    return $response->withStatus(404)->withHeader('Cache-Control','no-store');
 });
 
 // Legacy public video URLs must not expose private files.
