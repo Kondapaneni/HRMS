@@ -49,11 +49,11 @@ $app->post('/api/leads', function (Request $request, Response $response, $args) 
         return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
         
     } catch (\PDOException $e) {
-        error_log("Database error creating lead: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Database error while saving lead']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
-        error_log("Error creating lead: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'An error occurred while saving the lead']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
@@ -98,11 +98,11 @@ $app->get('/api/leads/list', function (Request $request, Response $response, $ar
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         
     } catch (\PDOException $e) {
-        error_log("Database error fetching leads: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Database error while fetching leads']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
-        error_log("Error fetching leads: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching leads']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
@@ -158,11 +158,11 @@ $app->put('/api/leads/{id}/status', function (Request $request, Response $respon
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         
     } catch (\PDOException $e) {
-        error_log("Database error updating lead status: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Database error while updating status']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     } catch (\Exception $e) {
-        error_log("Error updating lead status: " . $e->getMessage());
+        error_log('Request failed: '.get_class($e));
         $response->getBody()->write(json_encode(['error' => 'An error occurred while updating status']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }

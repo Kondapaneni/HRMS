@@ -52,7 +52,7 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
         } catch (\Exception $e) {
-            error_log("Error fetching sales leads: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Failed to fetch sales leads']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
@@ -123,8 +123,8 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
             return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
 
         } catch (\Exception $e) {
-            error_log("Error creating sales lead: " . $e->getMessage());
-            $response->getBody()->write(json_encode(['error' => 'Failed to create sales lead: ' . $e->getMessage()]));
+            error_log('Request failed: '.get_class($e));
+            $response->getBody()->write(json_encode(['error' => 'Failed to create sales lead: ' . \App\Utils\SafeError::message($e)]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
     });
@@ -184,7 +184,7 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
         } catch (\Exception $e) {
-            error_log("Error updating sales lead status: " . $e->getMessage());
+            error_log('Request failed: '.get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Failed to update sales lead status']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }

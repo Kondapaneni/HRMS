@@ -557,7 +557,7 @@ $app->put('/api/user/theme', function (Request $request, Response $response, $ar
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
+        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware());
@@ -858,7 +858,7 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
         }
     } catch (\InvalidArgumentException $e) {
         if ($conn->inTransaction()) $conn->rollBack();
-        $response->getBody()->write(json_encode(['error'=>$e->getMessage()]));
+        $response->getBody()->write(json_encode(['error'=>\App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
     } catch (\Throwable $e) {
         if ($conn->inTransaction()) $conn->rollBack();
