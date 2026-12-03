@@ -1,0 +1,272 @@
+{
+  "postgres_major": 17,
+  "migration": "20261203182421",
+  "schema": "public",
+  "objects": [
+    {
+      "kind": "function",
+      "name": "auth_otp_digest(p_user uuid, p_code text)",
+      "fingerprint": "cac1abdef5f60e504479e5d8347f9f4a"
+    },
+    {
+      "kind": "function",
+      "name": "bump_auth_version()",
+      "fingerprint": "8ace36e0e279512f3afdab294ad59960"
+    },
+    {
+      "kind": "function",
+      "name": "claim_candidate_file_ticket(p_token text, p_operation text)",
+      "fingerprint": "0e7ffebf227de4f16866778cbaf18574"
+    },
+    {
+      "kind": "function",
+      "name": "claim_media_file_ticket(p_token text, p_operation text)",
+      "fingerprint": "210a7bcf245938a8823e1eccd526acae"
+    },
+    {
+      "kind": "function",
+      "name": "daily_attendance_master()",
+      "fingerprint": "296282781d0d20106fb6bbb4051c7916"
+    },
+    {
+      "kind": "function",
+      "name": "email_worker_authorized(p_token text)",
+      "fingerprint": "9e6c8cb3665635d70418ba22fc4b44e1"
+    },
+    {
+      "kind": "function",
+      "name": "email_worker_claim()",
+      "fingerprint": "8e5f489e187f5ff433bc09e105dbc101"
+    },
+    {
+      "kind": "function",
+      "name": "email_worker_finish(p_id uuid, p_claim uuid, p_outcome text, p_code text)",
+      "fingerprint": "544d5aa0c7eec3fc6704a630f373e85b"
+    },
+    {
+      "kind": "function",
+      "name": "finalize_attendance()",
+      "fingerprint": "03b3b7b1585c0562490b797ee378767a"
+    },
+    {
+      "kind": "function",
+      "name": "insert_weekend_holiday_attendance()",
+      "fingerprint": "a4b8461010b4f9bf4ce38fbeeb6696bd"
+    },
+    {
+      "kind": "function",
+      "name": "revoke_on_mfa_change()",
+      "fingerprint": "15468cf2af801454cf4edec9c001a26b"
+    },
+    {
+      "kind": "sequence",
+      "name": "global_settings_id_seq",
+      "fingerprint": "441d81fa47dfe880d1afbe81a5e48d2e"
+    },
+    {
+      "kind": "sequence",
+      "name": "rate_limits_id_seq",
+      "fingerprint": "441d81fa47dfe880d1afbe81a5e48d2e"
+    },
+    {
+      "kind": "table",
+      "name": "application_timeline",
+      "fingerprint": "f6e6205c163d3a070d0bc8a6b190969a"
+    },
+    {
+      "kind": "table",
+      "name": "applications",
+      "fingerprint": "3a2759d723a39f1d3695991159d74e0c"
+    },
+    {
+      "kind": "table",
+      "name": "assessment_attempts",
+      "fingerprint": "13f805d788510af3d6eee9ccaa6d663f"
+    },
+    {
+      "kind": "table",
+      "name": "assessments",
+      "fingerprint": "29bccbf7f9d184ea6bcfc4a6755cd965"
+    },
+    {
+      "kind": "table",
+      "name": "assets",
+      "fingerprint": "a51c40bc03117b99b21583caf951a2e0"
+    },
+    {
+      "kind": "table",
+      "name": "attendance",
+      "fingerprint": "704caa2cbbb1dc96a2e1fddf7afd2fb4"
+    },
+    {
+      "kind": "table",
+      "name": "attendance_punches",
+      "fingerprint": "7cef4b3f0c42e133617398396fcf7d68"
+    },
+    {
+      "kind": "table",
+      "name": "audit_logs",
+      "fingerprint": "a4f8c4e005e2f0bae8fe422310e68d34"
+    },
+    {
+      "kind": "table",
+      "name": "auth_sessions",
+      "fingerprint": "eb04309d56c0276449f12c13b1454845"
+    },
+    {
+      "kind": "table",
+      "name": "branches",
+      "fingerprint": "7447cf0f2ce04934402d1b999317af77"
+    },
+    {
+      "kind": "table",
+      "name": "candidate_documents",
+      "fingerprint": "ab32dc9db356ce2f906ce3f93e4209f1"
+    },
+    {
+      "kind": "table",
+      "name": "candidate_profiles",
+      "fingerprint": "47ed8f352d570f691a8a5ff4432f6b9e"
+    },
+    {
+      "kind": "table",
+      "name": "candidate_resumes",
+      "fingerprint": "77c183274872ed944646d007c3211346"
+    },
+    {
+      "kind": "table",
+      "name": "company_holidays",
+      "fingerprint": "5d11c87348bf54ee8183ee489383183d"
+    },
+    {
+      "kind": "table",
+      "name": "department_question_bank",
+      "fingerprint": "29b7b8fea011a8c5cce3892c767fb145"
+    },
+    {
+      "kind": "table",
+      "name": "email_queue",
+      "fingerprint": "42463501848bd2c9ec123872d7ff3d8d"
+    },
+    {
+      "kind": "table",
+      "name": "employee",
+      "fingerprint": "093edba4027a608ff09a790711dba149"
+    },
+    {
+      "kind": "table",
+      "name": "employee_invitations",
+      "fingerprint": "e1a634357b92fa6b11c80e3f8d6c0976"
+    },
+    {
+      "kind": "table",
+      "name": "employee_training_progress",
+      "fingerprint": "f25913d757eb59d69d89e3e462fe3adb"
+    },
+    {
+      "kind": "table",
+      "name": "expenses",
+      "fingerprint": "490f87238e2cad08828324d87a7db715"
+    },
+    {
+      "kind": "table",
+      "name": "geofences",
+      "fingerprint": "375c27bf4cdbed2f59d27074c480e6ca"
+    },
+    {
+      "kind": "table",
+      "name": "global_settings",
+      "fingerprint": "7ae20f87168633480e079c7d130dbe44"
+    },
+    {
+      "kind": "table",
+      "name": "jobs",
+      "fingerprint": "99022d5eb17dc47b550d495bf5b49b4e"
+    },
+    {
+      "kind": "table",
+      "name": "leave_balances",
+      "fingerprint": "d9286f4be5f4f7e92f058958fbcb3635"
+    },
+    {
+      "kind": "table",
+      "name": "leaves",
+      "fingerprint": "6fdc843c289f25e3503bc9dc45028315"
+    },
+    {
+      "kind": "table",
+      "name": "loan_application_audit_logs",
+      "fingerprint": "2c3c7cbe413fac81e5fd4aacf02f696c"
+    },
+    {
+      "kind": "table",
+      "name": "loan_applications",
+      "fingerprint": "2ee6563f50b5190c4d8f4997845a37a3"
+    },
+    {
+      "kind": "table",
+      "name": "loan_documents",
+      "fingerprint": "ed7e082c0d5d6266adfa00bc85834095"
+    },
+    {
+      "kind": "table",
+      "name": "loan_leads",
+      "fingerprint": "58738fa6f98ad9a67e867761c7d32784"
+    },
+    {
+      "kind": "table",
+      "name": "mfa_backup_codes",
+      "fingerprint": "daef18b9127338b8d9bba6da57467e35"
+    },
+    {
+      "kind": "table",
+      "name": "mfa_secrets",
+      "fingerprint": "c71c38bf7ddb9b4be97161be91b7ae3f"
+    },
+    {
+      "kind": "table",
+      "name": "origination_activities",
+      "fingerprint": "b881dc96cc9965128ad5a7ac66deadd9"
+    },
+    {
+      "kind": "table",
+      "name": "payslips",
+      "fingerprint": "8608705be47a5d9c0ad02ceaea14d6c8"
+    },
+    {
+      "kind": "table",
+      "name": "portal_item_reads",
+      "fingerprint": "ceef8bc045969c78ffc02c2272e0d62f"
+    },
+    {
+      "kind": "table",
+      "name": "rate_limits",
+      "fingerprint": "22e887b9c72a7a5515bb4bd58dcc7beb"
+    },
+    {
+      "kind": "table",
+      "name": "sale_leads",
+      "fingerprint": "6a0d9de1748c46f4514c8633ddb2b690"
+    },
+    {
+      "kind": "table",
+      "name": "shift_times",
+      "fingerprint": "1907e9a35a57b37b161bcf5265d785fd"
+    },
+    {
+      "kind": "table",
+      "name": "training_videos",
+      "fingerprint": "6b45dd9cd553487e5817991f34d03e85"
+    },
+    {
+      "kind": "table",
+      "name": "user_feature_access",
+      "fingerprint": "18658718a3f638d8ade63d93f69eb494"
+    },
+    {
+      "kind": "table",
+      "name": "users",
+      "fingerprint": "33e0e02e222656b246c4eb39ecc75d04"
+    }
+  ]
+}
