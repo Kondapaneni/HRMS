@@ -1,4 +1,4 @@
-package com.example.acmehrms;
+package com.karyahr.app;
 
 import android.annotation.SuppressLint;
 import android.app.AlarmManager;
@@ -118,7 +118,7 @@ public class LocationTrackerService extends Service implements LocationListener 
         // Acquire partial wake lock to prevent CPU from sleeping while duty is active
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (pm != null) {
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "acmehrms:locationtracker");
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "karyahr:locationtracker");
             wakeLock.acquire();
         }
 

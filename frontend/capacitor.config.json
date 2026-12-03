@@ -1,10 +1,10 @@
 {
-  "appId": "com.example.acmehrms",
+  "appId": "com.karyahr.app",
   "appName": "KaryaHR",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {
-    "url": "https://hrms-qwv3.onrender.com",
+    "url": "https://karyahr.onrender.com",
     "androidScheme": "https",
     "cleartext": true
   },
