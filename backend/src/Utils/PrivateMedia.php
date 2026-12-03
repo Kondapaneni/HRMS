@@ -34,6 +34,7 @@ final class PrivateMedia
     public static function sanitize(string $bucket,string $bytes): array
     {
         if (strlen($bytes)<1 || strlen($bytes)>self::limit($bucket)) throw new \InvalidArgumentException('File exceeds permitted size.');
+        UploadSecurity::inspect($bytes);
         if ($bucket==='resumes') return [$bytes,ResumeFilePolicy::extension($bytes)];
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         if ($bucket==='training_videos') {

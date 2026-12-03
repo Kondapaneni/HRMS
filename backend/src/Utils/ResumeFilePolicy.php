@@ -6,13 +6,17 @@ final class ResumeFilePolicy
     public static function extension(string $bytes): string
     {
         if (strlen($bytes)<1 || strlen($bytes)>PrivateMedia::LIMIT) throw new \InvalidArgumentException('Invalid resume size.');
+        UploadSecurity::inspect($bytes);
         if (CandidateFileStorage::validPdf($bytes)) return 'pdf';
         $mime=(new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         // Legacy binary Word: require the compound-file signature, Word MIME and a WordDocument directory entry.
         // This is structural screening, NOT a malware or macro scan.
         if ($mime==='application/msword' && strlen($bytes)>=512 &&
             str_starts_with($bytes,"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") &&
-            str_contains($bytes,"W\0o\0r\0d\0D\0o\0c\0u\0m\0e\0n\0t\0")) return 'doc';
+            str_contains($bytes,"W\0o\0r\0d\0D\0o\0c\0u\0m\0e\0n\0t\0")) {
+            if (preg_match('/(?:VBA|Macros|_VBA_PROJECT|ObjectPool|ActiveX)/i',str_replace("\0",'',$bytes))) throw new \InvalidArgumentException('Active Word content is not allowed.');
+            return 'doc';
+        }
 
         if (!str_starts_with($bytes,"PK\x03\x04") || !class_exists(\ZipArchive::class)) throw new \InvalidArgumentException('Invalid resume file.');
         $path=tempnam(sys_get_temp_dir(),'resume-');
@@ -36,6 +40,12 @@ final class ResumeFilePolicy
                     (int)($stat['encryption_method']??0)!==0 || $size<0 || $size>16777216 ||
                     str_contains($lower,'vbaproject') || str_starts_with($lower,'word/embeddings/') ||
                     str_starts_with($lower,'word/activex/')) throw new \InvalidArgumentException('Unsafe Word document structure.');
+                if (str_ends_with($lower,'.xml')||str_ends_with($lower,'.rels')) {
+                    if ($size>4194304) throw new \InvalidArgumentException('Word XML exceeds its limit.');
+                    $xml=$zip->getFromIndex($i,4194305);
+                    if (!is_string($xml)||strlen($xml)>4194304) throw new \InvalidArgumentException('Invalid Word XML.');
+                    UploadSecurity::wordXml($xml);
+                }
                 $seen[$lower]=true;
                 $total+=$size;
                 if ($total>33554432) throw new \InvalidArgumentException('Word document expands beyond its limit.');
