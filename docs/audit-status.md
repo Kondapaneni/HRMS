@@ -51,6 +51,6 @@ Original report: AUDIT_REPORT.md at 8136ba4b842a3bea378db9537fe6249430cf3cd8. Ph
 ## Not verified (1)
 | ID | Issue | Remaining phase |
 |---|---|---|
-| SEC-023 | Dependency vulnerabilities | 05 (audit gate staged; trusted lockfile upgrade and actual audit outstanding) |
+| SEC-023 | Dependency vulnerabilities | 05 (patched versions and audit gate staged; actual registry install and audit outstanding) |
 
 Original total remains 39, with no duplicate count for additional sub-issues. Do not promote staged Phase 05 findings until the final automated gate passes. All live workflow and deployment checks remain deferred to Phase 10 as requested.
