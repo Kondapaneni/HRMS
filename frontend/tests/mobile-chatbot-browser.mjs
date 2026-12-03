@@ -1,0 +1,152 @@
+// Browser tests of the actual built application and a test-only AppShell integration.
+// No production traffic, credentials or data; only intercepted HTTP fixtures.
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+const { chromium, webkit } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
+const BASE = 'http://127.0.0.1:4173';
+const SIZES = [[320,568],[360,800],[390,844],[430,932],[640,900],[767,1024],[768,1024],[1024,1366],[1280,720],[1920,1080]];
+const result = [];
+const out = 'mobile-chatbot-results';
+await mkdir(out, {recursive:true});
+const dimensions = ([width,height]) => ({width,height});
+const landscapeBlocked = ([w,h]) => w>h && w<=1024;
+const blocked = (role,size) => landscapeBlocked(size) || (role==='admin' && size[0]<=768);
+const profile = role => ({id:'10000000-0000-4000-8000-000000000001',email:'browser@example.invalid',role,forcePasswordChange:false,firstName:'Browser',lastName:'Fixture',employeeId:'EMP-1',featureAccess:{},isActive:true});
+const report = (engine, role, size, scenario, status, error) => {
+  const row = {engine,role,size,scenario,status,...(error?{error:String(error)}:{})};
+  result.push(row); console.log(JSON.stringify(row));
+};
+
+async function setup(browser, role, size, reducedMotion='no-preference', mobile=size[0]<=1024) {
+  const context = await browser.newContext({viewport:dimensions(size),hasTouch:true,isMobile:mobile,deviceScaleFactor:1,reducedMotion,serviceWorkers:'block'});
+  const page = await context.newPage();
+  let requestCount=0;
+  let pending=null;
+  let defer=false;
+  const errors=[];
+  page.on('pageerror', error=>errors.push(String(error)));
+  await page.route('**/*', async route=>{
+    const url=new URL(route.request().url());
+    if (url.origin!==BASE) return route.abort();
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    const path=url.pathname.slice(5);
+    if (path===role+'/chatbot/query') {
+      requestCount++;
+      if (defer) await new Promise(resolve=>{pending=resolve;});
+      return route.fulfill({json:{response:'Rotation response preserved',suggested_actions:[]}});
+    }
+    const data={
+      me:profile(role), news:{news_headlines:[],maintenance_mode:false},
+      'employee/profile':{profile:profile(role),assets:[],team:null},
+      'employee/payroll':{payslips:[]},'mfa/status':{authorized:false},
+      'admin/audit-logs':{data:[],idMap:{},pagination:{page:1,total:0,totalPages:0,limit:15}},
+      'admin/recruitment/pending-documents-count':{count:0},
+      'user/theme':{success:true},
+    };
+    if (path in data) return route.fulfill({json:data[path]});
+    if (['employee/assessments','employee/training/videos'].includes(path)) return route.fulfill({json:[]});
+    return route.fulfill({status:404,json:{error:'Not available in browser fixture'}});
+  });
+  return {page,context,errors,hold:()=>{defer=true;},release:()=>{defer=false;pending?.();pending=null;},requests:()=>requestCount};
+}
+
+const launcher=page=>page.locator('[data-mobile-chat-launcher]');
+const desktop=page=>page.locator('[data-desktop-chat-launcher] button');
+const panel=page=>page.locator('#employee-chat-panel');
+const input=page=>panel(page).getByRole('textbox',{name:'Chat message'});
+const close=page=>panel(page).getByRole('button',{name:'Close Assistant'});
+async function tap(locator) {
+  await locator.waitFor({state:'visible',timeout:15000});
+  await locator.scrollIntoViewIfNeeded();
+  assert(await locator.evaluate(el=>{
+    const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return hit===el||el.contains(hit);
+  }), 'Covered touch target: '+await locator.evaluate(el=>el.getAttribute('aria-label')||el.textContent));
+  await locator.tap();
+}
+async function checkHeader(page,mobile) {
+  await (mobile?launcher(page):desktop(page)).waitFor({state:'visible'});
+  await (mobile?desktop(page):launcher(page)).waitFor({state:'hidden'});
+  if(mobile){
+    assert(await launcher(page).evaluate(el=>{
+      const r=el.getBoundingClientRect(), h=el.closest('header').getBoundingClientRect();
+      return r.width===40&&r.height===40&&r.top>=h.top&&r.bottom<=h.bottom&&r.right<=innerWidth;
+    }),'Header assistant not fully contained in header');
+    if(page.viewportSize().width<640){
+      const signout=page.getByRole('button',{name:'Sign out',exact:true});
+      const a=await launcher(page).boundingBox(),b=await signout.boundingBox();
+      assert(b&&Math.abs(a.height-b.height)<1&&Math.abs(a.y-b.y)<1&&a.x+a.width<=b.x,'Header assistant must match adjacent sign-out');
+    }
+  }
+}
+async function checkPanel(page,mobile) {
+  await panel(page).waitFor({state:'visible'});
+  await page.waitForFunction(mobile=>{
+    const el=document.getElementById('employee-chat-panel'),r=el.getBoundingClientRect(),h=document.querySelector('main header').getBoundingClientRect();
+    return r.top>=(mobile?h.bottom:0)&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.height>0&&el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).position===(mobile?'relative':'fixed');
+  },mobile);
+  assert(await input(page).evaluate(el=>{
+    const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return hit===el;
+  }),'Input not hit-testable');
+  if(mobile) await page.locator('#main-scroll-container').waitFor({state:'hidden'});
+}
+for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
+  const browser=await browserType.launch();
+  try{
+    for(const size of SIZES){
+      const mobile=size[0]<768,s=await setup(browser,'employee',size,size[0]===390?'reduce':'no-preference');
+      const {page}=s;
+      try{
+        await page.goto(BASE+'/employee/profile',{waitUntil:'domcontentloaded'});
+        await checkHeader(page,mobile);
+        await tap(mobile?launcher(page):desktop(page));
+        await checkPanel(page,mobile);
+        await page.waitForTimeout(300);
+        assert(!await input(page).evaluate(el=>document.activeElement===el),'Unexpected autofocus');
+        await input(page).fill('Draft preserved');
+        if(mobile){
+          await page.setViewportSize({width:size[1],height:size[0]});
+          await page.locator('.orientation-warning').waitFor({state:'visible'});
+          await panel(page).waitFor({state:'detached'});
+          await page.setViewportSize(dimensions(size));
+          await page.locator('.orientation-warning').waitFor({state:'hidden'});
+          await checkHeader(page,true);
+          await tap(launcher(page));await checkPanel(page,true);
+          assert.equal(await input(page).inputValue(),'Draft preserved');
+          await tap(launcher(page));
+        }else{
+          await tap(close(page));
+        }
+        await panel(page).waitFor({state:'detached'});
+        await page.locator('#main-scroll-container').waitFor({state:'visible'});
+        await checkHeader(page,mobile);
+        if(mobile){
+          await tap(page.locator('[data-mobile-nav]').getByRole('link',{name:'Pay',exact:true}));
+          await page.waitForURL('**/employee/payroll');
+          await checkHeader(page,true);
+          await tap(launcher(page));await checkPanel(page,true);
+          assert.equal(await input(page).inputValue(),'Draft preserved');
+          s.hold();
+          await tap(panel(page).getByRole('button',{name:'Send message',exact:true}));
+          await page.waitForFunction(()=>document.querySelector('#employee-chat-panel input')?.disabled);
+          await tap(launcher(page));
+          s.release();
+          await tap(launcher(page));await checkPanel(page,true);
+          await panel(page).getByText('Rotation response preserved',{exact:true}).waitFor({state:'visible'});
+          assert.equal(s.requests(),1);
+          await tap(close(page));
+        }
+        assert.deepEqual(s.errors,[]);
+        report(engine,'employee',size.join('x'),mobile?'header placement; in-flow chat; rotation; draft; navigation; request preservation':'desktop launcher and panel preserved','passed');
+      }catch(e){
+        await page.screenshot({path:out+'/'+engine+'-'+size.join('x')+'.png'}).catch(()=>{});
+        report(engine,'employee',size.join('x'),'header and panel','failed',e);
+      }finally{s.release();await s.context.close();}
+    }
+  }finally{await browser.close();}
+}
+await writeFile(out+'/results.json',JSON.stringify(result,null,2));
+if(result.some(x=>x.status==='failed'))process.exitCode=1;

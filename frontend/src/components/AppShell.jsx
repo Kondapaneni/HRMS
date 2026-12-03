@@ -28,6 +28,9 @@ export const AppShell = ({
   showContextPanel = false,
   headerTitle,
   headerAction,
+  mobileHeaderAction,
+  assistantPanel,
+  assistantOpen = false,
   searchComponent,
   notificationsCount = 0,
   onNotificationClick,
@@ -227,7 +230,7 @@ export const AppShell = ({
       {/* ============================================================
           MAIN WORKSPACE CANVAS (#ECECEE)
           ============================================================ */}
-      <main className="flex-1 flex flex-col h-[100dvh] overflow-hidden relative z-10 bg-transparent">
+      <main className={`flex-1 flex flex-col h-[100dvh] overflow-hidden relative z-10 bg-transparent ${assistantOpen ? 'employee-chat-open' : ''}`}>
         {/* HEADER */}
         <header className="h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 z-10 pt-3">
           {/* Left: Greeting / Title */}
@@ -290,6 +293,8 @@ export const AppShell = ({
             {/* Theme Toggle */}
             <ThemeToggle />
 
+            {mobileHeaderAction}
+
             {/* Mobile Logout Button (in place of profile pic on mobile) */}
             {!hideProfileAvatar && (
               <button
@@ -327,7 +332,7 @@ export const AppShell = ({
 
         {/* PAGE CHIPS (Sibling Sub-pages in the current group) */}
         {pageChips.length > 1 && (
-          <div className="px-4 sm:px-6 pt-1 pb-3 shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="workspace-page-chips px-4 sm:px-6 pt-1 pb-3 shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="inline-flex items-center gap-2">
               {pageChips.map((chip) => {
                 const isActive = chip.exact
@@ -358,6 +363,8 @@ export const AppShell = ({
             </div>
           </div>
         )}
+
+        {assistantPanel}
 
         {/* DYNAMIC SCROLLABLE CONTENT */}
         <div
