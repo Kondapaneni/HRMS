@@ -12,7 +12,7 @@ import {
   Shield
 } from 'lucide-react';
 import { useNavigate, Navigate, Link } from 'react-router-dom';
-import AuthSideCarousel from '../components/AuthSideCarousel';
+import AuthLayout from '../components/AuthLayout';
 import { useAuth } from '../contexts/AuthContext';
 
 const Login = () => {
@@ -344,38 +344,26 @@ const Login = () => {
 
 
   return (
-    <div className="min-h-screen w-full overflow-y-auto bg-[#ECEEEA] flex flex-col items-center justify-start sm:justify-center p-4 sm:p-6 lg:p-10 font-sans antialiased text-[#131315]">
-      {/* Main 2-Column Card (Clean container without fake browser chrome bar) */}
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.98, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        className="my-auto w-full max-w-md sm:max-w-lg lg:max-w-[1080px] bg-white rounded-[28px] sm:rounded-[36px] shadow-xl border border-neutral-200/70 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch shrink-0"
-      >
-        {/* ============================================================
-            LEFT COLUMN: Clean Minimalist Login Form
-            ============================================================ */}
-        <div className="order-2 lg:order-1 lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-12 max-w-md mx-auto w-full">
-          <div>
+    <AuthLayout login>
+          <div className="auth-form-stack">
             {/* KaryaHR Brand Badge */}
-            <div className="flex items-center justify-center sm:justify-start gap-2.5 mb-5 sm:mb-6">
+            <div className="auth-brand-label">
               <img
                 src="/logo.png"
-                alt="KaryaHR"
-                className="w-8 h-8 rounded-xl object-contain shadow-xs"
+                alt=""
               />
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#2F6B38]">
+              <span className="auth-brand-wordmark">
                 KaryaHR
               </span>
             </div>
 
             {/* Header Titles */}
-            <div className="text-center sm:text-left mb-8">
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#131315]">
-                Welcome back!
+            <div className="auth-welcome">
+              <h1 className="auth-title">
+                Welcome back
               </h1>
-              <p className="text-xs sm:text-sm text-neutral-500 mt-2 leading-relaxed font-normal">
-                Simplify your workflow and boost your productivity with <strong className="text-neutral-800 font-semibold">KaryaHR</strong>.
+              <p className="auth-description">
+                Sign in to your workspace.
               </p>
             </div>
 
@@ -386,7 +374,7 @@ const Login = () => {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="mb-5 p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5 shadow-2xs"
+                  role="alert" className="auth-message p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2.5 shadow-2xs"
                 >
                   <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-500" />
                   <span className="font-medium leading-tight">{error}</span>
@@ -400,7 +388,7 @@ const Login = () => {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
-                  className="mb-5 p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5 shadow-2xs"
+                  role="status" className="auth-message p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5 shadow-2xs"
                 >
                   <CheckCircle2 size={15} className="shrink-0 mt-0.5 text-emerald-600" />
                   <span className="font-medium leading-tight">{successMessage}</span>
@@ -410,7 +398,7 @@ const Login = () => {
 
             {/* MFA VERIFICATION FORM */}
             {mfaPending ? (
-              <form onSubmit={handleMfaSubmit} className="space-y-4">
+              <form onSubmit={handleMfaSubmit} className="auth-login-fields">
                 {mfaMethod === 'totp' ? (
                   <div className="space-y-2">
                     <label className="block text-xs font-medium text-neutral-600 text-center">
@@ -424,6 +412,7 @@ const Login = () => {
                           type="text"
                           inputMode="numeric"
                           maxLength={1}
+                          aria-label={`Security code digit ${idx + 1}`}
                           value={digit}
                           onChange={(e) => handleMfaCodeChange(idx, e.target.value)}
                           onKeyDown={(e) => handleMfaKeyDown(idx, e)}
@@ -502,13 +491,14 @@ const Login = () => {
               <>
                 {/* PASSWORD SIGN-IN FORM */}
                 {loginMethod === 'password' && (
-                  <form onSubmit={handlePasswordLogin} className="space-y-4">
+                  <form onSubmit={handlePasswordLogin} className="auth-login-fields">
                     {/* Username / Email Pill Input */}
-                    <div>
+                    <div className="auth-field">
+                      <label htmlFor="login-email">Email address</label>
                       <input
                         id="login-email"
                         type="email"
-                        placeholder="Username"
+                        placeholder="Enter email address"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
@@ -518,11 +508,13 @@ const Login = () => {
                     </div>
 
                     {/* Password Pill Input with Eye toggle */}
-                    <div className="relative">
+                    <div className="auth-field">
+                      <label htmlFor="login-password">Password</label>
+                      <div className="auth-input-wrap">
                       <input
                         id="login-password"
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Password"
+                        placeholder="Enter password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
@@ -532,20 +524,22 @@ const Login = () => {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 transition-colors p-1 cursor-pointer"
+                        className="auth-password-toggle"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
 
+                    </div>
+
                     {/* Forgot Password link */}
-                    <div className="text-right pt-0.5">
+                    <div className="auth-forgot">
                       <Link
                         to="/forgot-password"
                         className="text-xs font-medium text-neutral-500 hover:text-black transition-colors"
                       >
-                        Forgot Password?
+                        Forgot password?
                       </Link>
                     </div>
 
@@ -560,7 +554,7 @@ const Login = () => {
                       ) : lockoutSeconds > 0 ? (
                         `Locked (${Math.floor(lockoutSeconds / 60)}:${(lockoutSeconds % 60).toString().padStart(2, '0')})`
                       ) : (
-                        'Login'
+                        'Sign in'
                       )}
                     </button>
                   </form>
@@ -568,9 +562,10 @@ const Login = () => {
 
                 {/* OTP SIGN-IN FORM */}
                 {loginMethod === 'otp' && (
-                  <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="space-y-4">
+                  <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="auth-login-fields">
                     {/* Email Pill Input */}
-                    <div>
+                    <div className="auth-field">
+                      <label htmlFor="otp-email">Email address</label>
                       <input
                         id="otp-email"
                         type="email"
@@ -604,9 +599,10 @@ const Login = () => {
                               type="text"
                               inputMode="numeric"
                               maxLength={1}
+                              aria-label={`Verification code digit ${idx + 1}`}
                               value={digit}
                               onChange={(e) => handleOtpChange(idx, e.target.value)}
-                              onKeyDown={(e) => handleOtpKeyDown(idx, e.key)}
+                              onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                               className="flex-1 min-w-0 max-w-11 h-11 sm:h-12 rounded-xl bg-neutral-50 text-neutral-900 text-center text-base sm:text-lg font-mono font-semibold border border-neutral-300 outline-none focus:border-black focus:ring-1 focus:ring-black transition-all"
                             />
                           ))}
@@ -660,7 +656,7 @@ const Login = () => {
                 )}
 
                 {/* Toggle between Password and OTP Login */}
-                <div className="text-center pt-3">
+                <div className="auth-alt">
                   <button
                     type="button"
                     onClick={() => {
@@ -670,7 +666,7 @@ const Login = () => {
                     }}
                     className="text-xs text-neutral-400 hover:text-neutral-700 font-medium transition-colors cursor-pointer"
                   >
-                    {loginMethod === 'password' ? 'Sign in with Email OTP instead' : 'Sign in with Password instead'}
+                    {loginMethod === 'password' ? 'Sign in with email OTP instead' : 'Sign in with password instead'}
                   </button>
                 </div>
               </>
@@ -678,9 +674,9 @@ const Login = () => {
           </div>
 
           {/* Footer Information & Credits */}
-          <div className="text-center space-y-2.5 pt-6">
-            <p className="text-xs text-neutral-500 font-medium">
-              Don't have Access?{' '}
+          <div className="auth-support">
+            <p className="auth-support">
+              Need access?{' '}
               <a
                 href="mailto:hr@acme.com?subject=HRMS%20Access%20Request"
                 className="text-[#2F6B38] hover:text-[#1E4D27] hover:underline font-semibold transition-colors"
@@ -688,19 +684,8 @@ const Login = () => {
                 Contact HR Admin
               </a>
             </p>
-            <p className="text-[11px] text-neutral-400 font-normal">
-              Designed and developed by{' '}
-              <span className="text-neutral-700 font-semibold">Gowtham Chowdary Kondapaneni</span>
-            </p>
           </div>
-        </div>
-
-        {/* ============================================================
-            RIGHT COLUMN: Calming Sage Green Interactive HRMS Carousel
-            ============================================================ */}
-        <AuthSideCarousel />
-      </motion.div>
-    </div>
+    </AuthLayout>
   );
 };
 

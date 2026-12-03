@@ -1,8 +1,13 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
 import { Smartphone, RotateCw } from 'lucide-react';
 
+const AUTH_ROUTES = new Set(['/', '/login', '/forgot-password', '/reset-password', '/change-password', '/candidate/login', '/candidate/activate']);
+
 export default function LandscapeOverlay() {
+  const { pathname } = useLocation();
+  if (AUTH_ROUTES.has(pathname.replace(/\/+$/, '') || '/')) return null;
   return (
     <>
       <style>{`
