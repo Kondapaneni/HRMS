@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   CheckCircle2,
   AlertCircle,
@@ -8,7 +7,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import api from '../api/axios';
-import AuthSideCarousel from '../components/AuthSideCarousel';
+import AuthLayout from '../components/AuthLayout';
 
 const CandidateActivate = () => {
   const [searchParams] = useSearchParams();
@@ -41,18 +40,7 @@ const CandidateActivate = () => {
   }, [token]);
 
   return (
-    <div className="min-h-screen w-full overflow-y-auto bg-[#ECEEEA] flex flex-col items-center justify-start sm:justify-center p-4 sm:p-6 lg:p-10 font-sans antialiased text-[#131315]">
-      {/* Main 2-Column Card matching Login page */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.98, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        className="my-auto w-full max-w-md sm:max-w-lg lg:max-w-[1080px] bg-white rounded-[28px] sm:rounded-[36px] shadow-xl border border-neutral-200/70 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch shrink-0"
-      >
-        {/* ============================================================
-            LEFT COLUMN: Account Activation
-            ============================================================ */}
-        <div className="order-2 lg:order-1 lg:col-span-6 flex flex-col justify-between p-6 sm:p-10 lg:p-12 max-w-md mx-auto w-full text-center">
+    <AuthLayout centered>
           <div>
             <div className="flex items-center justify-center gap-2.5 mb-6">
               <img
@@ -136,14 +124,7 @@ const CandidateActivate = () => {
               <span className="text-neutral-700 font-semibold">Gowtham Chowdary Kondapaneni</span>
             </p>
           </div>
-        </div>
-
-        {/* ============================================================
-            RIGHT COLUMN: Calming Sage Green Interactive HRMS Carousel
-            ============================================================ */}
-        <AuthSideCarousel />
-      </motion.div>
-    </div>
+    </AuthLayout>
   );
 };
 

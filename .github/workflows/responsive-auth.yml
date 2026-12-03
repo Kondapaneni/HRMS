@@ -1,0 +1,65 @@
+name: Responsive authentication validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/responsive-auth.yml'
+  push:
+    branches: ['feature/responsive-login']
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Authentication regressions and frontend build
+        working-directory: frontend
+        run: |
+          node --test tests/*.test.mjs
+          npm run build
+      - name: Lint (report existing failures separately)
+        working-directory: frontend
+        run: |
+          mkdir -p responsive-results
+          npm run lint > responsive-results/lint.txt 2>&1 || echo "::warning::Repository lint reported failures; inspect the lint artifact."
+      - name: Require clean lint in changed authentication components
+        working-directory: frontend
+        run: npx --no-install eslint --max-warnings=0 src/components/AuthLayout.jsx src/components/AuthSideCarousel.jsx src/components/LandscapeOverlay.jsx src/pages/Login.jsx src/pages/CandidateActivate.jsx src/pages/CandidateLogin.jsx src/pages/ChangePassword.jsx src/pages/ForgotPassword.jsx src/pages/ResetPassword.jsx
+      - name: Install browser test runner
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Test actual built application
+        working-directory: frontend
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/hrms-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/login > /dev/null; then break; fi
+            sleep 1
+          done
+          python tests/responsive_auth.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: responsive-auth-results
+          path: frontend/responsive-results/
+          retention-days: 7
