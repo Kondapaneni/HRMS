@@ -1,4 +1,4 @@
-# Storage security — Phase 04 (partial implementation)
+# Storage security — Phase 04 (implementation complete on PR #135; live acceptance pending)
 
 ## Verified bucket configuration
 
@@ -26,15 +26,21 @@ PHP verifies the application's access token and record ownership or recruitment 
 
 The browser sends multipart data to the authenticated backend and retrieves private files through authenticated API requests. The admin UI downloads files rather than linking to a public URL. The previous file is deleted only after replacement metadata commits. Failed or uncertain cleanup can leave an inaccessible private orphan, which must be reconciled. PDF header, EOF and MIME tests do not replace malware scanning or content disarm. Isolated regression tests and transactional ticket tests are provided; authenticated live upload, preview, replacement and deletion still require testing.
 
-## Outstanding
+## Holiday, expense and attendance files
 
-The other seven buckets still need backend-authorized upload and retrieval, permission/ownership checks, and UI integration. Holiday and expense file routes now use separate single-use, bucket-bound capabilities. Holiday images are readable only by active employees/administrators, with archived images requiring attendance feature access. Expense receipts require record ownership or the existing expense-management permission. Both workflows use multipart uploads, server-side image decoding and re-encoding as WebP, size and dimension caps, and private no-store retrieval. PDFs are screened structurally, not antivirus-scanned. A daily bounded cleanup job (max 10 objects) queues deletion through the Storage API of immutable-key objects older than 24 hours that have no corresponding record in the candidate, holiday or expense tables. No direct deletion from storage.objects is used. Attendance photos are also submitted as multipart content with the existing authenticated punch request and saved as immutable owner-bound keys. The admin map fetches photos through record-ID authorization and reporting hierarchy checks, using safe DOM text rather than HTML interpolation. Attendance is included in the same bounded orphan cleanup; all other buckets are excluded. Mobile camera and tracker flows require real-device regression testing. The initial empty-bucket preflight does not prove actual deletion success. Direct anonymous upload calls remain broken by design; do not make buckets public or weaken RLS. Complete private orphan reconciliation, malicious file screening, upload/download tests for every bucket, and actual browser/native compatibility validation before declaring Phase 04 complete. The configuration policy limits are not content inspection.
+Holiday and expense file routes use single-use, bucket-bound capabilities. Holiday images are readable only by active employees/administrators, with archived images requiring attendance feature access. Expense receipts require record ownership or the existing expense-management permission. Both workflows use multipart uploads, server-side image decoding and re-encoding as WebP, size and dimension caps, and private no-store retrieval. PDFs are screened structurally, not antivirus-scanned. Attendance photos are submitted with the existing authenticated punch request and saved as immutable owner-bound keys. The admin map retrieves photos using record-level authorization and reporting hierarchy checks. The existing joining-date attendance changes, Android removal and background tracker removal remain in place.
+
+The daily bounded orphan-cleanup job (maximum 10 objects per invocation) now covers all eleven categories of canonical immutable object keys older than 24 hours; referenced files are excluded. It queues deletion through the supported Storage API, never direct deletion from storage.objects. Empty-bucket verification does not prove actual deletion success. No direct anonymous upload is permitted.
+
+## Remaining production acceptance
+
+Run real authorized browser upload, retrieval, replacement and deletion tests for each workflow; verify the scheduled cleanup on actual orphan objects; verify camera attendance from supported mobile browsers; confirm offer email delivery and video playback under free-tier resource limits. Malware scanning/content disarm is not implemented and is not replaced by structural checks. Do not make buckets public or weaken RLS to bypass a failure.
 
 The one-time configuration migrations are historical; the retired function is a disabled stub. Restore bucket limits through the supported Storage API or dashboard, not by re-enabling the expired authorization. No paid services or production sample objects were added.
 
 ## Job-description continuation (based on main 110e528c6886d34a4d8ba230a62b2b4171dd4469)
 
-The staged implementation uses the existing private-media ticket system for PDF-only job descriptions (5 MiB). Job creation uploads a multipart attachment through the authenticated recruitment route; client-provided file URLs are rejected. Candidate and employee downloads are restricted to published jobs; recruitment staff can download authorized job descriptions by job ID. Raw object keys are omitted from job responses. The legacy public job-description proxy returns 404. Orphan cleanup includes unreferenced immutable job-description PDF keys older than 24 hours. Database and function prerequisites were applied in Supabase; full browser/live upload and download, actual cleanup, and malware scanning remain unverified. This does not complete the other six pending workflows.
+The staged implementation uses the existing private-media ticket system for PDF-only job descriptions (5 MiB). Job creation uploads a multipart attachment through the authenticated recruitment route; client-provided file URLs are rejected. Candidate and employee downloads are restricted to published jobs; recruitment staff can download authorized job descriptions by job ID. Raw object keys are omitted from job responses. The legacy public job-description proxy returns 404. Orphan cleanup includes unreferenced immutable job-description PDF keys older than 24 hours. Database and function prerequisites were applied in Supabase; full browser/live upload and download, actual cleanup, and malware scanning remain unverified. The other six workflows are documented in the continuation below.
 
 ## Offer-letter continuation
 
@@ -43,6 +49,10 @@ Offer letters use a candidate-bound immutable PDF key on the application record.
 ## Resume continuation
 
 Candidate resumes now have owner-bound immutable keys and individual database records. Only three active resumes and one primary resume are allowed per account. Application submission checks that the job is published and the selected resume is active and owned by the candidate, then stores a composite foreign key. Removing a resume from the profile retains an already-submitted attachment. Candidate and recruitment downloads are authenticated and record-scoped, including desktop/mobile UI; old public links are disabled. PDF, DOC and DOCX are structurally screened, DOCX expansion is bounded and macro/embedded-object entries are rejected; this is not antivirus screening, especially for legacy DOC. Cleanup preserves active and submitted resumes. Live browser workflows and actual cleanup remain to be verified.
+
+## Training and avatar continuation
+
+Training videos use the private training_videos bucket, 50 MiB limits and MP4/MOV/WebM structural checks. Admin uploads and assigned-employee downloads are authenticated; videos are retrieved as private in-memory blobs for playback. Playback and memory use require live measurement. Employee and candidate avatars are re-encoded as WebP; record ownership and feature permissions apply to changes and candidate viewing. Active employee avatars are visible within the authenticated employee directory; inactive profiles require HR access or self-access. Old public avatar and video links are disabled.
 
 ## Phase 04 continuation — all eleven storage categories
 
