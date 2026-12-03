@@ -352,7 +352,7 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
 $app->put('/api/employee/assessments/attempts/{attemptId}/save', function (Request $request, Response $response, $args) {
     $user = $request->getAttribute('user');
     $attemptId = $args['attemptId'];
-    $data = json_decode($request->getBody()->getContents(), true);
+    $data = ($request->getParsedBody() ?? json_decode((string)$request->getBody(), true));
     $answers = $data['answers'] ?? [];
 
     $db = new Database();
@@ -394,7 +394,7 @@ $app->put('/api/employee/assessments/attempts/{attemptId}/save', function (Reque
 $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Request $request, Response $response, $args) {
     $user = $request->getAttribute('user');
     $attemptId = $args['attemptId'];
-    $data = json_decode($request->getBody()->getContents(), true);
+    $data = ($request->getParsedBody() ?? json_decode((string)$request->getBody(), true));
     $incomingAnswers = $data['answers'] ?? null;
     // Remove proctoringVideoUrl reading from payload
     $submitReason = $data['submit_reason'] ?? 'manual';
