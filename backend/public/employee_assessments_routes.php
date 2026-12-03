@@ -161,7 +161,7 @@ $app->get('/api/employee/assessments/{id}', function (Request $request, Response
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, assessment_date, selected_questions, status FROM assessments WHERE id = ? AND status = \'Active\'');
+        $stmt = $conn->prepare('SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, assessment_date, assigned_employee_ids, status FROM assessments WHERE id = ? AND status = \'Active\'');
         $stmt->execute([$id]);
         $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -170,11 +170,12 @@ $app->get('/api/employee/assessments/{id}', function (Request $request, Response
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
 
-        if (!empty($assessment['selected_questions']) && is_string($assessment['selected_questions'])) {
-            $decoded = json_decode($assessment['selected_questions'], true);
-            if (is_array($decoded)) $assessment['selected_questions'] = $decoded;
+        $assigned=json_decode($assessment['assigned_employee_ids'] ?? '[]',true);
+        if (!is_array($assigned) || !in_array($request->getAttribute('user')->id,$assigned,true)) {
+            $response->getBody()->write(json_encode(['error'=>'Assessment not found or inactive']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(404);
         }
-
+        unset($assessment['assigned_employee_ids']);
         $response->getBody()->write(json_encode($assessment));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {

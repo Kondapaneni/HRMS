@@ -43,7 +43,8 @@ $app->get('/api/employee/performance', function (Request $request, Response $res
     }
 
     // Get peers and subordinates
-    $peers = getPeerEmployees($conn, $employee['managerId'], $employee['department'], $employee['id']);
+    // Peer attendance is personal HR data; employees see only their own and reporting-team metrics.
+    $peers = [];
     $subordinateTree = getSubordinateTree($conn, $employee['id']);
     $reporting = flattenEmployeePerformanceTree($subordinateTree);
 

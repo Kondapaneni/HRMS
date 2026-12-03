@@ -28,7 +28,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
     }
 
     $actor=$request->getAttribute('user');
-    $salaryColumn=\App\Utils\AccessPolicy::hasFeature($conn,$actor,'payroll') ? 'e.salary' : 'NULL::numeric AS salary';
+    $salaryColumn=\App\Utils\AccessPolicy::hasAnyFeature($conn,$actor,['employees','payroll']) ? 'e.salary' : 'NULL::numeric AS salary';
     // Attendance/leave delegates see only their reporting scope unless they hold a separate directory feature.
     $wide=\App\Utils\AccessPolicy::hasAnyFeature($conn,$actor,['employees','assets','payroll','expenses','recruitment','loanOrigination']);
     if (!$wide) {
@@ -181,17 +181,24 @@ $app->put('/api/admin/employees/{id}', function (Request $request, Response $res
     $conn = $db->getConnection();
     
     $actor=$request->getAttribute('user');
-    if ($actor->role !== 'admin' && (array_key_exists('email',$data) || array_key_exists('salary',$data))) {
-        // Existing forms submit unchanged values too; reject only actual changes.
-        $current=$conn->prepare('SELECT email,salary FROM employee WHERE id=?');
+    if ($actor->role !== 'admin') {
+        $current=$conn->prepare('SELECT e.email,e.department,e.branch,e.salary,e."managerId",e."userId",u.role FROM employee e LEFT JOIN users u ON u.id=e."userId" WHERE e.id=?');
         $current->execute([$args['id']]);
         $row=$current->fetch(PDO::FETCH_ASSOC);
-        if (!$row || (array_key_exists('email',$data) && (string)$data['email'] !== (string)$row['email']) ||
-            (array_key_exists('salary',$data) && (float)$data['salary'] !== (float)$row['salary'])) {
+        if (!$row || ($row['role'] ?? '')==='admin' || (array_key_exists('email',$data) && (string)$data['email'] !== (string)$row['email'])) {
             $response->getBody()->write(json_encode(['error'=>'Insufficient permissions.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(403);
+                return $response->withHeader('Content-Type','application/json')->withStatus(403);
         }
-        unset($data['email'],$data['salary']);
+        if (($row['userId'] ?? null)===$actor->id) {
+            foreach (['department','branch','managerId','salary'] as $field) {
+                if (array_key_exists($field,$data) && (string)$data[$field] !== (string)$row[$field]) {
+                    $response->getBody()->write(json_encode(['error'=>'Insufficient permissions.']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(403);
+                }
+                unset($data[$field]);
+            }
+        }
+        unset($data['email']);
     }
     try {
         $conn->beginTransaction();
@@ -438,6 +445,13 @@ $app->post('/api/admin/employees/convert', function (Request $request, Response 
     try {
         $conn->beginTransaction();
 
+        $candidate=$conn->prepare('SELECT id FROM users WHERE id=? AND role=\'candidate\' FOR UPDATE');
+        $candidate->execute([$userId]);
+        if (!$candidate->fetchColumn()) {
+            $conn->rollBack();
+            $response->getBody()->write(json_encode(['error'=>'Candidate not found.']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(404);
+        }
         // 1. Insert into employee table
         $stmtEmp = $conn->prepare('
             INSERT INTO employee (
@@ -454,7 +468,7 @@ $app->post('/api/admin/employees/convert', function (Request $request, Response 
         $stmtUser = $conn->prepare('
             UPDATE users SET 
                 role = ?, "firstName" = ?, "lastName" = ?, department = ?, position = ?
-            WHERE id = ?
+            WHERE id = ? AND role = \'candidate\'
         ');
         $stmtUser->execute(['employee', $firstName, $lastName, $department, $position, $userId]);
 
@@ -666,6 +680,16 @@ $app->post('/api/admin/employees/{id}/promote', function (Request $request, Resp
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
 
+        $actor=$request->getAttribute('user');
+        if ($actor->role !== 'admin') {
+            $target=$conn->prepare('SELECT role FROM users WHERE id=?');
+            $target->execute([$emp['userId']]);
+            if ($target->fetchColumn()==='admin' || ($emp['userId']??null)===$actor->id) {
+                $conn->rollBack();
+                $response->getBody()->write(json_encode(['error'=>'Insufficient permissions.']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(403);
+            }
+        }
         $oldPosition = $emp['position'] ?: 'Staff Member';
         $oldSalary = (float)($emp['salary'] ?? 0);
         $revisedSalary = (float)$newSalary;

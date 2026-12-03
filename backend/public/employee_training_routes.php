@@ -68,7 +68,7 @@ $app->get('/api/employee/training/videos', function (Request $request, Response 
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['employee']));
 
 // POST /api/employee/training/progress - Mark a video as completed or uncompleted
 $app->post('/api/employee/training/progress', function (Request $request, Response $response, $args) {
@@ -98,6 +98,12 @@ $app->post('/api/employee/training/progress', function (Request $request, Respon
         
         $employeeId = $employeeRecord['id'];
         
+        $allowed=$conn->prepare('SELECT 1 FROM public.training_videos WHERE id::text=? AND assigned_employee_ids @> ?::jsonb');
+        $allowed->execute([(string)$videoId,json_encode([(string)$employeeId])]);
+        if (!$allowed->fetchColumn()) {
+            $response->getBody()->write(json_encode(['error'=>'Training video not found.']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(404);
+        }
         $stmt = $conn->prepare('
             INSERT INTO public.employee_training_progress (employee_id, user_id, video_id, completed, completed_at, updated_at)
             VALUES (:empId, :userId, :videoId, :completed, :completedAt, NOW())
@@ -134,7 +140,7 @@ $app->post('/api/employee/training/progress', function (Request $request, Respon
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['employee']));
 
 // GET /api/employee/training/progress - Get all progress records for current employee
 $app->get('/api/employee/training/progress', function (Request $request, Response $response, $args) {
@@ -174,4 +180,4 @@ $app->get('/api/employee/training/progress', function (Request $request, Respons
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['employee']));

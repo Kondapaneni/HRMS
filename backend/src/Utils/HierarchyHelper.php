@@ -26,10 +26,7 @@ class HierarchyHelper
         }
 
         $stmt = $conn->prepare('
-            SELECT department FROM employee WHERE "userId" = :uid OR id = :uid
-            UNION
-            SELECT department FROM users WHERE id = :uid
-            LIMIT 1
+            SELECT department FROM employee WHERE "userId" = :uid LIMIT 1
         ');
         $stmt->execute([':uid' => $userId]);
         $department = $stmt->fetchColumn();
@@ -78,8 +75,8 @@ class HierarchyHelper
         }
 
         // Fetch the employee record corresponding to the logged in user
-        $stmt = $conn->prepare('SELECT id, "userId", "employeeId", department FROM employee WHERE "userId" = ? OR id = ? LIMIT 1');
-        $stmt->execute([$userId, $userId]);
+        $stmt = $conn->prepare('SELECT id, "userId", "employeeId", department FROM employee WHERE "userId" = ? LIMIT 1');
+        $stmt->execute([$userId]);
         $currentEmp = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$currentEmp) {
@@ -95,18 +92,18 @@ class HierarchyHelper
         $sqlHierarchy = '
             WITH RECURSIVE downstream_hierarchy AS (
                 -- Anchor member: Direct reports of current manager
-                SELECT id, "userId", "employeeId", 1 AS depth
+                SELECT id, "userId", "employeeId"
                 FROM employee
                 WHERE "managerId"::text = :mgrId1 OR "managerId"::text = :mgrId2
 
-                UNION ALL
+                UNION
 
                 -- Recursive member: Subordinates of any employee in downstream_hierarchy
-                SELECT e.id, e."userId", e."employeeId", dh.depth + 1
+                SELECT e.id, e."userId", e."employeeId"
                 FROM employee e
                 INNER JOIN downstream_hierarchy dh 
                     ON (e."managerId"::text = dh.id::text OR e."managerId"::text = dh."userId"::text)
-                WHERE dh.depth < 50
+
             )
             SELECT DISTINCT id, "userId", "employeeId"
             FROM downstream_hierarchy
@@ -123,6 +120,7 @@ class HierarchyHelper
         $employeeIds = [];
 
         foreach ($reports as $rep) {
+            if ((string)$rep['id']===(string)$currentEmp['id']) continue;
             if (!empty($rep['userId'])) {
                 $employeeUserIds[] = (string)$rep['userId'];
             }

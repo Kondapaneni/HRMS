@@ -245,7 +245,7 @@ $app->get('/api/employee/maps-rate-limit-status', function (Request $request, Re
         $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
-});
+})->add(new AuthMiddleware(['employee']));
 
 // Get Geofences
 $app->get('/api/employee/geofences', function (Request $request, Response $response, $args) {

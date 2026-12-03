@@ -535,7 +535,7 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
         'suggested_actions' => $suggestedActions
     ]));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-})->add(new AuthMiddleware());
+})->add(new AuthMiddleware(['employee']));
 
 /**
  * Call Gemini models with prompt grounding and multi-model fallback

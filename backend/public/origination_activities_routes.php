@@ -23,6 +23,10 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
                 throw new Exception("Database connection failed");
             }
 
+            if ($scope === 'branch' && !\App\Utils\AccessPolicy::hasFeature($conn,$user,'branchOperations')) {
+                $response->getBody()->write(json_encode(['error'=>'Insufficient permissions.']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(403);
+            }
             // Fetch user's assigned branch
             $empStmt = $conn->prepare('
                 SELECT e.id, e."employeeId", e.branch, b.name as branch_name
@@ -36,7 +40,8 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             $userBranchName = $currentEmp['branch_name'] ?? null;
 
             // Fetch list of assignable employees (branch colleagues if branch assigned, or all employees)
-            if (!empty($userBranch)) {
+            $assignableEmployees=[];
+            if (!empty($userBranch) && \App\Utils\AccessPolicy::hasFeature($conn,$user,'branchOperations')) {
                 $assignableStmt = $conn->prepare('
                     SELECT 
                         e.id as employee_id,
@@ -278,6 +283,12 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             $newStart = $startDate . ' ' . ($allDay ? '00:00:00' : ($startTime . ':00'));
             $newEnd = $endDate . ' ' . ($allDay ? '23:59:59' : ($endTime . ':00'));
 
+            foreach ($assigneeList as $target) {
+                if (!is_string($target) || !\App\Utils\AccessPolicy::canAssign($conn,$user,$target)) {
+                    $response->getBody()->write(json_encode(['error'=>'Employee is not assignable.']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(403);
+                }
+            }
             // Check conflict for each assignee
             $conflictStmt = $conn->prepare("
                 SELECT la.id, la.title, la.start_date, la.start_time, la.end_date, la.end_time, la.all_day,
@@ -411,21 +422,28 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
                 throw new Exception("Database connection failed");
             }
 
+            $conn->beginTransaction();
             // Fetch existing activity details
             $actStmt = $conn->prepare('
                 SELECT id, title, start_date, start_time, end_date, end_time, all_day, created_by, assigned_to
                 FROM public.origination_activities
                 WHERE id = ?
-                LIMIT 1
+                LIMIT 1 FOR UPDATE
             ');
             $actStmt->execute([$id]);
             $act = $actStmt->fetch(PDO::FETCH_ASSOC);
 
-            if (!$act) {
+            if (!$act || !\App\Utils\AccessPolicy::canManageActivity($conn,$user,$act)) {
+                $conn->rollBack();
                 $response->getBody()->write(json_encode(['error' => 'Activity not found']));
                 return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
             }
 
+            if (!is_string($newAssigneeId) || !\App\Utils\AccessPolicy::canAssign($conn,$user,$newAssigneeId)) {
+                $conn->rollBack();
+                $response->getBody()->write(json_encode(['error'=>'Employee is not assignable.']));
+                return $response->withHeader('Content-Type','application/json')->withStatus(403);
+            }
             // Check if new assignee exists
             $userStmt = $conn->prepare('
                 SELECT u.id, u."firstName", u."lastName", e."employeeId"
@@ -438,6 +456,7 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             $targetUser = $userStmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$targetUser) {
+                $conn->rollBack();
                 $response->getBody()->write(json_encode(['error' => 'Selected employee was not found']));
                 return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
             }
@@ -468,6 +487,7 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             $conflict = $conflictStmt->fetch(PDO::FETCH_ASSOC);
 
             if ($conflict) {
+                $conn->rollBack();
                 $conflictTime = ($conflict['all_day'] === true || $conflict['all_day'] === 't' || $conflict['all_day'] == 1)
                     ? 'All Day'
                     : ($conflict['start_time'] . ' – ' . $conflict['end_time']);
@@ -487,6 +507,7 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             ');
             $updateStmt->execute([$newAssigneeId, $id]);
             $updated = $updateStmt->fetch(PDO::FETCH_ASSOC);
+            $conn->commit();
 
             $response->getBody()->write(json_encode([
                 'success' => true,
@@ -496,10 +517,12 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
         } catch (\PDOException $e) {
+            if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
             error_log("Database error reassigning activity: " . $e->getMessage());
             $response->getBody()->write(json_encode(['error' => 'Database error while reassigning activity']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         } catch (\Exception $e) {
+            if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
             error_log("Error reassigning activity: " . $e->getMessage());
             $response->getBody()->write(json_encode(['error' => 'An error occurred while reassigning activity']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
@@ -536,11 +559,11 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             $currentEmp = $empStmt->fetch(PDO::FETCH_ASSOC);
             $userBranch = $currentEmp['branch'] ?? null;
 
-            if (!empty($userBranch)) {
+            if (!empty($userBranch) && \App\Utils\AccessPolicy::hasFeature($conn,$user,'branchOperations')) {
                 $stmt = $conn->prepare('
                     UPDATE public.origination_activities
                     SET status = ?, updated_at = NOW()
-                    WHERE id = ? AND (
+                    WHERE id = ? AND status IS DISTINCT FROM \'Completed\' AND (
                         created_by = ? 
                         OR assigned_to = ?
                         OR created_by IN (SELECT "userId" FROM employee WHERE branch = ? AND "userId" IS NOT NULL)
@@ -553,7 +576,7 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
                 $stmt = $conn->prepare('
                     UPDATE public.origination_activities
                     SET status = ?, updated_at = NOW()
-                    WHERE id = ? AND (created_by = ? OR assigned_to = ?)
+                    WHERE id = ? AND status IS DISTINCT FROM \'Completed\' AND (created_by = ? OR assigned_to = ?)
                     RETURNING id, title, priority, start_date, start_time, end_date, end_time, all_day, address, notes, status, created_by, assigned_to, created_at, updated_at
                 ');
                 $stmt->execute([$nextStatus, $id, $user->id, $user->id]);
@@ -601,4 +624,4 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
         }
     });
 
-})->add(new \App\Middleware\AuthMiddleware());
+})->add(new \App\Middleware\AuthMiddleware(['admin'], ['loanOrigination','salesOrigination','branchOperations']));

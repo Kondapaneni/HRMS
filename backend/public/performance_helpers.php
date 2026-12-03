@@ -12,8 +12,9 @@ function getPeerEmployees($conn, $managerId, $department, $currentEmployeeId) {
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function getSubordinateTree($conn, $employeeId, array &$employeeMap = null) {
-    if (!$employeeId) return [];
+function getSubordinateTree($conn, $employeeId, array &$employeeMap = null, array $visited = []) {
+    if (!$employeeId || isset($visited[(string)$employeeId]) || count($visited)>=50) return [];
+    $visited[(string)$employeeId]=true;
 
     if ($employeeMap === null) {
         $stmt = $conn->prepare('
@@ -22,11 +23,11 @@ function getSubordinateTree($conn, $employeeId, array &$employeeMap = null) {
                        e.department, e.position, e.status, e.avatar, e."joinDate", e."managerId"
                 FROM employee e
                 WHERE e."managerId" = ? AND e.status = \'active\'
-                UNION ALL
+                UNION
                 SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email,
                        e.department, e.position, e.status, e.avatar, e."joinDate", e."managerId"
                 FROM employee e
-                JOIN subordinates s ON e."managerId" = s.id::text
+                JOIN subordinates s ON e."managerId" = s.id
                 WHERE e.status = \'active\'
             )
             SELECT * FROM subordinates
@@ -43,10 +44,10 @@ function getSubordinateTree($conn, $employeeId, array &$employeeMap = null) {
         }
     }
     
-    $reports = $employeeMap[$employeeId] ?? [];
+    $reports = array_values(array_filter($employeeMap[$employeeId] ?? [],fn($r)=>!isset($visited[(string)$r['id']])));
     
     foreach ($reports as &$report) {
-        $report['reports'] = getSubordinateTree($conn, $report['id'], $employeeMap);
+        $report['reports'] = getSubordinateTree($conn, $report['id'], $employeeMap,$visited);
     }
     return $reports;
 }

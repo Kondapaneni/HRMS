@@ -273,7 +273,7 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
                 $application['signatures'] = json_decode($application['signatures'], true);
             }
 
-            $appId = $application['application_id'] ?: $application['id'];
+            $appId = $application['id'];
             if (is_array($documents) && !empty($documents)) {
                 upsertLoanDocumentsToTable($conn, $appId, $documents);
             }
@@ -474,6 +474,7 @@ $app->post('/api/loans/applications/{id}/documents', function (Request $request,
 
         $appId = $appRow['application_id'] ?: $appRow['id'];
 
+        $appId=$appRow['id'];
         // Save/Upsert documents directly into dedicated public.loan_documents table
         if (is_array($documents) && !empty($documents)) {
             upsertLoanDocumentsToTable($conn, $appId, $documents);
