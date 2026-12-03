@@ -132,6 +132,8 @@ export const AuthProvider = ({ children }) => {
 
   const signInWithOtp = async (email, otp) => {
     const response = await api.post('/auth/otp/verify', { email, otp });
+    validateAuthResponse('/auth/otp/verify', response.data);
+    if (response.data?.mfaRequired === true) return { mfaRequired: true, mfaToken: response.data.mfaToken, email: response.data.email };
     return completeSignIn(response.data, '/auth/otp/verify');
   };
 

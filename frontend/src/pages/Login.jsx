@@ -308,6 +308,16 @@ const Login = () => {
 
     try {
       const userData = await signInWithOtp(email.trim(), otpCode);
+      if (userData?.mfaRequired) {
+        setMfaPending(true);
+        setMfaToken(userData.mfaToken);
+        setMfaCode(['', '', '', '', '', '']);
+        setBackupCode('');
+        setMfaMethod('totp');
+        setSuccessMessage('Enter your Authenticator app verification code.');
+        setTimeout(() => mfaInputsRef.current[0]?.focus(), 150);
+        return;
+      }
 
       if (userData.forcePasswordChange) {
         navigate('/change-password');

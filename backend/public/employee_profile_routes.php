@@ -100,6 +100,14 @@ $app->put('/api/employee/profile', function (Request $request, Response $respons
 
     try {
         $conn->beginTransaction();
+        $identity = $conn->prepare('SELECT email FROM users WHERE id = ? FOR UPDATE');
+        $identity->execute([$decodedToken->id]);
+        $registeredEmail = $identity->fetchColumn();
+        if (!$registeredEmail || $email !== $registeredEmail) {
+            $conn->rollBack();
+            $response->getBody()->write(json_encode(['error'=>'Login email changes require administrator verification.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(400);
+        }
 
         $stmtCheck = $conn->prepare('SELECT "userId" FROM employee WHERE "userId" = ?');
         $stmtCheck->execute([$decodedToken->id]);

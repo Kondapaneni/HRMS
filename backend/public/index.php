@@ -217,9 +217,8 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
             return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
         }
 
-        // Check if MFA is enabled and confirmed for this account
-        $mfaEnabled = ($user['mfaEnabled'] === true || $user['mfaEnabled'] === 'true' || $user['mfaEnabled'] === 't' || $user['mfaEnabled'] == 1);
-        if ($mfaEnabled) {
+        // Require confirmed MFA even if the permission flag is stale.
+        {
             $mfaStmt = $conn->prepare('SELECT confirmed FROM mfa_secrets WHERE user_id = ? AND confirmed = true');
             $mfaStmt->execute([$user['id']]);
             $hasConfirmedMfa = (bool)$mfaStmt->fetchColumn();
@@ -334,15 +333,9 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user) {
-        $response->getBody()->write(json_encode(['error' => 'No employee account found with that email address']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
-    }
-
-    $isActive = ($user['isActive'] === true || $user['isActive'] === 'true' || $user['isActive'] === 't' || $user['isActive'] == 1);
-    if (!$isActive) {
-        $response->getBody()->write(json_encode(['error' => 'Your account has been deactivated. Please contact your administrator.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+    if (!$user || !in_array($user['isActive'], [true,1,'1','true','t'], true)) {
+        $response->getBody()->write(json_encode(['status'=>'success','message'=>'If an eligible account exists, a verification code will be sent.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(200);
     }
 
     // Generate 6-digit cryptographically secure OTP
@@ -375,7 +368,7 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
 
     $response->getBody()->write(json_encode([
         'status' => 'success',
-        'message' => 'Verification code sent to your email'
+        'message' => 'If an eligible account exists, a verification code will be sent.'
     ]));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 });
@@ -447,8 +440,21 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     }
 
     // OTP matched! Clear OTP immediately
-    $clearStmt = $conn->prepare('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ?');
-    $clearStmt->execute([$user['id']]);
+    $clearStmt = $conn->prepare('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ? AND otp_code = ? AND otp_expires_at > CURRENT_TIMESTAMP AND "isActive" = true');
+    $clearStmt->execute([$user['id'], $otp]);
+    if ($clearStmt->rowCount() !== 1) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid or expired verification code.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(401);
+    }
+    $mfaStmt = $conn->prepare('SELECT 1 FROM mfa_secrets WHERE user_id = ? AND confirmed = true');
+    $mfaStmt->execute([$user['id']]);
+    if ($mfaStmt->fetchColumn()) {
+        $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET') ?? '';
+        $pending = JWT::encode(['iss'=>'acme_hrms','iat'=>time(),'exp'=>time()+300,
+            'type'=>'mfa_pending','id'=>$user['id'],'email'=>$user['email']],$secret,'HS256');
+        $response->getBody()->write(json_encode(['mfaRequired'=>true,'mfaToken'=>$pending,'email'=>$user['email']]));
+        return $response->withHeader('Content-Type','application/json')->withStatus(200);
+    }
 
     // Fetch session settings
     $settingsStmt = $conn->query('SELECT session_timeout FROM global_settings ORDER BY id ASC LIMIT 1');
@@ -807,11 +813,16 @@ $app->post('/api/reset-password', function (Request $request, Response $response
     $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
 
     // Update password and clear token
-    $updateStmt = $conn->prepare("UPDATE users SET password = :hash, reset_token = NULL, reset_token_expires = NULL, \"forcePasswordChange\" = false WHERE id = :id");
+    $updateStmt = $conn->prepare("UPDATE users SET password = :hash, reset_token = NULL, reset_token_expires = NULL, \"forcePasswordChange\" = false WHERE id = :id AND reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP");
     $updateStmt->execute([
         'hash' => $passwordHash,
-        'id' => $user['id']
+        'id' => $user['id'],
+        'token' => $token
     ]);
+    if ($updateStmt->rowCount() !== 1) {
+        $response->getBody()->write(json_encode(['error'=>'Invalid or expired password reset token']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    }
 
     $response->getBody()->write(json_encode([
         'message' => 'Password has been successfully reset',

@@ -22,7 +22,7 @@ function validateAuthResponse(url, data) {
     const path = String(url).split('?')[0].replace(/\/+$/, '');
     if (!isObject(data) || data.error) throw new Error(SERVICE_MESSAGE);
     if (/\/(?:candidate\/login|login|auth\/otp\/verify|auth\/mfa\/verify)$/.test(path)) {
-        if (path.endsWith('/login') && !path.endsWith('/candidate/login') && data.mfaRequired === true) {
+        if ((path.endsWith('/auth/otp/verify') || (path.endsWith('/login') && !path.endsWith('/candidate/login'))) && data.mfaRequired === true) {
             if (!isNonemptyString(data.mfaToken) || !isNonemptyString(data.email)) throw new Error(SERVICE_MESSAGE);
             return data;
         }

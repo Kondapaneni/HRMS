@@ -46,6 +46,37 @@ class AuthMiddleware
             return $this->unauthorizedResponse("Invalid or expired session. Please sign in again.");
         }
 
+        // A challenge token is never an API access token.
+        if (isset($decoded->type) && $decoded->type !== 'access') {
+            return $this->unauthorizedResponse("Complete authentication before accessing the application.");
+        }
+        if (!is_string($decoded->id ?? null) || !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $decoded->id) ||
+            !is_string($decoded->role ?? null) || !isset($decoded->exp, $decoded->iat) ||
+            ($decoded->iss ?? '') !== 'acme_hrms') {
+            return $this->unauthorizedResponse("Invalid session. Please sign in again.");
+        }
+        try {
+            $conn = (new Database())->getConnection();
+            if (!$conn) throw new \RuntimeException('Identity unavailable');
+            $stmt = $conn->prepare('SELECT email, role, "isActive", "forcePasswordChange",
+                EXISTS(SELECT 1 FROM mfa_secrets m WHERE m.user_id=users.id AND m.confirmed=true) AS mfa_configured
+                FROM users WHERE id = ?');
+            $stmt->execute([$decoded->id]);
+            $identity = $stmt->fetch();
+            if (!$identity) return $this->unauthorizedResponse("User account not found.");
+            if (!in_array($identity['isActive'], [true,1,'1','true','t'], true))
+                return $this->forbiddenResponse("Your account has been deactivated.");
+            if ($identity['role'] !== $decoded->role || $identity['email'] !== ($decoded->email ?? ''))
+                return $this->unauthorizedResponse("Account changed. Please sign in again.");
+            if (in_array($identity['mfa_configured'], [true,1,'1','true','t'], true) && ($decoded->mfa ?? false) !== true)
+                return $this->unauthorizedResponse("MFA verification required. Please sign in again.");
+        } catch (\Throwable $e) {
+            error_log('AuthMiddleware: identity verification unavailable');
+            $response = new SlimResponse();
+            $response->getBody()->write(json_encode(['error'=>'Identity service temporarily unavailable.']));
+            return $response->withHeader('Content-Type','application/json')->withStatus(503);
+        }
+
         // Check roles if specified
         $roleAllowed = false;
         if (empty($this->requiredRoles) || in_array($decoded->role, $this->requiredRoles)) {
@@ -60,11 +91,12 @@ class AuthMiddleware
                     $features = is_array($this->requiredFeature) ? $this->requiredFeature : [$this->requiredFeature];
                     foreach ($features as $feature) {
                         $featureCol = str_starts_with($feature, 'can') ? $feature : ('can' . ucfirst($feature));
-                        // Check if column exists to prevent SQL errors, but we know the schema.
+                        if (!preg_match('/\Acan[A-Za-z0-9]+\z/', $featureCol)) continue;
+                        // Feature names are server-defined.
                         $stmtCheck = $conn->prepare("SELECT \"$featureCol\" FROM user_feature_access WHERE \"userId\" = :uid");
                         $stmtCheck->execute([':uid' => $decoded->id]);
                         $fa = $stmtCheck->fetch();
-                        if ($fa && $fa[$featureCol]) {
+                        if ($fa && in_array($fa[$featureCol], [true,1,'1','true','t'], true)) {
                             $roleAllowed = true;
                             break;
                         }
@@ -88,21 +120,6 @@ class AuthMiddleware
             $db = new Database();
             $conn = $db->getConnection();
             if ($conn) {
-                // Check if user is active
-                $stmtCheck = $conn->prepare('SELECT "isActive" FROM users WHERE id = :uid');
-                $stmtCheck->execute([':uid' => $decoded->id ?? '']);
-                $userRow = $stmtCheck->fetch();
-                
-                if ($userRow !== false) {
-                    $userActiveStatus = $userRow['isActive'];
-                    $isActive = ($userActiveStatus === true || $userActiveStatus === 'true' || $userActiveStatus === 't' || $userActiveStatus == 1);
-                    if (!$isActive) {
-                        return $this->forbiddenResponse("Your account has been deactivated. Please contact your administrator.");
-                    }
-                } else {
-                    return $this->unauthorizedResponse("User account not found.");
-                }
-
                 $stmt = $conn->prepare("
                     SELECT 
                         set_config('app.current_user_id', :uid, false),

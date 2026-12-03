@@ -98,9 +98,9 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
                 password_verify($cleanInput, $row['code_hash'])) {
                 
                 // Mark this backup code as used
-                $markStmt = $conn->prepare('UPDATE mfa_backup_codes SET used = true, used_at = CURRENT_TIMESTAMP WHERE id = ?');
+                $markStmt = $conn->prepare('UPDATE mfa_backup_codes SET used = true, used_at = CURRENT_TIMESTAMP WHERE id = ? AND used = false');
                 $markStmt->execute([$row['id']]);
-                $codeVerified = true;
+                $codeVerified = $markStmt->rowCount() === 1;
                 break;
             }
         }
@@ -145,7 +145,9 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
         'exp' => ($sessionTimeout === 'never') ? time() + (60 * 60 * 24 * 365 * 10) : time() + ((int)$sessionTimeout * 60),
         'id' => $user['id'],
         'email' => $user['email'],
-        'role' => $user['role']
+        'role' => $user['role'],
+        'type' => 'access',
+        'mfa' => true
     ];
 
     $jwt = JWT::encode($payload, $secret, 'HS256');
@@ -257,8 +259,13 @@ $app->post('/api/mfa/setup', function (Request $request, Response $response, $ar
         VALUES (?, ?, false, CURRENT_TIMESTAMP)
         ON CONFLICT (user_id)
         DO UPDATE SET secret = EXCLUDED.secret, confirmed = false, updated_at = CURRENT_TIMESTAMP
+        WHERE mfa_secrets.confirmed = false
     ');
     $upsertStmt->execute([$userId, $secret]);
+    if ($upsertStmt->rowCount() !== 1) {
+        $response->getBody()->write(json_encode(['error'=>'MFA is already configured.']));
+        return $response->withHeader('Content-Type','application/json')->withStatus(409);
+    }
 
     $response->getBody()->write(json_encode([
         'secret' => $secret,
@@ -301,7 +308,7 @@ $app->post('/api/mfa/confirm', function (Request $request, Response $response, $
     }
     $conn = $db->getConnection();
 
-    $stmt = $conn->prepare('SELECT secret FROM mfa_secrets WHERE user_id = ?');
+    $stmt = $conn->prepare('SELECT secret FROM mfa_secrets WHERE user_id = ? AND confirmed = false');
     $stmt->execute([$userId]);
     $secret = $stmt->fetchColumn();
 
@@ -318,8 +325,9 @@ $app->post('/api/mfa/confirm', function (Request $request, Response $response, $
     $conn->beginTransaction();
     try {
         // 1. Mark secret as confirmed
-        $updateSecretStmt = $conn->prepare('UPDATE mfa_secrets SET confirmed = true, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?');
-        $updateSecretStmt->execute([$userId]);
+        $updateSecretStmt = $conn->prepare('UPDATE mfa_secrets SET confirmed = true, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND confirmed = false AND secret = ?');
+        $updateSecretStmt->execute([$userId,$secret]);
+        if ($updateSecretStmt->rowCount() !== 1) throw new \RuntimeException('MFA setup changed.');
 
         // 2. Enable MFA on users table
         $updateUserStmt = $conn->prepare('UPDATE users SET "mfaEnabled" = true WHERE id = ?');
