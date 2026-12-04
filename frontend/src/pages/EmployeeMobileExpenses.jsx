@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
@@ -491,7 +492,7 @@ const EmployeeMobileExpenses = () => {
             {filteredExpenses.map((exp) => {
               const badge = getStatusBadge(exp.status);
               const CategoryIcon = getCategoryIcon(exp.category);
-              const formattedDate = new Date(exp.created_at || exp.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+              const formattedDate = formatBusinessDate(new Date(exp.created_at || exp.date),'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
               return (
                 <div key={exp.id} className="bg-[var(--surface)] p-4 rounded-[20px] border border-[var(--line)] shadow-xs space-y-3">

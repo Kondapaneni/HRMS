@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
@@ -266,7 +267,7 @@ const EmployeeExpenses = () => {
                     return (
                       <tr key={exp.id} className="hover:bg-[var(--brand-tint)]/15 transition-colors">
                         <td className="p-4 font-semibold text-[var(--text)]">
-                          {new Date(exp.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {formatBusinessDate(new Date(exp.created_at),'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </td>
                         <td className="p-4">
                           <p className="font-semibold text-[var(--text)]">{exp.title}</p>

@@ -1,3 +1,4 @@
+import { formatBusinessTime, formatBusinessDate, formatCalendarMonthYear } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -250,10 +251,10 @@ const EmployeeDashboard = () => {
             <Clock className="w-4 h-4 text-[var(--brand-deep)]" />
             <div className="text-right">
               <p className="text-[13px] font-medium text-[var(--text)] leading-tight">
-                {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {formatBusinessTime(currentTime,[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </p>
               <p className="text-[11px] text-[var(--muted)] leading-tight">
-                {currentTime.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                {formatBusinessDate(currentTime,undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
               </p>
             </div>
           </div>
@@ -264,7 +265,7 @@ const EmployeeDashboard = () => {
           <StatCard 
             title="Today's status" 
             value={checkedIn ? 'Checked in' : (checkOutTime ? 'Checked out' : 'Not yet')} 
-            subtitle={todayRecord?.checkIn ? `Since ${new Date(todayRecord.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Awaiting punch'} 
+            subtitle={todayRecord?.checkIn ? `Since ${formatBusinessTime(new Date(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit' })}` : 'Awaiting punch'} 
             icon={Clock} 
           />
           <StatCard 
@@ -322,14 +323,14 @@ const EmployeeDashboard = () => {
                       <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                         <span className="text-[var(--muted)] whitespace-nowrap">Check-in time:</span>
                         <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                          {new Date(todayRecord.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          {formatBusinessTime(new Date(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </span>
                       </div>
                       {todayRecord?.checkOut && (
                         <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                           <span className="text-[var(--muted)] whitespace-nowrap">Check-out time:</span>
                           <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                            {new Date(todayRecord.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                            {formatBusinessTime(new Date(todayRecord.checkOut),[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                           </span>
                         </div>
                       )}
@@ -551,7 +552,7 @@ const EmployeeDashboard = () => {
                 <div className="flex justify-between py-1 border-b border-[var(--line)]/50">
                   <span className="text-[var(--muted)]">Joining date</span>
                   <span className="font-medium text-[var(--text)]">
-                    {(fullProfile?.joinDate || fullProfile?.joiningDate) ? new Date(fullProfile.joinDate || fullProfile.joiningDate).toLocaleDateString() : 'Active staff'}
+                    {(fullProfile?.joinDate || fullProfile?.joiningDate) ? formatBusinessDate(new Date(fullProfile.joinDate || fullProfile.joiningDate)) : 'Active staff'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1">
@@ -666,7 +667,7 @@ const EmployeeDashboard = () => {
                       <h4 className="text-[13px] font-medium text-[var(--text)]">Latest payslip</h4>
                       <p className="text-[11px] text-[var(--muted)]">
                         {latestPayslip.month && latestPayslip.year
-                          ? new Date(latestPayslip.year, latestPayslip.month - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })
+                          ? formatCalendarMonthYear(latestPayslip.month, latestPayslip.year, 'en-US')
                           : latestPayslip.month_year || 'Recent cycle'}
                       </p>
                     </div>

@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState } from 'react';
 import { Sparkles, PartyPopper, Calendar, Smile, Cake, AlertCircle } from 'lucide-react';
@@ -173,7 +174,7 @@ const EmployeeMobileBirthdays = () => {
                   {nextBirthday.department || 'Team Member'}
                 </p>
                 <p className="text-[11px] font-semibold text-[var(--brand-deep)]">
-                  {new Date(nextBirthday.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })}
+                  {formatBusinessDate(new Date(nextBirthday.date),'en-GB', { weekday: 'short', day: 'numeric', month: 'long' })}
                 </p>
               </div>
             </div>
@@ -290,7 +291,7 @@ const EmployeeMobileBirthdays = () => {
                         )}
                       </div>
                       <p className="text-[10px] text-[var(--muted)] font-medium truncate mt-0.5">
-                        {bday.department || 'Employee'} • {bdayDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                        {bday.department || 'Employee'} • {formatBusinessDate(bdayDate,'en-GB', { day: 'numeric', month: 'short' })}
                       </p>
                     </div>
                   </div>

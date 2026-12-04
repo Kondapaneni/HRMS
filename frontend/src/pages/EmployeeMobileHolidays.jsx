@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import PrivateImage from '../components/PrivateImage';
 import { useState } from 'react';
 import { Calendar as CalendarIcon, Sparkles, AlertCircle, CheckCircle2, PartyPopper } from 'lucide-react';
@@ -26,7 +27,7 @@ const EmployeeMobileHolidays = () => {
 
 
 
-  const todayStr = new Date().toLocaleDateString('en-CA');
+  const todayStr = formatBusinessDate(new Date(),'en-CA');
   const currentYear = new Date().getFullYear();
   
   const thisYearHolidays = holidays
@@ -170,13 +171,13 @@ const EmployeeMobileHolidays = () => {
                 {nextHoliday.holidayName}
               </h3>
               <p className="text-xs text-[var(--muted)]">
-                {new Date(nextHoliday.holidayDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                {formatBusinessDate(new Date(nextHoliday.holidayDate),'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
               </p>
             </div>
 
             <div className="flex flex-col items-center justify-center min-w-[3.25rem] px-2.5 py-1.5 rounded-[12px] bg-[var(--brand-tint)] text-[var(--brand-deep)] border border-[var(--brand)]/20 shadow-2xs shrink-0">
               <span className="text-[10px] font-bold uppercase tracking-wider leading-tight">
-                {new Date(nextHoliday.holidayDate).toLocaleDateString('en-GB', { month: 'short' })}
+                {formatBusinessDate(new Date(nextHoliday.holidayDate),'en-GB', { month: 'short' })}
               </span>
               <span className="text-lg font-bold leading-tight mt-0.5">
                 {new Date(nextHoliday.holidayDate).getDate()}
@@ -266,7 +267,7 @@ const EmployeeMobileHolidays = () => {
                           : 'bg-[var(--brand-tint)] text-[var(--brand-deep)] border-[var(--brand)]/20'
                     }`}>
                       <span className="text-[10px] font-bold uppercase tracking-wider leading-tight">
-                        {holidayDate.toLocaleDateString('en-GB', { month: 'short' })}
+                        {formatBusinessDate(holidayDate,'en-GB', { month: 'short' })}
                       </span>
                       <span className="text-lg font-bold leading-tight mt-0.5">
                         {holidayDate.getDate()}
@@ -286,7 +287,7 @@ const EmployeeMobileHolidays = () => {
                         )}
                       </div>
                       <p className="text-[10px] text-[var(--muted)] font-medium mt-0.5">
-                        {holidayDate.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric' })}
+                        {formatBusinessDate(holidayDate,'en-GB', { weekday: 'long', year: 'numeric' })}
                       </p>
                     </div>
                   </div>

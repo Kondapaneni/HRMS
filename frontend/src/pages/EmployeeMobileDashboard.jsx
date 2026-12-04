@@ -1,3 +1,4 @@
+import { formatBusinessTime, formatBusinessDate } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -284,14 +285,14 @@ const EmployeeMobileDashboard = () => {
               <span className="text-[10px] font-bold text-[var(--muted)] uppercase tracking-wider mb-1">Check In</span>
               <span className="text-base font-bold text-[var(--text)] flex items-center gap-1.5">
                 <LogIn className="w-4 h-4 text-[var(--status-success-text)]" />
-                {todayRecord?.checkIn ? new Date(todayRecord.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {todayRecord?.checkIn ? formatBusinessTime(new Date(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
               </span>
             </div>
             <div className="flex flex-col items-end">
               <span className="text-[10px] font-bold text-[var(--muted)] uppercase tracking-wider mb-1">Check Out</span>
               <span className="text-base font-bold text-[var(--text)] flex items-center gap-1.5">
                 <LogOut className="w-4 h-4 text-[var(--status-danger-text)]" />
-                {todayRecord?.checkOut ? new Date(todayRecord.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {todayRecord?.checkOut ? formatBusinessTime(new Date(todayRecord.checkOut),[], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
               </span>
             </div>
           </div>
@@ -409,7 +410,7 @@ const EmployeeMobileDashboard = () => {
                     {bdayDate && (
                       <div className="flex flex-col items-center justify-center min-w-[3rem] px-2 py-1.5 rounded-[10px] bg-[var(--accent-pink-tint)] text-[var(--accent-pink-deep)] border border-[var(--accent-pink-deep)]/20 shadow-2xs">
                         <span className="text-[10px] font-bold uppercase tracking-wider leading-none mb-1">
-                          {new Date(bdayDate).toLocaleDateString(undefined, { month: 'short' })}
+                          {formatBusinessDate(new Date(bdayDate),undefined, { month: 'short' })}
                         </span>
                         <span className="text-base font-bold leading-none">
                           {new Date(bdayDate).getDate()}

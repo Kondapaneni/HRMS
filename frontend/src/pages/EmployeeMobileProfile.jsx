@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
@@ -75,7 +76,7 @@ const EmployeeMobileProfile = () => {
 
   const formatDate = (val) => {
     if (!val) return 'Not set';
-    return new Date(val).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+    return formatBusinessDate(new Date(val),'en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
   };
 
   const handleImageUpload=async(e)=>{
