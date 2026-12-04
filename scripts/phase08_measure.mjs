@@ -1,5 +1,5 @@
 // Run against a built, isolated checkout. Never contact production.
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
@@ -31,6 +31,8 @@ function add(key){
 for(const key of entries)add(key);
 const files=walk(join(dist,'assets'));
 const app=readFileSync(join(front,'src/App.jsx'),'utf8');
+const policyPath=join(front,'src/api/queryClient.js');
+const policy=existsSync(policyPath)?readFileSync(policyPath,'utf8'):app;
 const auth=readFileSync(join(front,'src/contexts/AuthContext.jsx'),'utf8');
 const layout=readFileSync(join(front,'src/components/AdminLayout.jsx'),'utf8');
 const backend=walk(join(root,'backend/public')).concat(walk(join(root,'backend/src'))).filter(x=>x.endsWith('.php'));
@@ -52,7 +54,8 @@ const result={
   logoBytes:statSync(join(dist,'logo.png')).size,
   eagerPageImports:(app.match(/^import\s+\w+\s+from\s+['"]\.\/pages\//gm)||[]).length,
   lazyImports:(app.match(/\blazy\s*\(\s*\(\)\s*=>\s*import\(/g)||[]).length,
-  refetchOnMount:app.match(/refetchOnMount:\s*([^,\n]+)/)?.[1].trim()||null,
+  refetchOnMount:policy.match(/refetchOnMount:\s*([^,\n]+)/)?.[1].trim()||null,
+  profileCacheOptIn:policy.includes("setQueryDefaults(['employee', 'profile']"),
   authMinimumDelayMs:Number(auth.match(/const\s+minDelay\s*=\s*(\d+)/)?.[1]||0),
   adminPollingMs:Number(layout.match(/refetchInterval:\s*(\d+)/)?.[1]||0),
   wildcardCount:wildcardSites.length,wildcardSites,runtimeDdlCandidates,

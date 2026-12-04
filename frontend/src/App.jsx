@@ -1,6 +1,7 @@
 import React from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createQueryClient } from './api/queryClient'
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
@@ -123,21 +124,7 @@ function RouteContent({ children }) {
   return <RouteLoadBoundary resetKey={pathname}><React.Suspense fallback={<PageLoader />}>{children}</React.Suspense></RouteLoadBoundary>
 }
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60 * 1000,       // 5 minutes — data is "fresh" for this long
-      gcTime: 5 * 60 * 1000,       // In-memory only; no private data persisted
-      refetchOnWindowFocus: true,       // silently refresh when user returns to tab
-      refetchOnReconnect: true,         // silently refresh after network reconnect
-      refetchOnMount: 'always',         // silently refresh on every navigation mount
-      retry: 1,                         // retry failed requests once
-    },
-  },
-})
-// Opt in only reviewed query families; retain immediate remount fetching for
-// all other workflows until their mutation/invalidation contracts are audited.
-queryClient.setQueryDefaults(['employee', 'profile'], { staleTime: 60_000, refetchOnMount: true, refetchOnWindowFocus: 'always' })
+const queryClient = createQueryClient()
 
 /**
  * Route role definitions — must mirror the backend require_role() calls.

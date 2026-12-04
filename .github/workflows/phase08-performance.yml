@@ -1,4 +1,4 @@
-name: Phase 08 performance baseline
+name: Phase 08 before and after performance
 on:
   push:
     branches: ['fix/phase08-performance']
@@ -9,7 +9,7 @@ concurrency:
   group: phase08-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  baseline:
+  compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -43,9 +43,25 @@ jobs:
           for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi; sleep 1; done
           curl -fsS http://127.0.0.1:4173/ >/dev/null
           node "$GITHUB_WORKSPACE/scripts/phase08_browser.mjs" "$GITHUB_WORKSPACE/phase08-results/before-browser.json"
+      - name: Measure candidate build and browser
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE"
+          cd "$root/frontend"
+          npm ci --no-audit --no-fund
+          node --test tests/*.test.mjs
+          npm run build -- --manifest
+          node "$root/scripts/phase08_measure.mjs" "$root" "$root/phase08-results/after-build.json"
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/phase08-after-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
+          node "$root/scripts/phase08_browser.mjs" "$root/phase08-results/after-browser.json"
+          node "$root/scripts/phase08_compare.mjs" "$root/phase08-results"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase08-baseline
+          name: phase08-comparison
           path: phase08-results/
           retention-days: 30
