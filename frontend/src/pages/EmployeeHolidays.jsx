@@ -1,3 +1,4 @@
+import { localCalendarDate, businessMonthKey, businessDateKey, getBusinessCalendarDate } from '../utils/calendarDates.js';
 import PrivateImage from '../components/PrivateImage';
 import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -49,7 +50,7 @@ const StatCard = ({ title, value, subtitle, icon: Icon, colorTheme }) => {
 
 const EmployeeHolidays = () => {
 
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(() => localCalendarDate(businessMonthKey() + '-01'));
 
   const monthStr = format(currentMonth, 'yyyy-MM');
 
@@ -71,7 +72,7 @@ const EmployeeHolidays = () => {
 
   const handlePrevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
   const handleNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
-  const handleMonthChange = (e) => setCurrentMonth(new Date(e.target.value + '-01'));
+  const handleMonthChange = (e) => setCurrentMonth(localCalendarDate(e.target.value + '-01'));
 
   // Calendar rendering logic
   const monthStart = startOfMonth(currentMonth);
@@ -80,9 +81,9 @@ const EmployeeHolidays = () => {
   const daysInMonth = getDate(monthEnd);
 
   const getHolidayForDate = (dateStr) => holidays.find(h => h.holidayDate === dateStr);
-  const todayStr = format(new Date(), 'yyyy-MM-dd');
-  const currentYear = new Date().getFullYear();
-  const upcomingHolidays = holidays.filter(h => h.holidayDate >= todayStr && new Date(h.holidayDate).getFullYear() === currentYear);
+  const todayStr = businessDateKey();
+  const currentYear = getBusinessCalendarDate().year;
+  const upcomingHolidays = holidays.filter(h => h.holidayDate >= todayStr && Number(h.holidayDate.slice(0, 4)) === currentYear);
 
   const nextHoliday = upcomingHolidays[0] || null;
 

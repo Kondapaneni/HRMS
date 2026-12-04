@@ -1,3 +1,4 @@
+import { localCalendarDate, businessMonthKey } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { createPortal } from 'react-dom';
@@ -14,7 +15,7 @@ import { Button } from '../components/ui';
 const AdminHolidays = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(() => localCalendarDate(businessMonthKey() + '-01'));
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -46,7 +47,7 @@ const AdminHolidays = () => {
 
   const handlePrevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
   const handleNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
-  const handleMonthChange = (e) => setCurrentMonth(new Date(e.target.value + '-01'));
+  const handleMonthChange = (e) => setCurrentMonth(localCalendarDate(e.target.value + '-01'));
 
   const openModal = (dateStr) => {
     const existing = holidays.find(h => h.holidayDate === dateStr);

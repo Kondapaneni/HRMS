@@ -1,3 +1,4 @@
+import { businessDateKey } from '../utils/calendarDates.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -182,7 +183,7 @@ const EmployeeAssessments = () => {
   const navigate = useNavigate();
 
   // Memoize today's date outside map/render (Requirement 8)
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = businessDateKey();
 
   // Optimized React Query config (Requirement 7)
   const { data: assessments = [], isLoading, isError } = useQuery({

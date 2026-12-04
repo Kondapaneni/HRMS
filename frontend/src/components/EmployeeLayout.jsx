@@ -1,3 +1,4 @@
+import { businessDateKey } from '../utils/calendarDates.js';
 import { useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Home, Clock, CalendarCheck, IndianRupee, Wallet, BarChart2, Briefcase, ShoppingBag, Building2, User, Megaphone, Shield } from 'lucide-react';
@@ -35,10 +36,7 @@ const EmployeeLayout = () => {
     staleTime: 60000,
   });
 
-  const todayStr = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }, []);
+  const todayStr = businessDateKey();
 
   const hasAssessmentToday = useMemo(() => {
     return (

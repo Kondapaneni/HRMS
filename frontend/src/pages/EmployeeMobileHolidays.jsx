@@ -1,4 +1,4 @@
-import { formatBusinessDate } from '../utils/calendarDates.js';
+import { formatBusinessDate, businessDateKey, getBusinessCalendarDate } from '../utils/calendarDates.js';
 import PrivateImage from '../components/PrivateImage';
 import { useState } from 'react';
 import { Calendar as CalendarIcon, Sparkles, AlertCircle, CheckCircle2, PartyPopper } from 'lucide-react';
@@ -27,11 +27,11 @@ const EmployeeMobileHolidays = () => {
 
 
 
-  const todayStr = formatBusinessDate(new Date(),'en-CA');
-  const currentYear = new Date().getFullYear();
+  const todayStr = businessDateKey();
+  const currentYear = getBusinessCalendarDate().year;
   
   const thisYearHolidays = holidays
-    .filter(h => new Date(h.holidayDate).getFullYear() === currentYear)
+    .filter(h => Number(h.holidayDate.slice(0, 4)) === currentYear)
     .sort((a, b) => new Date(a.holidayDate) - new Date(b.holidayDate));
 
   const upcomingHolidays = thisYearHolidays.filter(h => h.holidayDate >= todayStr);
@@ -180,7 +180,7 @@ const EmployeeMobileHolidays = () => {
                 {formatBusinessDate(new Date(nextHoliday.holidayDate),'en-GB', { month: 'short' })}
               </span>
               <span className="text-lg font-bold leading-tight mt-0.5">
-                {new Date(nextHoliday.holidayDate).getDate()}
+                {Number(nextHoliday.holidayDate.slice(8, 10))}
               </span>
             </div>
           </div>
@@ -270,7 +270,7 @@ const EmployeeMobileHolidays = () => {
                         {formatBusinessDate(holidayDate,'en-GB', { month: 'short' })}
                       </span>
                       <span className="text-lg font-bold leading-tight mt-0.5">
-                        {holidayDate.getDate()}
+                        {holidayDate.getUTCDate()}
                       </span>
                     </div>
 
