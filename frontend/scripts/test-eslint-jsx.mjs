@@ -17,11 +17,11 @@ const cases = [
   },
   {
     code: "export const View = () => <Missing />;",
-    expected: ['karyahr/jsx-component-references'],
+    expected: ['no-undef'],
   },
   {
     code: "export const View = () => <missingNamespace.Widget />;",
-    expected: ['karyahr/jsx-component-references'],
+    expected: ['no-undef'],
   },
   {
     code: "import { Unused } from './button'; export const View = () => <div />;",
