@@ -149,8 +149,7 @@ $app->get('/api/employee/assessments', function (Request $request, Response $res
         $response->getBody()->write(json_encode($assessments));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -166,8 +165,7 @@ $app->get('/api/employee/assessments/{id}', function (Request $request, Response
         $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$assessment) {
-            $response->getBody()->write(json_encode(['error' => 'Assessment not found or inactive']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Assessment not found or inactive']);
         }
 
         $assigned=json_decode($assessment['assigned_employee_ids'] ?? '[]',true);
@@ -179,8 +177,7 @@ $app->get('/api/employee/assessments/{id}', function (Request $request, Response
         $response->getBody()->write(json_encode($assessment));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -204,8 +201,7 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
         $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$assessment) {
-            $response->getBody()->write(json_encode(['error' => 'Assessment not assigned or not available']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+            return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Assessment not assigned or not available']);
         }
 
         // Check if explicitly assigned to this employee
@@ -218,16 +214,14 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
         }
         
         if (!in_array($user->id, $assignedIds)) {
-            $response->getBody()->write(json_encode(['error' => 'You are not assigned to this assessment']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+            return \App\Utils\ApiResponse::json($response, 403, ['error' => 'You are not assigned to this assessment']);
         }
 
         // Enforce Assessment Date if specified
         if (!empty($assessment['assessment_date'])) {
             $today = date('Y-m-d');
             if ($today !== $assessment['assessment_date']) {
-                $response->getBody()->write(json_encode(['error' => 'This assessment is scheduled for ' . $assessment['assessment_date'] . '. You can only attempt it on that date. Today is ' . $today . '.']));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+                return \App\Utils\ApiResponse::json($response, 403, ['error' => 'This assessment is scheduled for ' . $assessment['assessment_date'] . '. You can only attempt it on that date. Today is ' . $today . '.']);
             }
         }
 
@@ -248,8 +242,7 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
             $attemptsUsed = (int)$countStmt->fetchColumn();
 
             if ($assessment['max_attempts'] > 0 && $attemptsUsed >= $assessment['max_attempts']) {
-                $response->getBody()->write(json_encode(['error' => 'You have used all allowable attempts for this assessment.']));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+                return \App\Utils\ApiResponse::json($response, 403, ['error' => 'You have used all allowable attempts for this assessment.']);
             }
 
             // Create new attempt
@@ -343,8 +336,7 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -381,12 +373,10 @@ $app->put('/api/employee/assessments/attempts/{attemptId}/save', function (Reque
         $stmt->execute([json_encode($answers,JSON_THROW_ON_ERROR),$attemptId,$user->id]);
         $conn->commit();
 
-        $response->getBody()->write(json_encode(['success' => true, 'timestamp' => time()]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['success' => true, 'timestamp' => time()]);
     } catch (\Throwable $e) {
         if ($conn->inTransaction()) $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => 'Unable to save assessment progress.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Unable to save assessment progress.']);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -418,8 +408,7 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
             if ($conn->inTransaction()) {
                 $conn->rollBack();
             }
-            $response->getBody()->write(json_encode(['error' => 'Attempt not found or already submitted']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+            return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Attempt not found or already submitted']);
         }
 
         if ($attempt['assessment_status']!=='Active'||!\App\Utils\AssessmentDeadline::assigned($attempt['assigned_employee_ids'],(string)$user->id)) {
@@ -559,8 +548,7 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        $response->getBody()->write(json_encode(['error' => 'Evaluation failed: ' . \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Evaluation failed: ' . \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -587,8 +575,7 @@ $app->get('/api/employee/assessments/attempts/{attemptId}/result', function (Req
         $attempt = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$attempt) {
-            $response->getBody()->write(json_encode(['error' => 'Result not found or assessment is in progress']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Result not found or assessment is in progress']);
         }
 
         $breakdown = json_decode($attempt['answers_data'], true) ?: [];
@@ -608,8 +595,7 @@ $app->get('/api/employee/assessments/attempts/{attemptId}/result', function (Req
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 

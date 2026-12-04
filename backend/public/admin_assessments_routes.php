@@ -73,8 +73,7 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -186,8 +185,7 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -204,11 +202,9 @@ $app->delete('/api/admin/assessments/attempts/{attemptId}', function (Request $r
         $stmt = $conn->prepare('DELETE FROM assessment_attempts WHERE id = ?');
         $stmt->execute([$attemptId]);
 
-        $response->getBody()->write(json_encode(['message' => 'Attempt record and video deleted successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Attempt record and video deleted successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -224,8 +220,7 @@ $app->get('/api/admin/assessments/{id}', function (Request $request, Response $r
         $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$assessment) {
-            $response->getBody()->write(json_encode(['error' => 'Assessment not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Assessment not found']);
         }
 
         if (!empty($assessment['selected_questions']) && is_string($assessment['selected_questions'])) {
@@ -242,8 +237,7 @@ $app->get('/api/admin/assessments/{id}', function (Request $request, Response $r
         $response->getBody()->write(json_encode($assessment));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -319,8 +313,7 @@ $app->post('/api/admin/assessments', function (Request $request, Response $respo
     $questionsCount = is_array($data['selected_questions'] ?? null) ? count($data['selected_questions']) : 0;
 
     if (empty($title)) {
-        $response->getBody()->write(json_encode(['error' => 'Title is required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Title is required']);
     }
 
     $db = new Database();
@@ -338,11 +331,9 @@ $app->post('/api/admin/assessments', function (Request $request, Response $respo
             queueAssessmentAssignedEmail($conn, $assessmentId, $data['assigned_employee_ids']);
         }
 
-        $response->getBody()->write(json_encode(['message' => 'Assessment created successfully', 'id' => $assessmentId]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
+        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Assessment created successfully', 'id' => $assessmentId]);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -392,11 +383,9 @@ $app->put('/api/admin/assessments/{id}', function (Request $request, Response $r
             queueAssessmentAssignedEmail($conn, $id, array_values($newlyAdded));
         }
 
-        $response->getBody()->write(json_encode(['message' => 'Assessment updated successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Assessment updated successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -412,11 +401,9 @@ $app->delete('/api/admin/assessments/{id}', function (Request $request, Response
 
         @unlink(sys_get_temp_dir() . '/assessments_meta_cache.json');
 
-        $response->getBody()->write(json_encode(['message' => 'Assessment deleted successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Assessment deleted successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
 
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
@@ -505,8 +492,7 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -528,8 +514,7 @@ $app->post('/api/admin/questions', function (Request $request, Response $respons
     $primaryCorrect = $correctOptions[0] ?? 0;
 
     if (empty($department) || empty($questionText) || empty($options) || !is_array($options)) {
-        $response->getBody()->write(json_encode(['error' => 'Department, question text, and valid options are required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Department, question text, and valid options are required']);
     }
 
     $optionsJson = json_encode(array_values($options));
@@ -543,11 +528,9 @@ $app->post('/api/admin/questions', function (Request $request, Response $respons
         $stmt->execute([$department, $questionType, $questionText, $optionsJson, $primaryCorrect, $correctOptionsJson, $user->id]);
         $questionId = $stmt->fetchColumn();
 
-        $response->getBody()->write(json_encode(['message' => 'Question created successfully', 'id' => $questionId]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
+        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Question created successfully', 'id' => $questionId]);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -569,8 +552,7 @@ $app->put('/api/admin/questions/{id}', function (Request $request, Response $res
     $primaryCorrect = $correctOptions[0] ?? 0;
 
     if (empty($department) || empty($questionText) || empty($options) || !is_array($options)) {
-        $response->getBody()->write(json_encode(['error' => 'Department, question text, and valid options are required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Department, question text, and valid options are required']);
     }
 
     $optionsJson = json_encode(array_values($options));
@@ -583,11 +565,9 @@ $app->put('/api/admin/questions/{id}', function (Request $request, Response $res
         $stmt = $conn->prepare('UPDATE department_question_bank SET department = ?, question_type = ?, question_text = ?, options = ?, correct_option = ?, correct_options = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
         $stmt->execute([$department, $questionType, $questionText, $optionsJson, $primaryCorrect, $correctOptionsJson, $id]);
 
-        $response->getBody()->write(json_encode(['message' => 'Question updated successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Question updated successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -601,11 +581,9 @@ $app->delete('/api/admin/questions/{id}', function (Request $request, Response $
         $stmt = $conn->prepare('DELETE FROM department_question_bank WHERE id = ?');
         $stmt->execute([$id]);
 
-        $response->getBody()->write(json_encode(['message' => 'Question deleted successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Question deleted successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 

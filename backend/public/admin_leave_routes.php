@@ -467,12 +467,10 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
 
         $conn->commit();
         \App\Utils\Cache::delete('dashboard_stats');
-        $response->getBody()->write(json_encode(['message' => 'Leave approved successfully']));
-        return $response->withHeader('Content-Type', 'application/json');
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Leave approved successfully']);
     } catch (\Exception $e) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => 'Failed to approve leave: ' . \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Failed to approve leave: ' . \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'leave'));
 
@@ -490,15 +488,13 @@ $app->post('/api/admin/leaves/{id}/reject', function (Request $request, Response
     $leaveToReject = $stmtLeave->fetch(PDO::FETCH_ASSOC);
 
     if (!$leaveToReject) {
-        $response->getBody()->write(json_encode(['error' => 'Leave request not found']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+        return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Leave request not found']);
     }
 
     // Check reporting hierarchy access restriction
     $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $decodedToken);
     if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $leaveToReject['employeeId'])) {
-        $response->getBody()->write(json_encode(['error' => 'Access denied. You can only reject leaves for your direct reporting employees.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+        return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Access denied. You can only reject leaves for your direct reporting employees.']);
     }
 
     $stmt = $conn->prepare('UPDATE leaves SET status = \'rejected\', "approvedBy" = ? WHERE id = ?');
@@ -517,7 +513,6 @@ $app->post('/api/admin/leaves/{id}/reject', function (Request $request, Response
 
     \App\Utils\Cache::delete('dashboard_stats');
 
-    $response->getBody()->write(json_encode(['message' => 'Leave rejected successfully']));
-    return $response->withHeader('Content-Type', 'application/json');
+    return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Leave rejected successfully']);
 })->add(new AuthMiddleware(['admin'], 'leave'));
 

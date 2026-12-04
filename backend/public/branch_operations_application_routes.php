@@ -29,8 +29,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             : ($decodedToken['id'] ?? $decodedToken['user_id'] ?? null);
 
         if (!$userId) {
-            $response->getBody()->write(json_encode(['error' => 'Unauthorized user']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
+            return \App\Utils\ApiResponse::json($response, 401, ['error' => 'Unauthorized user']);
         }
 
         // Fetch user's assigned branch matching employee_profile_routes.php
@@ -45,8 +44,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
         $emp = $empStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$emp) {
-            $response->getBody()->write(json_encode(['error' => 'Employee profile not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Employee profile not found']);
         }
 
         $userBranch = $emp['branch'] ?? null;
@@ -193,12 +191,10 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
 
     } catch (\PDOException $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Database error while fetching branch applications: ' . \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while fetching branch applications: ' . \App\Utils\SafeError::message($e)]);
     } catch (\Exception $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching branch applications: ' . \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while fetching branch applications: ' . \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
 
@@ -209,14 +205,12 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
         : ($decodedToken['id'] ?? $decodedToken['user_id'] ?? null);
 
     if (!$userId) {
-        $response->getBody()->write(json_encode(['error' => 'Unauthorized user']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
+        return \App\Utils\ApiResponse::json($response, 401, ['error' => 'Unauthorized user']);
     }
 
     $applicationId = (string)($args['id'] ?? '');
     if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $applicationId)) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid application ID']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid application ID']);
     }
 
     try {
@@ -236,8 +230,7 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
         $userBranch = $employeeStmt->fetchColumn();
 
         if (!$userBranch) {
-            $response->getBody()->write(json_encode(['error' => 'No branch assigned to this user']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'No branch assigned to this user']);
         }
 
         $applicationStmt = $conn->prepare('
@@ -250,8 +243,7 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
         $application = $applicationStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$application || !LoanFiles::hasTransferred($application)) {
-            $response->getBody()->write(json_encode(['error' => 'Application not found in your branch']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Application not found in your branch']);
         }
 
         $formData = is_string($application['form_data'])
@@ -266,13 +258,11 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
         );
 
         if ($latestTransferKey === null || $requestedTransferKey === null) {
-            $response->getBody()->write(json_encode(['error' => 'A valid Branch Operations transfer timestamp is required']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+            return \App\Utils\ApiResponse::json($response, 400, ['error' => 'A valid Branch Operations transfer timestamp is required']);
         }
 
         if ($requestedTransferKey !== $latestTransferKey) {
-            $response->getBody()->write(json_encode(['error' => 'The application transfer has changed. Refresh the application list.']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(409);
+            return \App\Utils\ApiResponse::json($response, 409, ['error' => 'The application transfer has changed. Refresh the application list.']);
         }
 
         $readStmt = $conn->prepare('
@@ -295,16 +285,13 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
             $latestTransferAt
         ]);
 
-        $response->getBody()->write(json_encode(['success' => true]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['success' => true]);
     } catch (\PDOException $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Database error while saving application read state']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while saving application read state']);
     } catch (\Exception $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while saving application read state']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while saving application read state']);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
 
@@ -457,8 +444,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
     $loanType = $data['loan_type'] ?? null;
 
     if (empty($submittedFormData) || !is_array($submittedFormData)) {
-        $response->getBody()->write(json_encode(['error' => 'Form data is required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Form data is required']);
     }
 
     try {
@@ -470,8 +456,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
             : ($decodedToken['id'] ?? $decodedToken['user_id'] ?? null);
 
         if (!$userId) {
-            $response->getBody()->write(json_encode(['error' => 'Unauthorized user']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
+            return \App\Utils\ApiResponse::json($response, 401, ['error' => 'Unauthorized user']);
         }
 
         // Fetch editor employee details for the audit log
@@ -511,8 +496,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
 
         if (!$existingApp || !LoanFiles::hasTransferred($existingApp)) {
             $conn->rollBack();
-            $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Loan application not found']);
         }
 
         $oldFormData = is_string($existingApp['form_data'])
@@ -671,12 +655,10 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
     } catch (\PDOException $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Database error while updating application: ' . \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while updating application: ' . \App\Utils\SafeError::message($e)]);
     } catch (\Exception $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while updating application: ' . \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while updating application: ' . \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));

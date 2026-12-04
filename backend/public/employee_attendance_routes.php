@@ -68,8 +68,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
 
     // Retired native clients must not submit automatic GPS punches.
     if (is_string($photoUrl) && strcasecmp(trim($photoUrl), 'Tracker') === 0) {
-        $response->getBody()->write(json_encode(['error' => 'Automatic background tracking is no longer supported.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(410);
+        return \App\Utils\ApiResponse::json($response, 410, ['error' => 'Automatic background tracking is no longer supported.']);
     }
 
     // Reject malformed coordinates before using them in the geocoding URL or database.
@@ -147,8 +146,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
         $empShift = $stmtEmp->fetch(PDO::FETCH_ASSOC);
         if (!$empShift) {
             $conn->rollBack();
-            $response->getBody()->write(json_encode(['error' => 'Attendance is available from your joining date.']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(422);
+            return \App\Utils\ApiResponse::json($response, 422, ['error' => 'Attendance is available from your joining date.']);
         }
 
         $shiftStartTime = $empShift && !empty($empShift['startTime']) ? $empShift['startTime'] : null;
@@ -258,8 +256,7 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
 
     } catch (Exception $e) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -284,8 +281,7 @@ $app->get('/api/employee/maps-rate-limit-status', function (Request $request, Re
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -306,8 +302,7 @@ $app->get('/api/employee/geofences', function (Request $request, Response $respo
         $windowMinutes = $settings['maps_rate_limit_window'] ?? 10;
 
         if (!RateLimiter::reserve($conn, $ip, $action, $maxAttempts, $windowMinutes, (string)($decodedToken->id ?? ""))) {
-            $response->getBody()->write(json_encode(['error' => "Too many map loads. Please try again in {$windowMinutes} minutes."]));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
+            return \App\Utils\ApiResponse::json($response, 429, ['error' => "Too many map loads. Please try again in {$windowMinutes} minutes."]);
         }
         
 
@@ -327,8 +322,7 @@ $app->get('/api/employee/geofences', function (Request $request, Response $respo
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -360,8 +354,7 @@ $app->get('/api/employee/holidays', function (Request $request, Response $respon
         $response->getBody()->write(json_encode($holidays));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 

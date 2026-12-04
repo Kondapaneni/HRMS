@@ -78,7 +78,6 @@ final class LoanFiles
         return $row&&self::canRead($conn,$actor,$row)?$row:null;
     }
     public static function jsonResponse(Response $response,int $status,array $body): Response {
-        $response->getBody()->write(json_encode($body,JSON_UNESCAPED_SLASHES));
-        return $response->withStatus($status)->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store');
+        return ApiResponse::json($response, $status, $body, JSON_UNESCAPED_SLASHES);
     }
 }

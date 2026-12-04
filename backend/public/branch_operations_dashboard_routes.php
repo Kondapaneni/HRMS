@@ -26,8 +26,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             : ($decodedToken['id'] ?? $decodedToken['user_id'] ?? null);
 
         if (!$userId) {
-            $response->getBody()->write(json_encode(['error' => 'Unauthorized user']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
+            return \App\Utils\ApiResponse::json($response, 401, ['error' => 'Unauthorized user']);
         }
 
         // Fetch user's assigned branch matching employee_profile_routes.php
@@ -42,8 +41,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         $emp = $empStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$emp) {
-            $response->getBody()->write(json_encode(['error' => 'Employee profile not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Employee profile not found']);
         }
 
         $userBranch = $emp['branch'] ?? null;
@@ -273,12 +271,10 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
 
     } catch (\PDOException $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Database error while fetching branch dashboard data']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while fetching branch dashboard data']);
     } catch (\Exception $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching branch dashboard data']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while fetching branch dashboard data']);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
 
@@ -303,8 +299,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             : ($decodedToken['id'] ?? $decodedToken['user_id'] ?? null);
 
         if (!$userId) {
-            $response->getBody()->write(json_encode(['error' => 'Unauthorized user']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
+            return \App\Utils\ApiResponse::json($response, 401, ['error' => 'Unauthorized user']);
         }
 
         // Fetch user's assigned branch
@@ -319,8 +314,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         $emp = $empStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$emp) {
-            $response->getBody()->write(json_encode(['error' => 'Employee profile not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Employee profile not found']);
         }
 
         $userBranch = $emp['branch'] ?? null;
@@ -512,12 +506,10 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
 
     } catch (\PDOException $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Database error while fetching leads']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while fetching leads']);
     } catch (\Exception $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching leads']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while fetching leads']);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
 

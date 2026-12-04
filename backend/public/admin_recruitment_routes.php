@@ -51,8 +51,7 @@ $app->get('/api/admin/candidates', function (Request $request, Response $respons
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -115,8 +114,7 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -183,8 +181,7 @@ $app->post('/api/admin/jobs', function (Request $request, Response $response, $a
         
         $newJob = $stmtInsert->fetch(PDO::FETCH_ASSOC);
 
-        $response->getBody()->write(json_encode(['message' => 'Job created', 'job' => JobDescriptionFiles::present($newJob,true)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Job created', 'job' => JobDescriptionFiles::present($newJob,true)]);
     } catch (\InvalidArgumentException $e) {
         $response->getBody()->write(json_encode(['error'=>'Upload a valid PDF of at most 5 MiB.']));
         return $response->withHeader('Content-Type','application/json')->withStatus(400);
@@ -212,8 +209,7 @@ $app->put('/api/admin/jobs/{id}/status', function (Request $request, Response $r
     $status = $data['status'] ?? '';
     
     if (!is_string($status)||!in_array($status,\App\Utils\RecruitmentNotification::STATUSES,true)||!is_string($notes)||strlen($notes)>4000) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid application status or notes.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid application status or notes.']);
     }
 
     $db = new Database();
@@ -223,11 +219,9 @@ $app->put('/api/admin/jobs/{id}/status', function (Request $request, Response $r
         $stmt = $conn->prepare('UPDATE jobs SET status = ? WHERE id = ?');
         $stmt->execute([$status, $jobId]);
 
-        $response->getBody()->write(json_encode(['message' => 'Job status updated']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Job status updated']);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -330,8 +324,7 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -412,8 +405,7 @@ $app->put('/api/admin/applications/{id}/status', function (Request $request, Res
     $notes = $data['notes'] ?? '';
     
     if (!$status) {
-        $response->getBody()->write(json_encode(['error' => 'Status is required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Status is required']);
     }
 
     $db = new Database();
@@ -440,12 +432,10 @@ $app->put('/api/admin/applications/{id}/status', function (Request $request, Res
 
         $conn->commit();
 
-        $response->getBody()->write(json_encode(['message' => 'Application status updated']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Application status updated']);
     } catch (Exception $e) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -477,8 +467,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
         $app = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$app) {
-            $response->getBody()->write(json_encode(['error' => 'Application not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Application not found']);
         }
 
         $stmtTimeline = $conn->prepare('SELECT id, application_id, status_change, notes, created_at FROM application_timeline WHERE application_id = ? ORDER BY created_at DESC');
@@ -498,11 +487,9 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
             'email' => $app['email'] ?? ''
         ];
 
-        $response->getBody()->write(json_encode(['application' => ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['application' => ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true)]);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -528,8 +515,7 @@ $app->get('/api/admin/candidate-profiles', function (Request $request, Response 
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -581,8 +567,7 @@ $app->get('/api/admin/candidate-documents', function (Request $request, Response
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -593,8 +578,7 @@ $app->put('/api/admin/candidate-documents/{id}/status', function (Request $reque
     $status = $data['status'] ?? '';
     
     if (!$status) {
-        $response->getBody()->write(json_encode(['error' => 'Status is required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Status is required']);
     }
 
     $db = new Database();
@@ -604,11 +588,9 @@ $app->put('/api/admin/candidate-documents/{id}/status', function (Request $reque
         $stmt = $conn->prepare('UPDATE candidate_documents SET status = ? WHERE id = ?');
         $stmt->execute([$status, $docId]);
 
-        $response->getBody()->write(json_encode(['message' => 'Document status updated']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Document status updated']);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -626,11 +608,9 @@ $app->post('/api/admin/applications/{id}/timeline', function (Request $request, 
         $stmt = $conn->prepare('INSERT INTO application_timeline (application_id, status_change, notes) VALUES (?, ?, ?)');
         $stmt->execute([$appId, $statusChange, $notes]);
 
-        $response->getBody()->write(json_encode(['message' => 'Timeline event added']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Timeline event added']);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 

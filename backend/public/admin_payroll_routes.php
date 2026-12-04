@@ -106,8 +106,7 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     $year = isset($data['year']) ? (int)$data['year'] : null;
 
     if (!$employeeId || !$month || !$year) {
-        $response->getBody()->write(json_encode(['error' => 'Missing required fields']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Missing required fields']);
     }
 
     $db = new Database();
@@ -117,8 +116,7 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     $stmt = $conn->prepare('SELECT id FROM payslips WHERE "employeeId" = ? AND month = ? AND year = ?');
     $stmt->execute([$employeeId, $month, $year]);
     if ($stmt->fetchColumn()) {
-        $response->getBody()->write(json_encode(['error' => 'Payslip already exists for this period']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Payslip already exists for this period']);
     }
 
     // Get employee
@@ -127,27 +125,23 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     $employee = $stmtEmp->fetch(PDO::FETCH_ASSOC);
 
     if (!$employee) {
-        $response->getBody()->write(json_encode(['error' => 'Employee not found']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+        return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Employee not found']);
     }
 
     $salary = (float)($employee['salary'] ?? 0);
     if ($salary <= 0) {
-        $response->getBody()->write(json_encode(['error' => 'Employee salary must be greater than 0']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Employee salary must be greater than 0']);
     }
 
     if (!PayrollCalculator::validPeriod($year, $month)) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid payroll period']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid payroll period']);
     }
     [$monthStart, $monthEnd, $actualPayableDays] = PayrollCalculator::month($year, $month);
 
     $joinDate = !empty($employee['joinDate']) ? $employee['joinDate'] : null;
 
     if ($joinDate && $joinDate > $monthEnd) {
-        $response->getBody()->write(json_encode(['error' => 'Employee joined after this month. Cannot generate payslip.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Employee joined after this month. Cannot generate payslip.']);
     }
 
     [$effectiveStartDate, $totalWorkingDays] = PayrollCalculator::employmentPeriod($monthStart, $monthEnd, $joinDate);
@@ -182,8 +176,7 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
         $netSalary
     ]);
 
-    $response->getBody()->write(json_encode(['message' => 'Payslip generated successfully']));
-    return $response->withHeader('Content-Type', 'application/json');
+    return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Payslip generated successfully']);
 })->add(new AuthMiddleware(['admin'], 'payroll'));
 
 // Get Pending Employees for Bulk Generate
@@ -224,8 +217,7 @@ $app->get('/api/admin/payroll/pending-employees', function (Request $request, Re
     $stmt->execute($queryParams);
     $pendingEmployees = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $response->getBody()->write(json_encode(['employees' => $pendingEmployees]));
-    return $response->withHeader('Content-Type', 'application/json');
+    return \App\Utils\ApiResponse::json($response, 200, ['employees' => $pendingEmployees]);
 })->add(new AuthMiddleware(['admin'], 'payroll'));
 
 // Bulk Generate payslips
@@ -236,8 +228,7 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $year = isset($data['year']) ? (int)$data['year'] : null;
 
     if (empty($employeeIds) || !is_array($employeeIds) || !$month || !$year) {
-        $response->getBody()->write(json_encode(['error' => 'Missing required fields']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Missing required fields']);
     }
 
     $db = new Database();
@@ -247,8 +238,7 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $errors = [];
 
     if (!PayrollCalculator::validPeriod($year, $month)) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid payroll period']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid payroll period']);
     }
     [$monthStart, $monthEnd, $actualPayableDays] = PayrollCalculator::month($year, $month);
 
@@ -374,7 +364,6 @@ $app->delete('/api/admin/payroll/{id}', function (Request $request, Response $re
     $conn = $db->getConnection();
     $stmt = $conn->prepare('DELETE FROM payslips WHERE id = ?');
     $stmt->execute([$id]);
-    $response->getBody()->write(json_encode(['message' => 'Payslip deleted successfully']));
-    return $response->withHeader('Content-Type', 'application/json');
+    return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Payslip deleted successfully']);
 })->add(new AuthMiddleware(['admin'], 'payroll'));
 

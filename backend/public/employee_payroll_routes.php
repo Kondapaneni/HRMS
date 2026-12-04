@@ -24,10 +24,8 @@ $app->get('/api/employee/payroll', function (Request $request, Response $respons
             unset($ps['detailsJson'], $ps['earningsJson'], $ps['deductionsJson']);
         }
 
-        $response->getBody()->write(json_encode(['payslips' => $payslips]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['payslips' => $payslips]);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));

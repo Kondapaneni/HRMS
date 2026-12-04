@@ -183,13 +183,11 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
     } catch (\PDOException $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Database error while saving to DB: ' . \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while saving to DB: ' . \App\Utils\SafeError::message($e)]);
     } catch (\Exception $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while saving to database']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while saving to database']);
     }
 })->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
@@ -333,8 +331,7 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
 
     } catch (\Exception $e) {
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Error fetching loan applications']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Error fetching loan applications']);
     }
 })->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
 
@@ -475,17 +472,14 @@ $app->delete('/api/loans/applications/{id}', function (Request $request, Respons
             $delete->execute([(string)$deletedId,$actor->id,$actor->role]);
             if ($delete->rowCount()!==1) throw new \RuntimeException('Locked loan deletion failed');
             $conn->commit();
-            $response->getBody()->write(json_encode(['success' => true, 'message' => 'Loan application deleted successfully']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+            return \App\Utils\ApiResponse::json($response, 200, ['success' => true, 'message' => 'Loan application deleted successfully']);
         } else {
             $conn->rollBack();
-            $response->getBody()->write(json_encode(['error' => 'Loan application not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Loan application not found']);
         }
     } catch (\Exception $e) {
         if (isset($conn) && $conn->inTransaction()) $conn->rollBack();
         error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Error deleting loan application']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Error deleting loan application']);
     }
 })->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));

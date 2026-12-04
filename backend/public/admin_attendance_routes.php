@@ -210,8 +210,7 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
     $queryParams = $request->getQueryParams();
     $date = $queryParams['date'] ?? date('Y-m-d');
     if (!is_string($date) || !preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid attendance date.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid attendance date.']);
     }
     $search = $queryParams['search'] ?? '';
     $page = max(1, (int)($queryParams['page'] ?? 1));
@@ -433,8 +432,7 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -448,8 +446,7 @@ $app->get('/api/admin/geolocations', function (Request $request, Response $respo
         $response->getBody()->write(json_encode($geo));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -465,18 +462,15 @@ $app->post('/api/admin/geolocations', function (Request $request, Response $resp
     $rad = (int)($data['radius'] ?? 100);
 
     if (!$name || !$lat || !$lng) {
-        $response->getBody()->write(json_encode(['error' => 'Name, latitude, and longitude are required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Name, latitude, and longitude are required']);
     }
 
     try {
         $stmt = $conn->prepare('INSERT INTO geofences (name, latitude, longitude, radius) VALUES (?, ?, ?, ?)');
         $stmt->execute([$name, $lat, $lng, $rad]);
-        $response->getBody()->write(json_encode(['message' => 'Geo location added successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
+        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Geo location added successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -493,18 +487,15 @@ $app->put('/api/admin/geolocations/{id}', function (Request $request, Response $
     $rad = (int)($data['radius'] ?? 100);
 
     if (!$name || !$lat || !$lng) {
-        $response->getBody()->write(json_encode(['error' => 'Name, latitude, and longitude are required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Name, latitude, and longitude are required']);
     }
 
     try {
         $stmt = $conn->prepare('UPDATE geofences SET name = ?, latitude = ?, longitude = ?, radius = ? WHERE id = ?');
         $stmt->execute([$name, $lat, $lng, $rad, $id]);
-        $response->getBody()->write(json_encode(['message' => 'Geo location updated successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Geo location updated successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -516,11 +507,9 @@ $app->delete('/api/admin/geolocations/{id}', function (Request $request, Respons
     try {
         $stmt = $conn->prepare('DELETE FROM geofences WHERE id = ?');
         $stmt->execute([$id]);
-        $response->getBody()->write(json_encode(['message' => 'Geo location deleted successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Geo location deleted successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -534,8 +523,7 @@ $app->get('/api/admin/shifttimes', function (Request $request, Response $respons
         $response->getBody()->write(json_encode($shifts));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], ['attendance', 'employees']));
 
@@ -549,19 +537,16 @@ $app->post('/api/admin/shifttimes', function (Request $request, Response $respon
     $end = trim($data['end_time'] ?? '');
 
     if (!$start || !$end) {
-        $response->getBody()->write(json_encode(['error' => 'Start and end time are required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Start and end time are required']);
     }
 
     try {
         $stmt = $conn->prepare('INSERT INTO shift_times ("shiftLabel", "startTime", "endTime") VALUES (?, ?, ?)');
         $label = date('h:i A', strtotime($start)) . ' to ' . date('h:i A', strtotime($end));
         $stmt->execute([$label, $start, $end]);
-        $response->getBody()->write(json_encode(['message' => 'Shift time added successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
+        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Shift time added successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -576,19 +561,16 @@ $app->put('/api/admin/shifttimes/{id}', function (Request $request, Response $re
     $end = trim($data['end_time'] ?? '');
 
     if (!$start || !$end) {
-        $response->getBody()->write(json_encode(['error' => 'Start and end time are required']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Start and end time are required']);
     }
 
     try {
         $stmt = $conn->prepare('UPDATE shift_times SET "shiftLabel" = ?, "startTime" = ?, "endTime" = ? WHERE id = ?');
         $label = date('h:i A', strtotime($start)) . ' to ' . date('h:i A', strtotime($end));
         $stmt->execute([$label, $start, $end, $id]);
-        $response->getBody()->write(json_encode(['message' => 'Shift time updated successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Shift time updated successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -600,11 +582,9 @@ $app->delete('/api/admin/shifttimes/{id}', function (Request $request, Response 
     try {
         $stmt = $conn->prepare('DELETE FROM shift_times WHERE id = ?');
         $stmt->execute([$id]);
-        $response->getBody()->write(json_encode(['message' => 'Shift time deleted successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Shift time deleted successfully']);
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -627,32 +607,27 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
 
     $allowedStatuses = ['present', 'leave', 'not-marked'];
     if (!in_array($status, $allowedStatuses, true)) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid status selected.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid status selected.']);
     }
 
     if (!$employeeId || !$date) {
-        $response->getBody()->write(json_encode(['error' => 'Employee ID and date are required.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Employee ID and date are required.']);
     }
 
     // Check reporting hierarchy access restriction
     $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $adminUser);
     if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employeeId)) {
-        $response->getBody()->write(json_encode(['error' => 'Access denied. You can only regularize attendance for your direct reporting employees.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+        return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Access denied. You can only regularize attendance for your direct reporting employees.']);
     }
 
     // Attendance is based on employment joining date, not invitation acceptance.
     if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid attendance date.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid attendance date.']);
     }
     $stmtJoined = $conn->prepare('SELECT "userId" FROM employee WHERE "userId" = ? AND "joinDate" IS NOT NULL AND CAST("joinDate" AS DATE) <= CAST(? AS DATE)');
     $stmtJoined->execute([$employeeId, $date]);
     if (!$stmtJoined->fetchColumn()) {
-        $response->getBody()->write(json_encode(['error' => 'Attendance cannot be regularized before the employee joining date.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(422);
+        return \App\Utils\ApiResponse::json($response, 422, ['error' => 'Attendance cannot be regularized before the employee joining date.']);
     }
 
     $checkIn = null;
@@ -661,8 +636,7 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
 
     if ($status === 'present') {
         if (!$checkInTime) {
-            $response->getBody()->write(json_encode(['error' => 'Check-in time is required for Present status.']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+            return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Check-in time is required for Present status.']);
         }
 
         $checkIn = $date . ' ' . $checkInTime . ':00';
@@ -670,8 +644,7 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
         if ($checkOutTime) {
             $checkOut = $date . ' ' . $checkOutTime . ':00';
             if (strtotime($checkOut) <= strtotime($checkIn)) {
-                $response->getBody()->write(json_encode(['error' => 'Check-out must be after check-in.']));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+                return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Check-out must be after check-in.']);
             }
             $hours = round((strtotime($checkOut) - strtotime($checkIn)) / 3600, 2);
         } else {
@@ -812,13 +785,11 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
         }
 
         $conn->commit();
-        $response->getBody()->write(json_encode(['message' => 'Attendance regularized successfully']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Attendance regularized successfully']);
 
     } catch (\Exception $e) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -845,8 +816,7 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
             if ($employee) {
                 $employeeId = $employee['userId'] ?? $employee['id'];
             } else {
-                $response->getBody()->write(json_encode(['error' => 'Employee not found']));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+                return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Employee not found']);
             }
         }
 
@@ -854,20 +824,17 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
         $user = $request->getAttribute('user');
         $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $user);
         if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employeeId) && !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employee['id'] ?? null)) {
-            $response->getBody()->write(json_encode(['error' => 'Access denied. You can only view attendance for your direct reporting employees.']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+            return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Access denied. You can only view attendance for your direct reporting employees.']);
         }
 
         if (!is_string($month) || !preg_match('/\A(\d{4})-(0[1-9]|1[0-2])\z/', $month)) {
-            $response->getBody()->write(json_encode(['error' => 'Invalid attendance month.']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+            return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid attendance month.']);
         }
         $startDate = $month . '-01';
         $endDate = date('Y-m-t', strtotime($startDate));
         $joinDate = empty($employee['joinDate']) ? null : substr((string)$employee['joinDate'], 0, 10);
         if ($joinDate === null || $joinDate > $endDate) {
-            $response->getBody()->write(json_encode(['employee' => $employee, 'attendance' => []]));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+            return \App\Utils\ApiResponse::json($response, 200, ['employee' => $employee, 'attendance' => []]);
         }
         $startDate = max($startDate, $joinDate);
 
@@ -1028,8 +995,7 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));
 
@@ -1049,8 +1015,7 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
         $record = $stmt->fetch(PDO::FETCH_ASSOC);
         
         if (!$record) {
-            $response->getBody()->write(json_encode(['error' => 'Attendance record not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Attendance record not found']);
         }
         
         $stmt = $conn->prepare('SELECT id, "userId", "employeeId" as "employeeCode", "firstName", "lastName" FROM employee WHERE id = ? OR "userId" = ?');
@@ -1061,8 +1026,7 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
         $user = $request->getAttribute('user');
         $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $user);
         if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $record['employeeId']) && !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employee['id'] ?? null)) {
-            $response->getBody()->write(json_encode(['error' => 'Access denied. You can only view location details for your direct reporting employees.']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+            return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Access denied. You can only view location details for your direct reporting employees.']);
         }
         
         $stmt = $conn->prepare('SELECT id, "attendanceId", "employeeId", "punchTime", latitude, longitude, address, photo FROM attendance_punches WHERE "attendanceId" = ? ORDER BY "punchTime" ASC');
@@ -1078,7 +1042,6 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         
     } catch (\Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'attendance'));

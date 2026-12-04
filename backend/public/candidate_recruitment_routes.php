@@ -25,11 +25,9 @@ $app->get('/api/candidate/profile', function (Request $request, Response $respon
 
         if ($profile) $profile['resume_url']=ResumeFiles::listing($conn,(string)$decodedToken->id);
 
-        $response->getBody()->write(json_encode(['profile' => $profile ?: null]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['profile' => $profile ?: null]);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
 
@@ -168,11 +166,9 @@ $app->put('/api/candidate/profile/documents-seen', function (Request $request, R
         ');
         $stmtUpdate->execute([$decodedToken->id]);
 
-        $response->getBody()->write(json_encode(['message' => 'Documents tab seen timestamp updated']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Documents tab seen timestamp updated']);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
 
@@ -188,11 +184,9 @@ $app->get('/api/candidate/documents', function (Request $request, Response $resp
         $stmt->execute([$decodedToken->id]);
         $documents = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $response->getBody()->write(json_encode(['documents' => $documents]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['documents' => $documents]);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
 
@@ -343,8 +337,7 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
 
@@ -419,8 +412,7 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));
 
@@ -445,8 +437,7 @@ $app->post('/api/candidate/applications', function (Request $request, Response $
     $coverNote = $data['cover_note'] ?? null;
     
     if (!is_string($jobId)||!is_string($resumeId)||$jobId===''||$resumeId===''||!empty($data['resume_url'])) {
-        $response->getBody()->write(json_encode(['error' => 'A published job and one of your resumes are required.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'A published job and one of your resumes are required.']);
     }
     
     $db = new Database();
@@ -512,12 +503,10 @@ $app->post('/api/candidate/applications', function (Request $request, Response $
         $stmtGet->execute([$newAppId]);
         $newApp = $stmtGet->fetch(PDO::FETCH_ASSOC);
 
-        $response->getBody()->write(json_encode(['message' => 'Application submitted', 'application' => ResumeFiles::presentApplication($newApp,false)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Application submitted', 'application' => ResumeFiles::presentApplication($newApp,false)]);
     } catch (Exception $e) {
         if ($conn->inTransaction()) $conn->rollBack();
         error_log('Job application submission failed');
-        $response->getBody()->write(json_encode(['error' => 'Unable to submit application.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Unable to submit application.']);
     }
 })->add(new AuthMiddleware(['candidate', 'employee']));

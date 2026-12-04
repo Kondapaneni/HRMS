@@ -63,8 +63,7 @@ $app->get('/api/employee/leaves', function (Request $request, Response $response
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -162,15 +161,13 @@ $app->post('/api/employee/leaves/apply', function (Request $request, Response $r
         }
 
         $conn->commit();
-        $response->getBody()->write(json_encode(['message' => 'Leave request submitted successfully.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
+        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Leave request submitted successfully.']);
 
     } catch (Exception $e) {
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -198,11 +195,9 @@ $app->put('/api/employee/leaves/{id}/cancel', function (Request $request, Respon
         $stmtUpdate = $conn->prepare("UPDATE leaves SET status = 'cancelled' WHERE id = ?");
         $stmtUpdate->execute([$leaveId]);
 
-        $response->getBody()->write(json_encode(['message' => 'Leave cancelled successfully.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Leave cancelled successfully.']);
 
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
