@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
@@ -12,7 +12,7 @@ import {
   FileEdit,
   Send
 } from 'lucide-react';
-import { format } from 'date-fns';
+
 import toast from 'react-hot-toast';
 import { getLoanApplications, transferLoanApplication, getBranches } from '../services/loanServices';
 import PrivateLoanImage,{waitForPrivateLoanImages} from '../components/PrivateLoanImage';

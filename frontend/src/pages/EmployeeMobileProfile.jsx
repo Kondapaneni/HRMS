@@ -1,13 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
-import {
-  User, Mail, Phone, MapPin, Briefcase, CalendarDays, Building2,
-  Shield, CreditCard, Heart, HeartHandshake, Globe, Clock3, Laptop,
-  Calendar, Clock, UserCheck, Users, Camera, ChevronRight, FileText,
-  X, Edit2, Sparkles, Building, CheckCircle2, AlertCircle,
-  RefreshCw, ShieldCheck
-} from 'lucide-react';
+import { User, Mail, Phone, MapPin, Briefcase, CalendarDays, Building2, Shield, CreditCard, Heart, HeartHandshake, Globe, Clock3, Laptop, Calendar, Clock, UserCheck, Users, Camera, ChevronRight, X, Edit2, Building, ShieldCheck } from 'lucide-react';
 import MfaSecurityCard from '../components/MfaSecurityCard';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';

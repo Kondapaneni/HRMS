@@ -1,33 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import SearchBar from '../components/ui/SearchBar';
 import ListPagination from '../components/ui/ListPagination';
-import { 
-  Search, 
-  CheckCircle2, 
-  Clock, 
-  XCircle, 
-  Briefcase, 
-  Building2, 
-  User, 
-  FileText, 
-  ChevronLeft, 
-  ChevronRight, 
-  Eye, 
-  ArrowUpRight, 
-  RefreshCw, 
-  ExternalLink, 
-  Calendar, 
-  ShieldCheck, 
-  Phone, 
-  X,
-  Check,
-  FileEdit,
-  Loader2
-} from 'lucide-react';
+import { CheckCircle2, Clock, XCircle, Briefcase, Building2, User, FileText, Eye, ArrowUpRight, RefreshCw, ExternalLink, Calendar, ShieldCheck, Phone, X, Check, FileEdit } from 'lucide-react';
 import { format } from 'date-fns';
 import { getLoanApplicationsPage } from '../services/loanServices';
 import OriginationMobileLoanApplicationsList from './OriginationMobileLoanApplicationsList';

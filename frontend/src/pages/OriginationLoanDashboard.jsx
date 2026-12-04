@@ -1,5 +1,5 @@
 import DashboardTrend from '../components/ui/DashboardTrend';
-import React from 'react';
+
 import { useQuery } from '@tanstack/react-query';
 import { getDashboardData } from '../services/loanServices';
 import { 
