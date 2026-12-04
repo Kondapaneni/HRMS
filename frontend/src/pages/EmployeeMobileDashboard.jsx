@@ -22,7 +22,7 @@ const EmployeeMobileDashboard = () => {
   const queryClient = useQueryClient();
   
   const [lockoutSeconds, setLockoutSeconds] = useState(null);
-  const [liveSeconds, setLiveSeconds] = useState(0);
+  const [clockNow, setClockNow] = useState(() => Date.now());
 
 
 
@@ -100,14 +100,13 @@ const EmployeeMobileDashboard = () => {
 
   const upcomingBirthdays = birthdays.slice(0, 3);
 
-  useEffect(() => {
-    const status = rateLimitStatus || dashboardData?.mapsRateLimit;
-    if (status?.locked && status.secondsRemaining > 0) {
-      setLockoutSeconds(status.secondsRemaining);
-    } else if (status && !status.locked) {
-      setLockoutSeconds(null);
-    }
-  }, [rateLimitStatus, dashboardData]);
+  const [previousRateLimit, setPreviousRateLimit] = useState(null);
+  const status = rateLimitStatus || dashboardData?.mapsRateLimit;
+  if (status && previousRateLimit !== status) {
+    setPreviousRateLimit(status);
+    if (status.locked && status.secondsRemaining > 0) setLockoutSeconds(status.secondsRemaining);
+    else if (!status.locked) setLockoutSeconds(null);
+  }
 
   useEffect(() => {
     if (lockoutSeconds !== null && lockoutSeconds > 0) {
@@ -154,33 +153,16 @@ const EmployeeMobileDashboard = () => {
     navigate('/employee/attendance/map', { state: { action } });
   };
 
-  // Calculate live seconds
+  // The elapsed duration is derived from the attendance record and a clock.
+  const checkInTime = todayRecord?.checkIn ? new Date(todayRecord.checkIn).getTime() : null;
+  const checkOutTimeMs = todayRecord?.checkOut ? new Date(todayRecord.checkOut).getTime() : null;
   useEffect(() => {
-    if (!todayRecord?.checkIn) {
-      setLiveSeconds(0);
-      return;
-    }
-
-    const inTime = new Date(todayRecord.checkIn).getTime();
-
-    if (todayRecord.checkOut) {
-      const outTime = new Date(todayRecord.checkOut).getTime();
-      setLiveSeconds(Math.max(0, Math.floor((outTime - inTime) / 1000)));
-      return;
-    }
-
-    // Calculate initial value immediately so it doesn't show 00:00:00 for 1 second
-    const now = new Date().getTime();
-    setLiveSeconds(Math.max(0, Math.floor((now - inTime) / 1000)));
-
-    // Live timer
-    const interval = setInterval(() => {
-      const currentNow = new Date().getTime();
-      setLiveSeconds(Math.max(0, Math.floor((currentNow - inTime) / 1000)));
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [todayRecord]);
+    if (checkInTime === null || checkOutTimeMs !== null) return;
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [checkInTime, checkOutTimeMs]);
+  const elapsed = checkInTime === null ? 0 : Math.floor(((checkOutTimeMs ?? clockNow) - checkInTime) / 1000);
+  const liveSeconds = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
 
   const formatTime = (seconds) => {
     const h = Math.floor(seconds / 3600);

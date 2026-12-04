@@ -81,13 +81,13 @@ const EmployeeDashboard = () => {
   const checkOutTime = todayRecord && todayRecord.checkOut;
   const isOnLeaveToday = isEmployeeOnLeaveToday(leaves?.history || [], todayRecord);
 
-  useEffect(() => {
-    if (dashboardData?.mapsRateLimit?.locked && dashboardData.mapsRateLimit.secondsRemaining > 0) {
-      setLockoutSeconds(dashboardData.mapsRateLimit.secondsRemaining);
-    } else if (dashboardData?.mapsRateLimit && !dashboardData.mapsRateLimit.locked) {
-      setLockoutSeconds(null);
-    }
-  }, [dashboardData]);
+  const [previousRateLimit, setPreviousRateLimit] = useState(null);
+  if (dashboardData && previousRateLimit !== dashboardData) {
+    setPreviousRateLimit(dashboardData);
+    const status = dashboardData.mapsRateLimit;
+    if (status?.locked && status.secondsRemaining > 0) setLockoutSeconds(status.secondsRemaining);
+    else if (status && !status.locked) setLockoutSeconds(null);
+  }
 
   useEffect(() => {
     if (lockoutSeconds !== null && lockoutSeconds > 0) {

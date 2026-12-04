@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -35,13 +35,13 @@ const AdminAttendanceLocation = () => {
     },
   });
 
-  const hidePhotoInfo = () => {
+  const hidePhotoInfo = useCallback(() => {
     photoRequest.current++;
     if(photoObjectUrl.current){URL.revokeObjectURL(photoObjectUrl.current);photoObjectUrl.current=null;}
     infoWindowRef.current?.close();
-  };
+  }, []);
 
-  const showPhotoInfo = async (key, marker, index) => {
+  const showPhotoInfo = useCallback(async (key, marker, index) => {
     const infoWindow=infoWindowRef.current,map=mapInstanceRef.current;
     if(!infoWindow||!map||!data)return;
     hidePhotoInfo();
@@ -76,7 +76,7 @@ const AdminAttendanceLocation = () => {
         imageSlot.replaceChildren(img);
       }catch{if(request===photoRequest.current)imageSlot.textContent='Photo unavailable';}
     }
-  };
+  }, [data, hidePhotoInfo]);
   useEffect(()=>()=>{photoRequest.current++;if(photoObjectUrl.current)URL.revokeObjectURL(photoObjectUrl.current);},[]);
 
   useEffect(() => {
@@ -242,7 +242,7 @@ const AdminAttendanceLocation = () => {
     };
 
     loadGoogleMapsScript();
-  }, [data]);
+  }, [data, showPhotoInfo]);
 
   const showAllMarkers = () => {
     if (window.__showAllMarkers) window.__showAllMarkers();

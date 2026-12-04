@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { useNavigate } from 'react-router-dom';
@@ -16,8 +17,7 @@ const AdminBulkPayroll = () => {
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [selectedYear, setSelectedYear] = useState(currentYear);
 
-  const [employees, setEmployees] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
 
@@ -33,28 +33,28 @@ const AdminBulkPayroll = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const fetchPendingEmployees = useCallback(async (signal) => {
-    try {
-      setIsLoading(true);
-      setMessage(null);
-      const res = await axios.get(`/admin/payroll/pending-employees?month=${selectedMonth}&year=${selectedYear}&search=${encodeURIComponent(debouncedSearchQuery)}`, { signal });
-      if (signal?.aborted) return;
-      setEmployees(res.data.employees || []);
-      setSelectedIds([]);
-    } catch (error) {
-      if (signal?.aborted) return;
-      console.error("Error fetching pending employees:", error);
-      setMessage({ type: 'error', text: 'Failed to fetch pending employees' });
-    } finally {
-      if (!signal?.aborted) setIsLoading(false);
-    }
-  }, [selectedMonth, selectedYear, debouncedSearchQuery]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetchPendingEmployees(controller.signal);
-    return () => controller.abort();
-  }, [fetchPendingEmployees]);
+  const payrollKey = ['admin', 'payroll', 'pending-employees', selectedMonth, selectedYear, debouncedSearchQuery];
+  const { data: roster, isFetching: isLoading, isError } = useQuery({
+    queryKey: payrollKey,
+    queryFn: async ({ signal }) => {
+      const res = await axios.get('/admin/payroll/pending-employees', {
+        params: { month: selectedMonth, year: selectedYear, search: debouncedSearchQuery },
+        signal,
+      });
+      return res.data.employees || [];
+    },
+    retry: false,
+    staleTime: 0,
+  });
+  const employees = roster || [];
+  const selectionKey = JSON.stringify(payrollKey);
+  const [previousRoster, setPreviousRoster] = useState({ key: selectionKey, roster });
+  if (previousRoster.key !== selectionKey || previousRoster.roster !== roster) {
+    setPreviousRoster({ key: selectionKey, roster });
+    setSelectedIds([]);
+    if (previousRoster.key !== selectionKey) setMessage(null);
+  }
+  const displayMessage = isError ? { type: 'error', text: 'Failed to fetch pending employees' } : message;
 
   const filteredEmployees = employees;
 
@@ -75,7 +75,7 @@ const AdminBulkPayroll = () => {
   };
 
   const handleGenerateBulk = async () => {
-    if (selectedIds.length === 0) return;
+    if (selectedIds.length === 0 || isLoading || isError) return;
 
     try {
       setIsGenerating(true);
@@ -89,7 +89,8 @@ const AdminBulkPayroll = () => {
       toast.success(res.data.message || 'Bulk payslips generated successfully!');
       setMessage({ type: 'success', text: res.data.message || 'Bulk payslips generated successfully!' });
       // Refresh the list
-      fetchPendingEmployees();
+      setSelectedIds([]);
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'payroll', 'pending-employees'] });
     } catch (error) {
       console.error("Error generating bulk payslips:", error);
       const errorMsg = error.response?.data?.error || 'Failed to generate bulk payslips';
@@ -185,7 +186,7 @@ const AdminBulkPayroll = () => {
             <Button
               variant="primary"
               onClick={handleGenerateBulk}
-              disabled={selectedIds.length === 0 || isGenerating}
+              disabled={selectedIds.length === 0 || isGenerating || isLoading || isError}
               loading={isGenerating}
               className="w-full h-10"
             >
@@ -197,16 +198,16 @@ const AdminBulkPayroll = () => {
       </div>
 
       {/* Notification Banner */}
-      {message && (
+      {displayMessage && (
         <div className={`p-4 rounded-[16px] border flex items-start gap-3 text-xs ${
-          message.type === 'success' 
+          displayMessage.type === 'success' 
             ? 'bg-[var(--status-success-bg)] border-[var(--status-success-text)]/20 text-[var(--status-success-text)]' 
             : 'bg-[var(--status-danger-bg)] border-[var(--status-danger-text)]/20 text-[var(--status-danger-text)]'
         }`}>
-          {message.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
+          {displayMessage.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
           <div>
-            <h4 className="font-semibold">{message.type === 'success' ? 'Batch Completed' : 'Batch Error'}</h4>
-            <p className="mt-0.5">{message.text}</p>
+            <h4 className="font-semibold">{displayMessage.type === 'success' ? 'Batch Completed' : 'Batch Error'}</h4>
+            <p className="mt-0.5">{displayMessage.text}</p>
           </div>
         </div>
       )}

@@ -17,9 +17,9 @@ const EmployeeMobileCamera = () => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
+  const cameraRequestRef = useRef(0);
 
   const [currentFacingMode, setCurrentFacingMode] = useState('user'); // 'user' or 'environment'
-  const [, setStream] = useState(null);
   const [isReady, setIsReady] = useState(false);
   const [photoDataUrl, setPhotoDataUrl] = useState(null);
   const [cameraError, setCameraError] = useState('');
@@ -40,9 +40,8 @@ const EmployeeMobileCamera = () => {
   };
 
   const startCamera = useCallback(async (facing = 'user') => {
+    const request = ++cameraRequestRef.current;
     try {
-      setIsReady(false);
-      setCameraError('');
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
         streamRef.current = null;
@@ -94,14 +93,19 @@ const EmployeeMobileCamera = () => {
         }
       }
 
-      setStream(newStream);
+      if (request !== cameraRequestRef.current) {
+        newStream.getTracks().forEach(track => track.stop());
+        return;
+      }
       streamRef.current = newStream;
+      setCameraError('');
       setCurrentFacingMode(facing);
 
       if (videoRef.current) {
         videoRef.current.srcObject = newStream;
       }
     } catch (err) {
+      if (request !== cameraRequestRef.current) return;
       console.error("Camera access error:", err);
       setCameraError('Unable to access camera. Please check permissions.');
     }
@@ -111,14 +115,18 @@ const EmployeeMobileCamera = () => {
   useEffect(() => {
     startCamera('user');
     return () => {
+      cameraRequestRef.current++;
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       }
     };
   }, [startCamera]);
 
   const toggleCamera = () => {
     const nextFacing = currentFacingMode === 'user' ? 'environment' : 'user';
+    setIsReady(false);
+    setCameraError('');
     startCamera(nextFacing);
   };
 
