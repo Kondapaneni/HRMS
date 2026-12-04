@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Loader2, ChevronLeft, ChevronRight, AlertCircle, Send } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -29,12 +29,7 @@ const ApplyMobileLeave = () => {
   const history = leavesData?.history || [];
   const paidRemaining = Math.max(balance.paidTotal - balance.paidUsed, 0);
 
-  useEffect(() => {
-    if (leavesData) {
-      if (paidRemaining > 0) setLeaveType('paid');
-      else setLeaveType('unpaid');
-    }
-  }, [leavesData, paidRemaining]);
+  const [previousLeaveData, setPreviousLeaveData] = useState(null);
 
   const hasPaidLeaveThisMonth = () => {
     const dateToCheck = startDate ? new Date(startDate) : calendarDate;
@@ -54,11 +49,13 @@ const ApplyMobileLeave = () => {
     });
   };
 
-  useEffect(() => {
-    if (hasPaidLeaveThisMonth() && leaveType === 'paid') {
-      setLeaveType('unpaid');
-    }
-  }, [startDate, calendarDate, history, leaveType]);
+  const paidEligible = balance.paidTotal > balance.paidUsed && !hasPaidLeaveThisMonth();
+  if (leavesData && previousLeaveData !== leavesData) {
+    setPreviousLeaveData(leavesData);
+    setLeaveType(paidEligible ? 'paid' : 'unpaid');
+  } else if (!paidEligible && leaveType === 'paid') {
+    setLeaveType('unpaid');
+  }
 
   const applyMutation = useMutation({
     mutationFn: async (data) => {

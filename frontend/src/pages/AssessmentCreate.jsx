@@ -86,8 +86,9 @@ const AssessmentCreate = () => {
     enabled: isEditing
   });
 
-  useEffect(() => {
-    if (existingAssessment && isEditing) {
+  const [previousAssessment, setPreviousAssessment] = useState(null);
+  if (existingAssessment && isEditing && existingAssessment !== previousAssessment) {
+    setPreviousAssessment(existingAssessment);
       setForm({
         title: existingAssessment.title || '',
         department: existingAssessment.department || 'IT',
@@ -107,8 +108,7 @@ const AssessmentCreate = () => {
       const sqs = existingAssessment.selected_questions || [];
       const ids = sqs.map(q => typeof q === 'object' ? q.id : q).filter(Boolean);
       setSelectedIds(ids);
-    }
-  }, [existingAssessment, isEditing]);
+  }
 
   const saveMutation = useMutation({
     mutationFn: async (payload) => {

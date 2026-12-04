@@ -74,16 +74,7 @@ const EmployeeLeaves = () => {
   const balance = leavesData?.balance || { paidTotal: 12, paidUsed: 0, unpaidUsed: 0, totalApproved: 0 };
   const history = leavesData?.history || [];
 
-  useEffect(() => {
-    if (leavesData) {
-      const paidRemaining = leavesData.balance.paidTotal - leavesData.balance.paidUsed;
-      if (paidRemaining > 0) {
-        setLeaveType('paid');
-      } else {
-        setLeaveType('unpaid');
-      }
-    }
-  }, [leavesData]);
+  const [previousLeaveData, setPreviousLeaveData] = useState(null);
 
   const handleApplyLeave = async (e) => {
     e.preventDefault();
@@ -140,11 +131,13 @@ const EmployeeLeaves = () => {
     });
   };
 
-  useEffect(() => {
-    if (hasPaidLeaveThisMonth() && leaveType === 'paid') {
-      setLeaveType('unpaid');
-    }
-  }, [startDate, calendarDate, history, leaveType]);
+  const paidEligible = balance.paidTotal > balance.paidUsed && !hasPaidLeaveThisMonth();
+  if (leavesData && previousLeaveData !== leavesData) {
+    setPreviousLeaveData(leavesData);
+    setLeaveType(paidEligible ? 'paid' : 'unpaid');
+  } else if (!paidEligible && leaveType === 'paid') {
+    setLeaveType('unpaid');
+  }
 
   const renderCalendar = () => {
     const month = calendarDate.getMonth();
