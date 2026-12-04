@@ -6,11 +6,11 @@ import SearchBar from '../components/ui/SearchBar';
 import { Plus, Clock, Check, ChevronLeft, ChevronRight, Circle } from 'lucide-react';
 import { format, isToday, startOfDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, isBefore, addMonths, subMonths } from 'date-fns';
 import api from '../api/axios';
-import { useAuth } from '../contexts/AuthContext';
+
 import { MobileActivityCreatePage, MobileActivityDetailsModal } from '../components/calendar/MobileActivityModals';
 
 const OriginationMobileActivities = () => {
-  const { profile } = useAuth();
+  
   const location = useLocation();
   const queryClient = useQueryClient();
 
@@ -50,7 +50,7 @@ const OriginationMobileActivities = () => {
   }, [selectedEvent, viewMode]);
 
   // Fetch activities
-  const { data = {}, isLoading, error } = useQuery({
+  const { data = {} } = useQuery({
     queryKey: ['origination', 'activities', workspaceScope],
     queryFn: async () => {
       const response = await api.get('/origination/activities', {
@@ -60,7 +60,7 @@ const OriginationMobileActivities = () => {
     }
   });
 
-  const rawEvents = data.activities || [];
+  const rawEvents = useMemo(() => data.activities || [], [data.activities]);
   const branchInfo = data.branch || null;
   const assignableEmployees = data.assignableEmployees || [];
 

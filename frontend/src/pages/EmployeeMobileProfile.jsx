@@ -84,7 +84,7 @@ const EmployeeMobileProfile = () => {
     setIsUploading(true);
     try{
       const form=new FormData();form.append('avatar_file',file);
-      const {data}=await api.post('/employee/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
+      await api.post('/employee/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
       queryClient.invalidateQueries({queryKey:['employee','profile']});
       await fetchProfile();
       toast.success('Profile picture updated successfully!');
@@ -154,7 +154,7 @@ const EmployeeMobileProfile = () => {
   const renderTimeline = () => {
     let history = [];
     if (timeline) {
-      try { history = JSON.parse(timeline); } catch (e) { history = []; }
+      try { history = JSON.parse(timeline); } catch { history = []; }
     }
     if (!history.length) {
       history = [{ date: joinDate, title: 'Joined Company', description: `Started as ${position || 'Employee'}` }];

@@ -156,7 +156,7 @@ export default function OriginationLoanViewApplication() {
       setTimeout(() => {
         document.title = originalTitle;
       }, 1000);
-    } catch (e) {
+    } catch {
       toast.error('Please wait for all private photos and signatures to load before printing.');
     } finally {
       setIsPrinting(false);

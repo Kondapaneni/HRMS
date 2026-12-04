@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Calendar as CalendarIcon, Search, X, Plus, Clock, CheckCircle2, Circle, MapPin, User, CalendarDays, ChevronLeft, ChevronRight, Calendar, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { format, parseISO, isToday, startOfDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, isBefore, addMonths, subMonths, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
+import { format, isToday, startOfDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, isBefore, addMonths, subMonths, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
 import api from '../api/axios';
 import ActivitySidebar from '../components/calendar/ActivitySidebar';
 import EventDetailsSidebar from '../components/calendar/EventDetailsSidebar';
@@ -19,8 +19,8 @@ const QuickCreateModal = ({
   onSave,
   assignableEmployees = [],
   isBranchOperations = false,
-  isSales = false,
-  theme
+
+
 }) => {
   const getSmartInitialTimes = (dateStr) => {
     const now = new Date();
@@ -311,7 +311,7 @@ const OriginationActivities = () => {
   const workspaceScope = isBranchOperations ? 'branch' : 'personal';
 
   // Fetch activities
-  const { data = {}, isLoading } = useQuery({
+  const { data = {} } = useQuery({
     queryKey: ['origination', 'activities', workspaceScope],
     queryFn: async () => {
       const response = await api.get('/origination/activities', {
@@ -321,7 +321,7 @@ const OriginationActivities = () => {
     }
   });
 
-  const events = data.activities || [];
+  const events = useMemo(() => data.activities || [], [data.activities]);
   const branchInfo = data.branch || null;
   const assignableEmployees = data.assignableEmployees || [];
 
@@ -442,12 +442,12 @@ const OriginationActivities = () => {
     }
   };
 
-  const handleToday = () => {
-    const now = new Date();
-    setCurrentDate(now);
-    setSelectedDate(now);
-    setMiniCalendarDate(now);
-  };
+
+
+
+
+
+
 
   // Calendar Days Calculation (Month Grid)
   const calendarDays = useMemo(() => {
@@ -663,45 +663,45 @@ const OriginationActivities = () => {
     }
   };
 
-  // KPI Stats Calculation
-  const stats = useMemo(() => {
-    const todayStart = startOfDay(new Date());
-    let todayCount = 0;
-    let upcomingCount = 0;
-    let urgentCount = 0;
-    let completedCount = 0;
 
-    events.forEach((evt) => {
-      if (evt.status === 'Completed') {
-        completedCount++;
-        return;
-      }
 
-      if (evt.priority === 'Urgent' || evt.priority === 'High') {
-        urgentCount++;
-      }
 
-      try {
-        const d = typeof evt.startDate === 'string' ? parseISO(evt.startDate) : evt.startDate;
-        if (isToday(d)) {
-          todayCount++;
-        } else if (d > todayStart) {
-          upcomingCount++;
-        }
-      } catch {
-        upcomingCount++;
-      }
-    });
 
-    const total = events.length;
-    return {
-      total,
-      todayCount,
-      upcomingCount,
-      urgentCount,
-      completedCount,
-    };
-  }, [events]);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   return (
     <>
@@ -1041,7 +1041,7 @@ const OriginationActivities = () => {
                   {calendarDays.map((day, idx) => {
                     const isCurrMonth = isSameMonth(day, currentDate);
                     const isTodayDate = isToday(day);
-                    const isSelected = isSameDay(day, selectedDate);
+                    
                     const isPastDate = isBefore(day, startOfDay(new Date()));
                     const dayStr = format(day, 'yyyy-MM-dd');
                     const dayEvents = eventsByDate.get(dayStr) || [];
@@ -1098,7 +1098,7 @@ const OriginationActivities = () => {
                         {/* Event Chips List */}
                         <div className="space-y-1 overflow-y-auto max-h-[105px] hide-scrollbar flex-1">
                           {dayEvents.slice(0, 3).map((evt) => {
-                            const isCompleted = evt.status === 'Completed';
+                            
                             const pillStyle = getEventPillStyle(evt);
 
                             return (
