@@ -49,3 +49,46 @@ jobs:
             frontend/phase09-eslint.json
             frontend/phase09-eslint-summary.txt
           if-no-files-found: warn
+
+  directory-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build candidate
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phase09-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/phase09-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/phase09-browser/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Exercise approved directories and dashboards
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/phase09-results"
+          cd frontend
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4174 --strictPort >"$GITHUB_WORKSPACE/phase09-results/preview.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$GITHUB_WORKSPACE/phase09-results/preview.log"; exit 1; fi
+            if curl -fsS http://127.0.0.1:4174/version.json >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4174/ >/dev/null
+          node "$GITHUB_WORKSPACE/scripts/phase08_acceptance.mjs" "$GITHUB_WORKSPACE/phase09-results/roster.json"
+          node "$GITHUB_WORKSPACE/scripts/phase08_specialized_acceptance.mjs" "$GITHUB_WORKSPACE/phase09-results/specialized.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase09-directory-regression
+          path: phase09-results/
+          if-no-files-found: warn
