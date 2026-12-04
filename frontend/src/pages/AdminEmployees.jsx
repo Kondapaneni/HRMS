@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
-import { Search, Plus, MoreVertical, Eye, Edit, Settings, Loader2, Users, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, MoreVertical, Eye, Edit, Settings, Loader2, Users, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';

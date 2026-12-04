@@ -1,6 +1,6 @@
-import React from 'react';
+
 import PageLoader from '../components/PageLoader';
-import { motion } from 'framer-motion';
+
 import { formatDistanceToNow } from 'date-fns';
 import {
   Users, Activity, Calendar, Clock,
