@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import SearchBar from '../components/ui/SearchBar';
+import ListPagination from '../components/ui/ListPagination';
 import { 
   Search, 
   Phone, 
@@ -20,64 +20,11 @@ import {
   ChevronDown 
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { getBranchLeads } from '../services/loanServices';
 import { maskPhoneNumber, maskAddress } from '../utils/phoneUtils';
 import PageLoader from '../components/PageLoader';
 
-const BranchOperationsMobileLeads = () => {
-  const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selectedPipeline, setSelectedPipeline] = useState('all'); // 'all' | 'loans' | 'sales'
-  const [selectedEmployee, setSelectedEmployee] = useState('all');
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState('All');
-
-  // Debounce search
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
-
-  const { data, isLoading, isFetching, error } = useQuery({
-    queryKey: ['branchOperationsLeads', selectedEmployee, selectedPipeline, selectedStatusFilter, debouncedSearch],
-    queryFn: getBranchLeads,
-    placeholderData: (previousData) => previousData,
-    staleTime: 30 * 1000,
-  });
-
-  const branch = data?.branch || { name: 'Assigned Branch' };
-  const allCreators = data?.creators || [];
-  const rawLeads = data?.leads || [];
-  const counts = data?.counts || {
-    All: rawLeads.length,
-    New: 0,
-    'Follow Up': 0,
-    Converted: 0,
-    'Not Interested': 0,
-    loans: 0,
-    sales: 0
-  };
-
-  // Filter creators by pipeline (if officer only created loan leads vs sale leads)
-  const filteredCreators = useMemo(() => {
-    if (selectedPipeline === 'loans') {
-      return allCreators.filter(c => c.has_loans !== false);
-    }
-    if (selectedPipeline === 'sales') {
-      return allCreators.filter(c => c.has_sales !== false);
-    }
-    return allCreators;
-  }, [allCreators, selectedPipeline]);
-
-  // Reset employee filter if not in filtered list
-  useEffect(() => {
-    if (selectedEmployee !== 'all' && filteredCreators.length > 0) {
-      const exists = filteredCreators.some(c => c.userId === selectedEmployee);
-      if (!exists) {
-        setSelectedEmployee('all');
-      }
-    }
-  }, [selectedPipeline, filteredCreators, selectedEmployee]);
+const BranchOperationsMobileLeads = ({searchTerm,setSearchTerm,selectedPipeline,setSelectedPipeline,selectedEmployee,setSelectedEmployee,selectedStatusFilter,setSelectedStatusFilter,branch,rawLeads,counts,filteredCreators,isLoading,isFetching,error,data,pagination}) => {
+  const navigate=useNavigate();
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -336,6 +283,7 @@ const BranchOperationsMobileLeads = () => {
             })
           )}
         </div>
+        <ListPagination {...pagination} />
       </div>
     </div>
   );

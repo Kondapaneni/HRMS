@@ -221,7 +221,7 @@ export const getBranches = async () => {
  * @param {Object} context - React Query query context
  * @returns {Promise<Object>}
  */
-export const getBranchLeads = async ({ queryKey } = {}) => {
+export const getBranchLeads = async ({ queryKey, signal } = {}) => {
   const employeeId = queryKey?.[1] || '';
   const pipeline = queryKey?.[2] || 'all';
   const status = queryKey?.[3] || 'All';
@@ -232,10 +232,11 @@ export const getBranchLeads = async ({ queryKey } = {}) => {
   if (pipeline && pipeline !== 'all') params.append('pipeline', pipeline);
   if (status && status !== 'All') params.append('status', status);
   if (search && search.trim()) params.append('search', search.trim());
+  if (queryKey?.[5]) { params.append('limit','25'); params.append('offset',String((queryKey[5]-1)*25)); }
 
   const qs = params.toString();
   const url = qs ? `/branch-operations/leads?${qs}` : '/branch-operations/leads';
-  const response = await api.get(url);
+  const response = await api.get(url,{signal});
   return response.data;
 };
 

@@ -133,32 +133,20 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             )";
         }
 
-        // 1. Total Leads This Month
+        // One scoped scan replaces four independent count queries.
         $stmt = $conn->prepare("
-            SELECT COUNT(*) as total
+            SELECT COUNT(*) FILTER (WHERE date_trunc('month',created_at)=date_trunc('month',CURRENT_DATE)) AS this_month,
+                   COUNT(*) FILTER (WHERE date_trunc('month',created_at)=date_trunc('month',CURRENT_DATE-INTERVAL '1 month')) AS last_month,
+                   COUNT(*) FILTER (WHERE status IN ('New','Active','In Progress','Follow Up','Contacted')) AS active,
+                   COUNT(*) FILTER (WHERE status='Converted') AS converted
             FROM $leadsTable l
-            WHERE date_trunc('month', created_at) = date_trunc('month', CURRENT_DATE)
         ");
         $stmt->execute($params);
-        $totalLeadsMonth = $stmt->fetchColumn() ?: 0;
-
-        // 2. Active Opportunities
-        $stmt = $conn->prepare("
-            SELECT COUNT(*) as active
-            FROM $leadsTable l
-            WHERE status IN ('New', 'Active', 'In Progress', 'Follow Up', 'Contacted')
-        ");
-        $stmt->execute($params);
-        $activeOpportunities = $stmt->fetchColumn() ?: 0;
-
-        // 3. Converted Leads (Members)
-        $stmt = $conn->prepare("
-            SELECT COUNT(*) as converted
-            FROM $leadsTable l
-            WHERE status = 'Converted'
-        ");
-        $stmt->execute($params);
-        $convertedLeads = $stmt->fetchColumn() ?: 0;
+        $summary=$stmt->fetch(PDO::FETCH_ASSOC);
+        $totalLeadsMonth=(int)$summary['this_month'];
+        $lastMonthTotal=(int)$summary['last_month'];
+        $activeOpportunities=(int)$summary['active'];
+        $convertedLeads=(int)$summary['converted'];
 
         // 4. Daily Trends (Last 7 Days)
         $stmt = $conn->prepare("
@@ -194,14 +182,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         $stmt->execute($params);
         $monthlyData = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // 6. Last Month comparison for Percent Change
-        $stmtLastMonth = $conn->prepare("
-            SELECT COUNT(*) as total
-            FROM $leadsTable l
-            WHERE date_trunc('month', created_at) = date_trunc('month', CURRENT_DATE - INTERVAL '1 month')
-        ");
-        $stmtLastMonth->execute($params);
-        $lastMonthTotal = $stmtLastMonth->fetchColumn() ?: 0;
+        // 6. Last Month comparison (included in the aggregate above)
         $percentChangeTotal = 0;
         if ($lastMonthTotal > 0) {
             $percentChangeTotal = round((($totalLeadsMonth - $lastMonthTotal) / $lastMonthTotal) * 100);
@@ -514,6 +495,16 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
 
         $extraWhere = !empty($whereClauses) ? " WHERE " . implode(" AND ", $whereClauses) : "";
 
+        $paged = array_key_exists('limit',$queryParams);
+        $total = null;
+        $pageSql = '';
+        if ($paged) {
+            [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams,25);
+            $totalStmt = $conn->prepare("SELECT COUNT(*) FROM $leadsTable l LEFT JOIN public.employee e ON l.created_by=e.\"userId\" $extraWhere");
+            $totalStmt->execute($queryParamsList);
+            $total = (int)$totalStmt->fetchColumn();
+            $pageSql = ' LIMIT '.$limit.' OFFSET '.$offset;
+        }
         $leadsStmt = $conn->prepare("
             SELECT
                 l.id,
@@ -531,7 +522,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             FROM $leadsTable l
             LEFT JOIN public.employee e ON l.created_by = e.\"userId\"
             $extraWhere
-            ORDER BY l.created_at DESC
+            ORDER BY l.created_at DESC,l.is_sale,l.id DESC $pageSql
         ");
         $leadsStmt->execute($queryParamsList);
         $leads = array_map([\App\Utils\PrivacyMask::class,'lead'],$leadsStmt->fetchAll(PDO::FETCH_ASSOC));
@@ -545,7 +536,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             'creators' => $creators,
             'leads' => $leads,
             'counts' => $counts
-        ]));
+        ] + ($paged ? ['total'=>$total] : [])));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\PDOException $e) {

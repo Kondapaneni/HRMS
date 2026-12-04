@@ -68,3 +68,5 @@ Loan leads directory (desktop/mobile) now requests 25-row server pages with shar
 Loan lead commit 689113c passed all five workflows. Member catalogue now pages unique converted borrower phones before loading loans for each selected group; owner-only directory visibility and legacy API behavior are retained. Desktop/mobile share query state, and the member directory no longer prefetches all loan applications. Added isolated member route checks. Pending new CI validation.
 
 Sales directory: opt-in 25-row API paging, owner-scoped search and status counts, shared desktop/mobile state; legacy sales consumers retain their original full-list behavior. Added isolated route assertions. CI pending.
+
+Branch leads: 25-row server paging with existing branch scope, masked contact fields, filters and aggregate counts; desktop/mobile share filter and page state. Branch dashboard: four count queries consolidated into one aggregate while keeping chart and recent-record contracts. Branch-specific integration and UI checks pending. No production changes.

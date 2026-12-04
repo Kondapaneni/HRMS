@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import SearchBar from '../components/ui/SearchBar';
+import ListPagination from '../components/ui/ListPagination';
 import BranchOperationsMobileLeads from './BranchOperationsMobileLeads';
 import LeadDetailsSidebar from '../components/LeadDetailsSidebar';
 import { getBranchLeads } from '../services/loanServices';
@@ -23,21 +24,24 @@ import PageLoader from '../components/PageLoader';
 const BranchOperationsLeads = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selectedPipeline, setSelectedPipeline] = useState('all'); // 'all' | 'loans' | 'sales'
-  const [selectedEmployee, setSelectedEmployee] = useState('all');
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState('All');
+  const [selectedPipeline, updateselectedPipeline] = useState('all');
+  const setSelectedPipeline=value=>{updateselectedPipeline(value);setPage(1);}; // 'all' | 'loans' | 'sales'
+  const [selectedEmployee, updateselectedEmployee] = useState('all');
+  const setSelectedEmployee=value=>{updateselectedEmployee(value);setPage(1);};
+  const [selectedStatusFilter, updateselectedStatusFilter] = useState('All');
+  const setSelectedStatusFilter=value=>{updateselectedStatusFilter(value);setPage(1);};
   const [selectedLead, setSelectedLead] = useState(null);
+  const [page,setPage]=useState(1);
 
   // Debounce search
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
+    const timer = setTimeout(() => {setDebouncedSearch(searchTerm);setPage(1);}, 250);
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const { data, isLoading, isFetching, error } = useQuery({
-    queryKey: ['branchOperationsLeads', selectedEmployee, selectedPipeline, selectedStatusFilter, debouncedSearch],
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ['branchOperationsLeads', selectedEmployee, selectedPipeline, selectedStatusFilter, debouncedSearch,page],
     queryFn: getBranchLeads,
-    placeholderData: (previousData) => previousData,
     staleTime: 30 * 1000,
   });
 
@@ -54,6 +58,9 @@ const BranchOperationsLeads = () => {
     sales: 0
   };
 
+  const total=data?.total??0;
+  useEffect(()=>{if(data&&!isFetching&&page>Math.max(1,Math.ceil(total/25)))setPage(Math.max(1,Math.ceil(total/25)));},[data,isFetching,page,total]);
+  const pagination={page,total,limit:25,setPage,loading:isFetching,error,retry:refetch};
   // Filter creators by pipeline (if officer only created loan leads vs sale leads)
   const filteredCreators = useMemo(() => {
     if (selectedPipeline === 'loans') {
@@ -128,7 +135,7 @@ const BranchOperationsLeads = () => {
     <>
       {/* Mobile View */}
       <div className="md:hidden">
-        <BranchOperationsMobileLeads />
+        <BranchOperationsMobileLeads {...{searchTerm,setSearchTerm,selectedPipeline,setSelectedPipeline,selectedEmployee,setSelectedEmployee,selectedStatusFilter,setSelectedStatusFilter,branch,rawLeads,counts,filteredCreators,isLoading,isFetching,error,data,pagination}} />
       </div>
 
       {/* Web Desktop Experience */}
@@ -352,6 +359,7 @@ const BranchOperationsLeads = () => {
               </table>
             </div>
           )}
+          <ListPagination {...pagination} />
         </div>
       </div>
 
