@@ -32,8 +32,8 @@ export const AppShell = ({
   assistantPanel,
   assistantOpen = false,
   searchComponent,
-  notificationsCount = 0,
-  onNotificationClick,
+
+
   hideMobileNavRoutes = [],
   disableMobileDrawer = false,
   hideProfileAvatar = false,

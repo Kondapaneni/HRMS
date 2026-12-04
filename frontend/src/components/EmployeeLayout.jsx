@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Home, Clock, CalendarCheck, IndianRupee, Wallet, BarChart2, Briefcase, ShoppingBag, Building2, User, Megaphone, Shield } from 'lucide-react';
-import { useLocation, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import MaintenanceOverlay from './MaintenanceOverlay';
@@ -13,7 +13,7 @@ import api from '../api/axios';
 
 const EmployeeLayout = () => {
   const { profile } = useAuth();
-  const location = useLocation();
+
 
   // Check today's assessment
   const { data: employeeAssessments = [] } = useQuery({
@@ -58,7 +58,7 @@ const EmployeeLayout = () => {
       try {
         const res = await api.get('/news');
         return res.data;
-      } catch (e) {
+      } catch {
         return { news_headlines: [], maintenance_mode: false, maintenance_message: '' };
       }
     },

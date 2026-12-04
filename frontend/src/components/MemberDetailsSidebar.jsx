@@ -29,7 +29,7 @@ const MemberDetailsSidebar = ({ isOpen, onClose, member, type = 'loan' }) => {
   if (!isOpen || !member) return null;
 
   const defaultLeadId = String(member.lead_id || member.id || '');
-  const isMemberDefaultCreated = createdLeadIds.has(defaultLeadId);
+
 
   const rawProducts = isSale ? (member.products || []) : (member.loans || []);
   const productsList = rawProducts.length > 0 ? rawProducts : [

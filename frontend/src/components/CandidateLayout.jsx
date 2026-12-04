@@ -7,7 +7,7 @@ import {
   User,
   Compass,
 } from 'lucide-react';
-import { useLocation, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import MaintenanceOverlay from './MaintenanceOverlay';
 import AppShell from './AppShell';
@@ -15,9 +15,9 @@ import api from '../api/axios';
 
 const CandidateLayout = () => {
   const { profile } = useAuth();
-  const location = useLocation();
 
-  const { data: profileData } = useQuery({
+
+  useQuery({
     queryKey: ['candidate', 'profile', profile?.id],
     queryFn: async () => {
       const { data } = await api.get('/candidate/profile');
@@ -33,7 +33,7 @@ const CandidateLayout = () => {
       try {
         const res = await api.get('/news');
         return res.data;
-      } catch (e) {
+      } catch {
         return { news_headlines: [], maintenance_mode: false, maintenance_message: '' };
       }
     },

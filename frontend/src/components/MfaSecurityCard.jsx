@@ -31,7 +31,7 @@ export default function MfaSecurityCard() {
   const [newRegenCodes, setNewRegenCodes] = useState([]);
 
   // Fetch MFA Status
-  const { data: mfaStatus, isLoading, refetch } = useQuery({
+  const { data: mfaStatus, isLoading } = useQuery({
     queryKey: ['mfa', 'status'],
     queryFn: async () => {
       const res = await api.get('/mfa/status');

@@ -594,7 +594,7 @@ export function PersonalLoanForm({ isEditMode: propEditMode, application: propAp
     }
   };
 
-  const isReadOnly = Boolean(location.state?.readOnly || location.state?.isReadOnly || isAlreadySubmitted);
+
 
   const renderGuarantorForm = (idx) => {
     const pfx = `guarantor_${idx}_`;

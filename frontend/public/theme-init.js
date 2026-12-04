@@ -13,6 +13,6 @@
         }
         document.documentElement.setAttribute('data-theme', theme);
         document.documentElement.setAttribute('data-theme-preference', savedPref || 'system');
-      } catch (e) {}
+      } catch { /* Browser storage may be unavailable; retain the default theme. */ }
     })();
   

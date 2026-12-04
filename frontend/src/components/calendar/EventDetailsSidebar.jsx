@@ -54,7 +54,7 @@ const EventDetailsSidebar = ({
         formattedTime = startFormatted;
       }
     }
-  } catch {}
+  } catch { /* Malformed optional dates leave the existing fallback value. */ }
 
   return createPortal(
     <div 

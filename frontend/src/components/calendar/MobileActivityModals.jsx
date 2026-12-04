@@ -480,8 +480,8 @@ export const MobileActivityDetailsModal = ({
   event,
   onToggleStatus,
   getPriorityBadge,
-  isSales = false,
-  isBranchOperations = false
+
+
 }) => {
   useEffect(() => {
     if (isOpen) {

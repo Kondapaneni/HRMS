@@ -25,7 +25,7 @@ const AdminChatbot = () => {
     try {
       const saved = sessionStorage.getItem('hrms_admin_chat_history');
       if (saved) return JSON.parse(saved);
-    } catch (_) {}
+    } catch { /* Best-effort browser storage cleanup. */ }
     return [];
   });
   const [loading, setLoading] = useState(false);
@@ -50,7 +50,7 @@ const AdminChatbot = () => {
       setMessages([welcomeMsg]);
       try {
         sessionStorage.setItem('hrms_admin_chat_history', JSON.stringify([welcomeMsg]));
-      } catch (_) {}
+      } catch { /* Best-effort browser storage access. */ }
     }
   }, [profile]);
 
@@ -59,7 +59,7 @@ const AdminChatbot = () => {
     if (messages.length > 0) {
       try {
         sessionStorage.setItem('hrms_admin_chat_history', JSON.stringify(messages));
-      } catch (_) {}
+      } catch { /* Best-effort browser storage access. */ }
     }
   }, [messages]);
 
@@ -138,7 +138,7 @@ const AdminChatbot = () => {
     setMessages([welcomeMsg]);
     try {
       sessionStorage.setItem('hrms_admin_chat_history', JSON.stringify([welcomeMsg]));
-    } catch (_) {}
+    } catch { /* Best-effort browser storage access. */ }
     toast.success('Conversation reset');
   };
 
@@ -163,7 +163,7 @@ const AdminChatbot = () => {
       }
       // Bullet list
       if (line.trim().startsWith('* ') || line.trim().startsWith('- ')) {
-        const itemText = line.trim().replace(/^[\*\-]\s+/, '');
+        const itemText = line.trim().replace(/^[-*]\s+/, '');
         return (
           <div key={idx} className="flex items-start gap-1.5 ml-1 my-1 text-xs text-[var(--text-2)] leading-relaxed">
             <span className="text-[var(--brand-deep)] font-bold select-none">•</span>
