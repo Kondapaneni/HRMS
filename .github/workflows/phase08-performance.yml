@@ -59,6 +59,7 @@ jobs:
           curl -fsS http://127.0.0.1:4174/ >/dev/null
           PHASE08_BASE_URL=http://127.0.0.1:4174 PHASE08_BUILD_JSON="$root/phase08-results/after-build.json" node "$root/scripts/phase08_browser.mjs" "$root/phase08-results/after-browser.json"
           node "$root/scripts/phase08_acceptance.mjs" "$root/phase08-results/roster-acceptance.json"
+          node "$root/scripts/phase08_specialized_acceptance.mjs" "$root/phase08-results/specialized-acceptance.json"
           node "$root/scripts/phase08_compare.mjs" "$root/phase08-results"
       - uses: actions/upload-artifact@v4
         if: always()

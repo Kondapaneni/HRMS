@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import SearchBar from '../components/ui/SearchBar';
+import ListPagination from '../components/ui/ListPagination';
 import { 
   Search, 
   CheckCircle2, 
@@ -514,32 +515,7 @@ const OriginationLoanApplicationsList = () => {
           )}
 
           {/* Pagination Footer */}
-          {totalPages > 1 && (
-            <div className="p-4 border-t border-[var(--line)] bg-[var(--surface-alt)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <p className="text-[var(--muted)]">
-                Showing <span className="font-semibold text-[var(--text)]">{((page - 1) * limit) + 1}</span> to <span className="font-semibold text-[var(--text)]">{Math.min(page * limit, totalFilteredCount)}</span> of <span className="font-semibold text-[var(--text)]">{totalFilteredCount}</span> applications
-              </p>
-              <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="p-1.5 rounded-full text-[var(--muted)] hover:bg-[var(--line)] disabled:opacity-30 disabled:cursor-not-allowed transition-all border border-[var(--line)] cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-3 py-1 text-xs font-medium text-[var(--text)] bg-[var(--surface)] border border-[var(--line)] rounded-[8px]">
-                  Page {page} of {totalPages}
-                </span>
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="p-1.5 rounded-full text-[var(--muted)] hover:bg-[var(--line)] disabled:opacity-30 disabled:cursor-not-allowed transition-all border border-[var(--line)] cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          )}
+          <ListPagination {...pagination} />
         </div>
       </div>
 
