@@ -37,7 +37,11 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         }
 
         $whereClause = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
-        $sql = "SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, status, assessment_date, questions_count, selected_questions, assigned_employee_ids, created_by, created_at, updated_at FROM assessments {$whereClause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
+        $sql = "SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, "
+            . "marks_per_question, randomize_questions, randomize_options, result_visibility, status, "
+            . "assessment_date, questions_count, selected_questions, assigned_employee_ids, created_by, "
+            . "created_at, updated_at FROM assessments {$whereClause} ORDER BY created_at DESC, id DESC LIMIT "
+            . "? OFFSET ?";
         $stmt = $conn->prepare($sql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -49,7 +53,13 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         $assessments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $countSql =
-            "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status IS NULL OR status = '' OR lower(status)='active') AS active, COUNT(DISTINCT COALESCE(NULLIF(department,''),'General')) AS depts, COALESCE(SUM(CASE WHEN jsonb_typeof(selected_questions)='array' THEN jsonb_array_length(selected_questions) ELSE 0 END),0) AS \"totalQuestions\", COALESCE(ROUND(AVG(COALESCE(NULLIF(trunc(passing_percentage),0),70))),70) AS \"avgPass\" FROM assessments {$whereClause}";
+            "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status IS NULL OR status = '' OR "
+                . "lower(status)='active') AS active, COUNT(DISTINCT "
+                . "COALESCE(NULLIF(department,''),'General')) AS depts, COALESCE(SUM(CASE WHEN "
+                . "jsonb_typeof(selected_questions)='array' THEN jsonb_array_length(selected_questions) ELSE 0 "
+                . "END),0) AS \"totalQuestions\", "
+                . "COALESCE(ROUND(AVG(COALESCE(NULLIF(trunc(passing_percentage),0),70))),70) AS \"avgPass\" "
+                . "FROM assessments {$whereClause}";
         $stmtCount = $conn->prepare($countSql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -125,13 +135,16 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
         );
 
         $sql = "
-            SELECT att.id, att.assessment_id, att.employee_id, att.attempt_number, att.start_time, att.end_time, att.status, att.answers_data, att.score, att.total_marks, att.percentage, att.passed, att.submit_reason, att.created_at, att.updated_at, 
+            SELECT att.id, att.assessment_id, att.employee_id, att.attempt_number, att.start_time, "
+                . "att.end_time, att.status, att.answers_data, att.score, att.total_marks, att.percentage, "
+                . "att.passed, att.submit_reason, att.created_at, att.updated_at, 
                    att.score as total_score,
                    att.total_marks as max_score,
                    a.title as assessment_title, 
                    a.department as assessment_department,
                    a.passing_percentage,
-                   COALESCE(e.\"firstName\" || ' ' || e.\"lastName\", u.\"firstName\" || ' ' || u.\"lastName\", 'Unknown Employee') as employee_name,
+                   COALESCE(e.\"firstName\" || ' ' || e.\"lastName\", u.\"firstName\" || ' ' || "
+                       . "u.\"lastName\", 'Unknown Employee') as employee_name,
                    COALESCE(e.email, u.email, '') as employee_email,
                    COALESCE(e.department, u.department, 'General') as employee_department,
                    e.\"employeeId\" as employee_code
@@ -446,7 +459,9 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         }
 
         $whereClause = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
-        $sql = "SELECT id, department, question_type, question_text, options, correct_option, correct_options, created_by, created_at, updated_at FROM department_question_bank {$whereClause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
+        $sql = "SELECT id, department, question_type, question_text, options, correct_option, correct_options, "
+            . "created_by, created_at, updated_at FROM department_question_bank {$whereClause} ORDER BY "
+            . "created_at DESC, id DESC LIMIT ? OFFSET ?";
         $stmt = $conn->prepare($sql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -458,7 +473,9 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         $questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $countSql =
-            "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE question_type IS NULL OR question_type='' OR question_type='mcq_single') AS single, COUNT(*) FILTER (WHERE question_type='mcq_multiple') AS multiple, COUNT(DISTINCT department) AS depts FROM department_question_bank {$whereClause}";
+            "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE question_type IS NULL OR question_type='' OR "
+                . "question_type='mcq_single') AS single, COUNT(*) FILTER (WHERE question_type='mcq_multiple') "
+                . "AS multiple, COUNT(DISTINCT department) AS depts FROM department_question_bank {$whereClause}";
         $stmtCount = $conn->prepare($countSql);
         $paramIndex = 1;
         foreach ($params as $p) {

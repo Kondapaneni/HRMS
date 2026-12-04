@@ -28,7 +28,8 @@ $app->get('/api/admin/candidates', function (Request $request, Response $respons
 
     try {
         $stmt = $conn->prepare(
-            "SELECT id, \"firstName\", \"lastName\", email FROM users {$where} ORDER BY \"firstName\" ASC, \"lastName\" ASC, id ASC LIMIT ? OFFSET ?"
+            "SELECT id, \"firstName\", \"lastName\", email FROM users {$where} ORDER BY \"firstName\" ASC, "
+                . "\"lastName\" ASC, id ASC LIMIT ? OFFSET ?"
         );
         $paramIndex = 1;
         foreach ($queryParams as $p) {
@@ -76,7 +77,9 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
     try {
         // We need to fetch jobs along with the count of applications
         $stmt = $conn->prepare("
-            SELECT j.id, j.title, j.department, j.location, j.type, j.status, j.description, j.experience, j.salary_min, j.salary_max, j.vacancy, j.skills, j.qualification, j.deadline, j.description_pdf_url, j.created_at, j.updated_at, 
+            SELECT j.id, j.title, j.department, j.location, j.type, j.status, j.description, j.experience, "
+                . "j.salary_min, j.salary_max, j.vacancy, j.skills, j.qualification, j.deadline, "
+                . "j.description_pdf_url, j.created_at, j.updated_at, 
                    (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id) as applications_count
             FROM jobs j
             {$where}
@@ -262,9 +265,13 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         }
 
         $sql = "
-            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name, j.title as job_title, j.department as job_department, j.location AS job_location,
-                   u.\"firstName\" AS candidate_first_name,u.\"lastName\" AS candidate_last_name,u.email AS candidate_email, cp.phone AS candidate_phone, cp.experience AS candidate_experience,
-                   (SELECT COUNT(*) FROM candidate_documents cd WHERE cd.candidate_id = a.candidate_id AND (cd.status = 'pending' OR cd.status IS NULL)) as pending_documents_count
+            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, "
+                . "a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS "
+                . "resume_name, j.title as job_title, j.department as job_department, j.location AS job_location,
+                   u.\"firstName\" AS candidate_first_name,u.\"lastName\" AS candidate_last_name,u.email AS "
+                       . "candidate_email, cp.phone AS candidate_phone, cp.experience AS candidate_experience,
+                   (SELECT COUNT(*) FROM candidate_documents cd WHERE cd.candidate_id = a.candidate_id AND "
+                       . "(cd.status = 'pending' OR cd.status IS NULL)) as pending_documents_count
             FROM applications a 
             JOIN jobs j ON a.job_id = j.id
             LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
@@ -309,7 +316,8 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         if (!empty($appIds)) {
             $inPlaceholders = implode(',', array_fill(0, count($appIds), '?'));
             $stmtTimeline = $conn->prepare(
-                "SELECT id, application_id, status_change, notes, created_at FROM application_timeline WHERE application_id IN ($inPlaceholders) ORDER BY created_at DESC"
+                "SELECT id, application_id, status_change, notes, created_at FROM application_timeline WHERE "
+                    . "application_id IN ($inPlaceholders) ORDER BY created_at DESC"
             );
             $stmtTimeline->execute($appIds);
             while ($row = $stmtTimeline->fetch(PDO::FETCH_ASSOC)) {
@@ -649,7 +657,8 @@ $app->get('/api/admin/candidate-documents', function (Request $request, Response
         }
 
         $stmt = $conn->prepare(
-            "SELECT id, candidate_id, document_type, file_name, status, uploaded_at FROM candidate_documents {$where} ORDER BY uploaded_at DESC, id DESC LIMIT ? OFFSET ?"
+            "SELECT id, candidate_id, document_type, file_name, status, uploaded_at FROM candidate_documents "
+                . "{$where} ORDER BY uploaded_at DESC, id DESC LIMIT ? OFFSET ?"
         );
         $paramIndex = 1;
         foreach ($queryParams as $p) {

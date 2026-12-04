@@ -146,7 +146,8 @@ class TotpHelper
         $encodedIssuer = rawurlencode($issuer);
         $encodedAccount = rawurlencode($accountEmail);
 
-        return "otpauth://totp/{$encodedIssuer}:{$encodedAccount}?secret={$cleanSecret}&issuer={$encodedIssuer}&algorithm=SHA1&digits=6&period=30";
+        return "otpauth://totp/{$encodedIssuer}:{$encodedAccount}?secret={$cleanSecret}"
+            . "&issuer={$encodedIssuer}&algorithm=SHA1&digits=6&period=30";
     }
 
     /**

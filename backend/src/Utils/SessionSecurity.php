@@ -30,8 +30,13 @@ final class SessionSecurity
             'ver' => $version,'mfa' => $mfa,'transport' => $pending ? 'challenge' : 'cookie'], $secret, 'HS256');
     }
 
-    public static function consumeTotp(PDO $conn, string $userId, string $secret, string $code, bool $confirmed = true): bool
-    {
+    public static function consumeTotp(
+        PDO $conn,
+        string $userId,
+        string $secret,
+        string $code,
+        bool $confirmed = true
+    ): bool {
         if (!preg_match('/\A[0-9]{6}\z/', $code)) {
             return false;
         }

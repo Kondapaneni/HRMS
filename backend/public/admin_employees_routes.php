@@ -791,11 +791,17 @@ $app->post('/api/admin/employees/{id}/promote', function (Request $request, Resp
             $letterBadge = '★ Official Promotion & Salary Revision';
             $letterHeading = "Congratulations, {$emp['firstName']}!";
             $letterSubheading =
-                "We are proud to announce your promotion to <strong style=\"color: #1a73e8;\">{$newPosition}</strong> and revision of your monthly compensation.";
+                "We are proud to announce your promotion to <strong style=\"color: "
+                    . "#1a73e8;\">{$newPosition}</strong> and revision of your monthly compensation.";
             $openingParagraph =
-                "In recognition of your exceptional dedication, sustained performance, and impactful contributions to <strong>KaryaHR</strong>, the management and leadership team are pleased to officially promote you to the designation of <strong>{$newPosition}</strong> along with a revised compensation structure.";
+                "In recognition of your exceptional dedication, sustained performance, and impactful "
+                    . "contributions to <strong>KaryaHR</strong>, the management and leadership team are "
+                    . "pleased to officially promote you to the designation of <strong>{$newPosition}</strong> "
+                    . "along with a revised compensation structure.";
             $closingNote =
-                "Your revised compensation and elevated role responsibilities will take effect as of <strong>{$formattedEffectiveDate}</strong>. All other terms and conditions of your employment contract remain in full force and effect.";
+                "Your revised compensation and elevated role responsibilities will take effect as of "
+                    . "<strong>{$formattedEffectiveDate}</strong>. All other terms and conditions of your "
+                    . "employment contract remain in full force and effect.";
             $emailSubject = "Congratulations on Your Promotion to {$newPosition} - KaryaHR";
             $timelineTitle = "Promoted to {$newPosition}";
             $timelineDesc = "Promoted from {$oldPosition} to {$newPosition}. Revised monthly compensation: ₹"
@@ -807,11 +813,16 @@ $app->post('/api/admin/employees/{id}/promote', function (Request $request, Resp
             $letterBadge = '★ Official Role Advancement';
             $letterHeading = "Congratulations, {$emp['firstName']}!";
             $letterSubheading =
-                "We are proud to announce your career advancement to <strong style=\"color: #1a73e8;\">{$newPosition}</strong>.";
+                "We are proud to announce your career advancement to <strong style=\"color: "
+                    . "#1a73e8;\">{$newPosition}</strong>.";
             $openingParagraph =
-                "In recognition of your demonstrated leadership, technical expertise, and outstanding commitments to <strong>KaryaHR</strong>, the management team is proud to officially promote you to the designation of <strong>{$newPosition}</strong>.";
+                "In recognition of your demonstrated leadership, technical expertise, and outstanding "
+                    . "commitments to <strong>KaryaHR</strong>, the management team is proud to officially "
+                    . "promote you to the designation of <strong>{$newPosition}</strong>.";
             $closingNote =
-                "Your new role responsibilities will take effect as of <strong>{$formattedEffectiveDate}</strong>. Your current compensation remains in effect. All other terms and conditions remain in full force.";
+                "Your new role responsibilities will take effect as of "
+                    . "<strong>{$formattedEffectiveDate}</strong>. Your current compensation remains in "
+                    . "effect. All other terms and conditions remain in full force.";
             $emailSubject = "Congratulations on Your Promotion to {$newPosition} - KaryaHR";
             $timelineTitle = "Promoted to {$newPosition}";
             $timelineDesc = "Promoted from {$oldPosition} to {$newPosition}. Base compensation retained at ₹"
@@ -822,14 +833,17 @@ $app->post('/api/admin/employees/{id}/promote', function (Request $request, Resp
             $letterBadge = '★ Official Compensation Revision';
             $letterHeading = "Salary Revision Notification, {$emp['firstName']}";
             $letterSubheading =
-                "We are pleased to communicate the revision of your monthly compensation as <strong style=\"color: #1a73e8;\">{$newPosition}</strong>.";
+                "We are pleased to communicate the revision of your monthly compensation as <strong "
+                    . "style=\"color: #1a73e8;\">{$newPosition}</strong>.";
             $openingParagraph = (
                 'In appreciation of your valued contributions, commitment, and performance during this '
                 . 'cycle, the leadership team at <strong>KaryaHR</strong> is pleased to approve a '
                 . 'revision in your monthly compensation.'
             );
             $closingNote =
-                "Your revised monthly compensation will take effect as of <strong>{$formattedEffectiveDate}</strong>. All other terms and conditions of your employment contract remain unchanged.";
+                "Your revised monthly compensation will take effect as of "
+                    . "<strong>{$formattedEffectiveDate}</strong>. All other terms and conditions of your "
+                    . "employment contract remain unchanged.";
             $emailSubject = "Official Notification: Salary Revision & Compensation Update - KaryaHR";
             $timelineTitle = "Salary Revised to ₹" . number_format($revisedSalary, 2);
             $timelineDesc = "Monthly compensation revised from ₹" . number_format($oldSalary, 2) . " to ₹"
@@ -841,7 +855,8 @@ $app->post('/api/admin/employees/{id}/promote', function (Request $request, Resp
             $letterBadge = '★ Official Employment Record Update';
             $letterHeading = "Employment Record Confirmation, {$emp['firstName']}";
             $letterSubheading =
-                "Confirmation of your current designation as <strong style=\"color: #1a73e8;\">{$newPosition}</strong>.";
+                "Confirmation of your current designation as <strong style=\"color: "
+                    . "#1a73e8;\">{$newPosition}</strong>.";
             $openingParagraph = (
                 'This letter serves to confirm your active designation and compensation terms with '
                 . '<strong>KaryaHR</strong>.'

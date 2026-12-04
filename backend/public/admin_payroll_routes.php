@@ -222,7 +222,8 @@ $app->get('/api/admin/payroll/pending-employees', function (Request $request, Re
 
     // Get all active employees who do NOT have a payslip for the given month and year
     $query = "
-        SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.\"lastName\", e.position, e.salary, b.name as branch_name 
+        SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.\"lastName\", e.position, e.salary, b.name "
+            . "as branch_name 
         FROM employee e 
         LEFT JOIN branches b ON e.branch = b.id
         WHERE e.status = 'active' 
@@ -273,7 +274,9 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
 
     // 2. Employees
     $stmtEmp = $conn->prepare(
-        "SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.salary, e.\"joinDate\", e.position, e.\"dateOfBirth\", e.\"panNumber\", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)"
+        "SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.salary, e.\"joinDate\", e.position, "
+            . "e.\"dateOfBirth\", e.\"panNumber\", b.name as branch_name FROM employee e LEFT JOIN branches b "
+            . "ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)"
     );
     $stmtEmp->execute($employeeIds);
     $employeesMap = [];
@@ -297,7 +300,8 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $stmtLeaves = $conn->prepare("
         SELECT \"employeeId\", \"startDate\", \"endDate\", days 
         FROM leaves 
-        WHERE LOWER(\"leaveType\") = 'unpaid' AND status = 'approved' AND \"startDate\" <= ? AND \"endDate\" >= ? AND \"employeeId\" IN ($placeholders)
+        WHERE LOWER(\"leaveType\") = 'unpaid' AND status = 'approved' AND \"startDate\" <= ? AND \"endDate\" "
+            . ">= ? AND \"employeeId\" IN ($placeholders)
     ");
     $stmtLeaves->execute(array_merge([$monthEnd, $monthStart], $employeeIds));
     $unpaidLeavesByEmp = [];

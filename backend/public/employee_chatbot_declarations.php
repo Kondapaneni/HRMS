@@ -61,12 +61,17 @@ function fallbackLocalRuleEngine(
          !preg_match('/\b(me|my|myself|mine)\b/i', $msg)) ||
         (preg_match('/\bwho is\b/i', $msg) && !preg_match('/\b(my|i|me|myself|manager|boss|supervisor)\b/i', $msg))
     ) {
-        return "Privacy Notice: For data security and confidentiality, I can only provide information directly concerning your own employee records ({$fullName} - {$employee['employeeId']}). I cannot display or disclose records of other staff members.";
+        return "Privacy Notice: For data security and confidentiality, I can only provide information directly "
+            . "concerning your own employee records ({$fullName} - {$employee['employeeId']}). I cannot "
+            . "display or disclose records of other staff members.";
     }
 
     // 2. Greetings
     if (preg_match('/\b(hi|hello|hey|good morning|good afternoon|good evening|greetings)\b/i', $msg)) {
-        return "Hello **{$employee['firstName']}**.\n\nI am your Acme HRMS Assistant. You can ask me any question about your records (e.g. **what is my name**, **my employee ID**, **leave balances**, **today\'s attendance**, **salary**, **shift schedule**, **reporting manager**, **assigned branch**, or **business apps**).\n\nHow can I help you today?";
+        return "Hello **{$employee['firstName']}**.\n\nI am your Acme HRMS Assistant. You can ask me any "
+            . "question about your records (e.g. **what is my name**, **my employee ID**, **leave balances**, "
+            . "**today\'s attendance**, **salary**, **shift schedule**, **reporting manager**, **assigned "
+            . "branch**, or **business apps**).\n\nHow can I help you today?";
     }
 
     // 3. Name / Identity / Who am I
@@ -383,7 +388,8 @@ function fallbackLocalRuleEngine(
             $res .= "\n**Recent Loan Applications:**\n";
             foreach (array_slice($userLoans, 0, 5) as $l) {
                 $res .=
-                    "* **{$l['application_id']}**: {$l['applicant_name']} ({$l['loan_type']}) — *{$l['status']}* ({$l['created_at']})\n";
+                    "* **{$l['application_id']}**: {$l['applicant_name']} ({$l['loan_type']}) — "
+                        . "*{$l['status']}* ({$l['created_at']})\n";
             }
         }
         $res .= "\nYou can view and manage full loan files in **Business Apps > Loans Origination**.";

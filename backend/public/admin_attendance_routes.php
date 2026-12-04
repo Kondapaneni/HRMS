@@ -112,7 +112,8 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
         $placeholders = implode(',', array_fill(0, count($userIds), '?'));
 
         // Fetch attendance for these employees on the given date
-        $attSql = "SELECT id as \"attendanceRecordId\", \"employeeId\", date, \"checkIn\", \"checkOut\", hours, status, \"isRegularized\" FROM attendance WHERE date = ? AND \"employeeId\" IN ($placeholders)";
+        $attSql = "SELECT id as \"attendanceRecordId\", \"employeeId\", date, \"checkIn\", \"checkOut\", "
+            . "hours, status, \"isRegularized\" FROM attendance WHERE date = ? AND \"employeeId\" IN ($placeholders)";
         $attParams = array_merge([$date], $userIds);
         $stmtAtt = $conn->prepare($attSql);
         $stmtAtt->execute($attParams);
@@ -125,7 +126,8 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
 
         // Fetch approved leaves for these employees on the given date
         $leaveSql =
-            "SELECT \"employeeId\" FROM leaves WHERE status ILIKE 'approved' AND CAST(\"startDate\" AS DATE) <= ? AND CAST(\"endDate\" AS DATE) >= ? AND \"employeeId\" IN ($placeholders)";
+            "SELECT \"employeeId\" FROM leaves WHERE status ILIKE 'approved' AND CAST(\"startDate\" AS DATE) "
+                . "<= ? AND CAST(\"endDate\" AS DATE) >= ? AND \"employeeId\" IN ($placeholders)";
         $leaveParams = array_merge([$date, $date], $userIds);
         $stmtLeave = $conn->prepare($leaveSql);
         $stmtLeave->execute($leaveParams);

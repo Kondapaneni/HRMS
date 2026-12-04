@@ -64,7 +64,8 @@ $app->get('/api/employee/performance', function (Request $request, Response $res
 
         // Fetch Attendance
         $attendanceSql =
-            "SELECT \"employeeId\", date, status, \"checkIn\", hours FROM attendance WHERE \"employeeId\" IN ({$placeholders}) AND date BETWEEN ? AND ?";
+            "SELECT \"employeeId\", date, status, \"checkIn\", hours FROM attendance WHERE \"employeeId\" IN "
+                . "({$placeholders}) AND date BETWEEN ? AND ?";
         $attStmt = $conn->prepare($attendanceSql);
         $attStmt->execute(array_merge($allEmployeeIds, [$periodStart, $periodEnd]));
         $attendanceRows = $attStmt->fetchAll(PDO::FETCH_ASSOC);
