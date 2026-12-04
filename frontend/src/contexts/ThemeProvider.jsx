@@ -1,12 +1,8 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import api from '../api/axios';
 
-const ThemeContext = createContext({
-  themePreference: 'system',
-  effectiveTheme: 'light',
-  setThemePreference: () => {},
-});
+import { ThemeContext } from './themeContextValue.js';
 
 export const ThemeProvider = ({ children }) => {
   const { profile } = useAuth();
@@ -107,6 +103,3 @@ export const ThemeProvider = ({ children }) => {
   );
 };
 
-export const useTheme = () => useContext(ThemeContext);
-
-export default ThemeContext;
