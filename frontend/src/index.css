@@ -840,3 +840,10 @@ html[data-standalone-pwa] [data-app-shell] > main {
     height: calc(100% - 32px);
   }
 }
+
+/* Keep the verified iOS native viewport; lift only its mobile dock by 5px. */
+@media screen and (max-width: 767px) {
+  html[data-ios-pwa-native-viewport] [data-app-shell] > main > [data-mobile-nav] {
+    padding-bottom: 17px !important;
+  }
+}

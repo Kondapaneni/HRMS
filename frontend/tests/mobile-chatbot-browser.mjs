@@ -190,8 +190,9 @@ async function checkViewportBounds(page) {
     // taller than its clipping ancestor and a bottom pill outside the screen.
     const anchored=Math.abs(r.top-body.top)<=1&&Math.abs(r.top)<=1;
     const fit=Math.abs(r.height-available)<=2&&r.bottom<=Math.min(body.bottom,innerHeight)+1;
+    const dockGap=native?17:12;
     const navFit=!n||n.height===0||(p&&Math.abs(n.bottom-(r.bottom-safeBottom))<=2
-      && p.bottom<=r.bottom-safeBottom-11&&p.top>=r.top
+      && Math.abs(p.bottom-(r.bottom-safeBottom-dockGap))<=1&&p.top>=r.top
       && [...nav.querySelectorAll('a')].every(el=>{
         const x=el.getBoundingClientRect();
         const hit=(y)=>el.contains(document.elementFromPoint(x.left+x.width/2,y));
