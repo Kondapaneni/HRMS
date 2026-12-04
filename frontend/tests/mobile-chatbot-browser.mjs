@@ -19,13 +19,15 @@ const report = (engine, role, size, scenario, status, error) => {
   result.push(row); console.log(JSON.stringify(row));
 };
 
-async function setup(browser, role, size, reducedMotion='no-preference', mobile=size[0]<=1024, standalone=false) {
+async function setup(browser, role, size, reducedMotion='no-preference', mobile=size[0]<=1024, standalone=false, appleMobile=false) {
   const context = await browser.newContext({viewport:dimensions(size),hasTouch:true,isMobile:mobile,deviceScaleFactor:1,reducedMotion,serviceWorkers:'block'});
   if (standalone) await context.addInitScript(() => {
     // Exercise the installed-app detection path in both engines. This is
     // not an OS-installed PWA or proof of the device compositor's behavior.
     Object.defineProperty(navigator, 'standalone', { configurable: true, value: true });
   });
+  if(appleMobile) await context.addInitScript(()=>Object.defineProperty(navigator,'platform',{configurable:true,value:'MacIntel'}));
+  if(appleMobile) await context.addInitScript(()=>Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5}));
   const page = await context.newPage();
   let requestCount=0;
   let pending=null;
@@ -100,7 +102,10 @@ async function checkPanel(page,mobile) {
 }
 async function checkZoomPolicy(page,standalone){
   const actual=await page.locator('meta[name="viewport"]').getAttribute('content');
-  assert(actual.includes('width=device-width')&&actual.includes('initial-scale=1.0')&&actual.includes('viewport-fit=cover'));
+  const native=await page.evaluate(()=>document.documentElement.hasAttribute('data-ios-pwa-native-viewport'));
+  const apple=await page.evaluate(()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
+  assert.equal(native,standalone&&apple);
+  assert(actual.includes('width=device-width')&&actual.includes('initial-scale=1.0')&&actual.includes('viewport-fit='+(native?'contain':'cover')));
   for(const rule of ['minimum-scale=1.0','maximum-scale=1.0','user-scalable=no']){
     assert.equal(actual.includes(rule),standalone,'Unexpected viewport policy: '+actual);
   }
@@ -177,7 +182,8 @@ async function checkViewportBounds(page) {
     const p=pill?.getBoundingClientRect();
     const safeTop=parseFloat(getComputedStyle(shell).paddingTop)||0;
     const safeBottom=parseFloat(getComputedStyle(shell).paddingBottom)||0;
-    const valid=Number.isFinite(vv.height)&&vv.height>0&&Math.abs(vv.scale-1)<0.01&&Math.abs(vv.width-innerWidth)<=2;
+    const native=document.documentElement.hasAttribute('data-ios-pwa-native-viewport');
+    const valid=!native&&Number.isFinite(vv.height)&&vv.height>0&&Math.abs(vv.scale-1)<0.01&&Math.abs(vv.width-innerWidth)<=2;
     const heights=[innerHeight,document.documentElement.clientHeight,body.height,...(valid?[vv.height]:[])].filter(v=>Number.isFinite(v)&&v>0);
     const available=Math.floor(Math.min(...heights));
     // Bounding boxes alone are insufficient: the prior test allowed a root
@@ -249,6 +255,60 @@ async function standaloneViewportGeometry(engine,browser){
   }catch(e){
     await page.screenshot({path:out+'/'+engine+'-pwa-geometry.png'}).catch(()=>{});
     report(engine,'employee-pwa','390x844','standalone viewport geometry','failed',e);
+  }finally{await s.context.close();}
+}
+
+async function iosNativeViewport(engine,browser){
+  const s=await setup(browser,'employee',[390,844],'no-preference',true,true,true);
+  const {page}=s;
+  try{
+    await page.goto(BASE+'/employee/profile',{waitUntil:'domcontentloaded'});
+    await checkHeader(page,true);
+    await checkStandalone(page,true);
+    await checkViewportBounds(page);
+    assert(await page.evaluate(()=>document.documentElement.hasAttribute('data-ios-pwa-native-viewport')));
+    for(let i=0;i<3;i++){
+      await page.setViewportSize({width:844,height:390});
+      await page.locator('.rotate-device-page').waitFor({state:'visible'});
+      await page.setViewportSize({width:390,height:844});
+      await page.locator('.rotate-device-page').waitFor({state:'detached'});
+      await page.evaluate(()=>{
+        // Mimic a stale native visualViewport even when its width matches.
+        const vv=window.visualViewport;
+        Object.defineProperty(vv,'height',{configurable:true,get:()=>650});
+        Object.defineProperty(vv,'pageTop',{configurable:true,get:()=>60});
+        Object.defineProperty(vv,'offsetTop',{configurable:true,get:()=>60});
+        document.documentElement.style.setProperty('--pwa-safe-top','59px');
+        document.documentElement.style.setProperty('--pwa-safe-bottom','34px');
+        vv.dispatchEvent(new Event('resize'));
+        window.dispatchEvent(new Event('orientationchange'));
+      });
+      await checkViewportBounds(page);
+      assert(await page.evaluate(()=>{
+        const root=document.documentElement,shell=document.querySelector('[data-app-shell]');
+        const css=getComputedStyle(shell);
+        return !root.style.getPropertyValue('--pwa-visible-height')&&
+          css.paddingTop==='0px'&&css.paddingBottom==='0px'&&
+          document.getElementById('root').getBoundingClientRect().height===document.body.clientHeight;
+      }),'iOS must not double-count native safe areas or use stale visual height');
+      await page.evaluate(()=>{
+        for(const key of ['height','pageTop','offsetTop'])delete window.visualViewport[key];
+        window.visualViewport.dispatchEvent(new Event('resize'));
+      });
+      await tap(page.locator('[data-mobile-nav]').getByRole('link',{name:'Pay',exact:true}));
+      await page.waitForURL('**/employee/payroll');
+      await tap(page.locator('[data-mobile-nav]').getByRole('link',{name:'Profile',exact:true}));
+      await page.waitForURL('**/employee/profile');
+    }
+    await checkHeader(page,true);
+    await checkViewportBounds(page);
+    await tap(launcher(page));
+    await checkPanel(page,true);
+    assert.deepEqual(s.errors,[]);
+    report(engine,'ios-native-pwa','390x844 / 844x390','native contain policy; repeated rotation; stale visual height and safe-area values ignored; complete dock and header taps','passed');
+  }catch(e){
+    await page.screenshot({path:out+'/'+engine+'-ios-native-pwa.png'}).catch(()=>{});
+    report(engine,'ios-native-pwa','390x844','native safe-area viewport policy','failed',e);
   }finally{await s.context.close();}
 }
 
@@ -470,6 +530,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
     await adminRestriction(engine,browser);
     await standaloneAuthZoom(engine,browser);
     await standaloneViewportGeometry(engine,browser);
+    await iosNativeViewport(engine,browser);
     for(const size of [[320,568],[360,800],[390,844],[430,932],[768,1024],[1024,1366]]) await standaloneLifecycle(engine,browser,size);
   }finally{await browser.close();}
 }

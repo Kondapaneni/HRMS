@@ -805,3 +805,38 @@ html[data-standalone-pwa] [data-app-shell] > main {
     font-size: max(16px, 1em) !important;
   }
 }
+
+/* iOS installed apps: use the native contained layout viewport, not the
+   visualViewport height or the cover-mode insets that can be stale after
+   rotation. The operating system reserves its own status/home areas.
+   Keep the existing normal-flow header, inner scroller and bottom dock. */
+@media screen {
+  html[data-ios-pwa-native-viewport],
+  html[data-ios-pwa-native-viewport] body {
+    height: 100%;
+    max-height: none;
+    position: static;
+    overflow: hidden;
+  }
+  html[data-ios-pwa-native-viewport] #root {
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+  }
+  html[data-ios-pwa-native-viewport] [data-app-shell] {
+    padding: 0;
+  }
+  html[data-ios-pwa-native-viewport] .rotate-device-page {
+    padding: 12px 20px;
+  }
+  html[data-ios-pwa-native-viewport] .auth-screen {
+    padding: var(--auth-page-padding, 16px);
+  }
+  html[data-ios-pwa-native-viewport] [data-app-shell] > main {
+    min-height: 0;
+    height: 100%;
+  }
+  html[data-ios-pwa-native-viewport] [data-app-shell] > aside {
+    height: calc(100% - 32px);
+  }
+}

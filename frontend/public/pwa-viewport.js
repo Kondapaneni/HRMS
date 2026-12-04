@@ -6,7 +6,9 @@
   const meta = document.querySelector('meta[name="viewport"]');
   if (!meta) return;
   const root = document.documentElement;
-  const base = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+  const base = 'width=device-width, initial-scale=1.0';
+  const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let frame = 0;
   let settle = [];
   const standalone = () => mode.matches || navigator.standalone === true;
@@ -15,13 +17,20 @@
   }
   function sync() {
     const installed = standalone();
-    const content = installed
-      ? base + ', minimum-scale=1.0, maximum-scale=1.0, user-scalable=no'
-      : base;
+    // iOS standalone cover mode can expose inconsistent viewport geometry
+    // after rotation. Prefer native safe-area containment instead of measuring
+    // and translating a full-bleed web view. Keep browser and Android policy.
+    const nativeSafeArea = installed && appleMobile;
+    const fit = nativeSafeArea ? 'contain' : 'cover';
+    const content = base + ', viewport-fit=' + fit + (installed
+      ? ', minimum-scale=1.0, maximum-scale=1.0, user-scalable=no'
+      : '');
     if (meta.content !== content) meta.content = content;
     root.toggleAttribute('data-standalone-pwa', installed);
-    if (!installed) {
+    root.toggleAttribute('data-ios-pwa-native-viewport', nativeSafeArea);
+    if (!installed || nativeSafeArea) {
       root.style.removeProperty('--pwa-visible-height');
+      root.style.removeProperty('--pwa-visible-top');
       return;
     }
     const vv = window.visualViewport;
