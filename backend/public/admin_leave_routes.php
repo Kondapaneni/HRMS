@@ -137,8 +137,7 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
     
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = $params['search'] ?? '';
 
     $user = $request->getAttribute('user');
@@ -186,7 +185,7 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
         LEFT JOIN employee e ON l."employeeId" = e."userId"
         LEFT JOIN users u ON l."approvedBy" = u.id
         ' . $whereClause . '
-        ORDER BY l."startDate" DESC
+        ORDER BY l."startDate" DESC, l.id DESC
         LIMIT ? OFFSET ?
     ';
     

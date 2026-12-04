@@ -300,10 +300,7 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = trim($params['search'] ?? '');
     
     try {
@@ -360,10 +357,7 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     
     try {
         // Fetch applications with job details and timeline
@@ -373,7 +367,7 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
             JOIN jobs j ON a.job_id = j.id
             LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             WHERE a.candidate_id = ? 
-            ORDER BY a.applied_date DESC
+            ORDER BY a.applied_date DESC, a.id DESC
             LIMIT ? OFFSET ?
         ');
         $stmt->bindValue(1, $decodedToken->id);

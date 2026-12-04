@@ -13,10 +13,7 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
     $queryParams = $request->getQueryParams();
     $department = trim($queryParams['department'] ?? '');
     $search = trim($queryParams['search'] ?? '');
-    $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 50;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams);
 
     $db = new Database();
     $conn = $db->getConnection();
@@ -39,7 +36,7 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         }
 
         $whereClause = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
-        $sql = "SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, status, assessment_date, questions_count, selected_questions, assigned_employee_ids, created_by, created_at, updated_at FROM assessments {$whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?";
+        $sql = "SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, status, assessment_date, questions_count, selected_questions, assigned_employee_ids, created_by, created_at, updated_at FROM assessments {$whereClause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
         $stmt = $conn->prepare($sql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -84,10 +81,7 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
 $app->get('/api/admin/assessments/attempts', function (Request $request, Response $response, $args) {
     $queryParams = $request->getQueryParams();
     $assessmentId = $queryParams['assessment_id'] ?? null;
-    $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 50;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams);
 
     $db = new Database();
     $conn = $db->getConnection();
@@ -116,7 +110,7 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
             LEFT JOIN employee e ON att.employee_id = e.\"userId\" OR att.employee_id = e.id
             LEFT JOIN users u ON att.employee_id = u.id
             {$whereSql}
-            ORDER BY COALESCE(att.end_time, att.start_time) DESC
+            ORDER BY COALESCE(att.end_time, att.start_time) DESC, att.id DESC
             LIMIT ? OFFSET ?
         ";
 
@@ -418,10 +412,7 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
     $queryParams = $request->getQueryParams();
     $department = trim($queryParams['department'] ?? '');
     $search = trim($queryParams['search'] ?? '');
-    $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 50;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams);
 
     $db = new Database();
     $conn = $db->getConnection();
@@ -444,7 +435,7 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         }
 
         $whereClause = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
-        $sql = "SELECT id, department, question_type, question_text, options, correct_option, correct_options, created_by, created_at, updated_at FROM department_question_bank {$whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?";
+        $sql = "SELECT id, department, question_type, question_text, options, correct_option, correct_options, created_by, created_at, updated_at FROM department_question_bank {$whereClause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
         $stmt = $conn->prepare($sql);
         $paramIndex = 1;
         foreach ($params as $p) {

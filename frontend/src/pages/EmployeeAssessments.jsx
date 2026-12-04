@@ -193,9 +193,9 @@ const EmployeeAssessments = () => {
       const res = await api.get('/employee/assessments');
       return res.data;
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 30_000, // Short reuse window; attempts invalidate on start/submit
     gcTime: 10 * 60 * 1000, // 10 minutes
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: 'always',
     retry: 1,
     placeholderData: keepPreviousData
   });

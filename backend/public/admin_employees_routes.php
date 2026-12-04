@@ -12,10 +12,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
     $conn = $db->getConnection();
     
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $limit = max(1,min(1000,$limit));
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? min(intdiv(PHP_INT_MAX,$limit),max(0,(int)$params['page']-1)) * $limit : 0);
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params,50,1000);
     $search = $params['search'] ?? '';
 
     $whereClause = '';

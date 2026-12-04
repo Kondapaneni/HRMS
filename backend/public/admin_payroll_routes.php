@@ -12,8 +12,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
     
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = $params['search'] ?? '';
 
     $whereClause = "";
@@ -31,7 +30,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
         FROM payslips p
         LEFT JOIN employee e ON p."employeeId" = e."userId"
         ' . $whereClause . '
-        ORDER BY p.year DESC, p.month DESC
+        ORDER BY p.year DESC, p.month DESC, p.id DESC
         LIMIT ? OFFSET ?
     ';
     

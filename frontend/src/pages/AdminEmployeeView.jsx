@@ -131,8 +131,8 @@ const AdminEmployeeView = () => {
 
       toast.success(res.data?.message || 'Employee promoted successfully!');
       setIsPromoteModalOpen(false);
-      queryClient.invalidateQueries(['admin', 'employee', id]);
-      queryClient.invalidateQueries(['admin', 'employees']);
+      queryClient.invalidateQueries({ queryKey: ['admin', 'employee', id] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'employees'] });
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.error || 'Failed to promote employee');

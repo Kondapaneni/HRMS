@@ -14,10 +14,7 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = trim($params['search'] ?? '');
 
     $where = '';
@@ -33,7 +30,7 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
             FROM training_videos tv
             LEFT JOIN users u ON tv.created_by = u.id
             {$where}
-            ORDER BY tv.created_at DESC
+            ORDER BY tv.created_at DESC, tv.id DESC
             LIMIT ? OFFSET ?
         ";
         $stmt = $conn->prepare($sql);
