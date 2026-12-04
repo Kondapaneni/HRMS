@@ -69,8 +69,36 @@ async function run(spec,viewport){
     cases.push({path,viewport,result,requests,errors});
   }finally{await context.close();}
 }
+async function runDashboard(path,endpoint,viewport,limit){
+  const context=await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:'reduce',isMobile:viewport.width<768,hasTouch:viewport.width<768});
+  const page=await context.newPage(),errors=[],requests=[];
+  page.on('pageerror',e=>errors.push(String(e)));
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==base)return route.abort();
+    if(!url.pathname.startsWith('/api/'))return route.continue();
+    const key=url.pathname.slice(5);
+    requests.push(key);
+    if(key===endpoint)return route.fulfill({json:{branch,creators:[],recentLeads:records.slice(0,limit),recentApplications:[],stats:{total_leads_month:63,active_opportunities:30,converted_leads:33,percent_change_total:0,percent_change_active:0,percent_change_converted:0},dailyData:[],monthlyData:[]}});
+    const data={me:profile,news:{news_headlines:[],maintenance_mode:false},'employee/profile':{profile,assets:[],team:null},'employee/assessments':{assessments:[]},'employee/training/videos':{videos:[]},'mfa/status':{authorized:false},'user/theme':{success:true},branches:{branches:[]}};
+    if(key in data)return route.fulfill({json:data[key]});
+    return route.fulfill({status:404,json:{error:'Unavailable in isolated fixture'}});
+  });
+  try{
+    await page.goto(base+path,{waitUntil:'domcontentloaded'});
+    const visibleName=n=>page.getByText(label(n),{exact:true}).and(page.locator(':visible')).first();
+    await visibleName(1).waitFor({timeout:20000});
+    await visibleName(limit).waitFor({timeout:15000});
+    assert(!(await visibleName(limit+1).isVisible()));
+    assert.equal(requests.filter(x=>x===endpoint).length,1,'Dashboard should share a single responsive request');
+    assert(!requests.some(x=>['leads/list','sales/leads','branch-operations/leads','loans/applications','branch-operations/applications'].includes(x)),'Dashboard must not fetch a full directory');
+    assert.deepEqual(errors,[]);
+    cases.push({path,viewport,result:['bounded recent records','one shared dashboard request','no full directory request'],requests,errors});
+  }finally{await context.close();}
+}
 try{
   for(const spec of routes)for(const viewport of [{width:1280,height:900},{width:390,height:844}])await run(spec,viewport);
+  for(const [path,endpoint,limit] of [['/employee/loans/origination','leads/dashboard',5],['/employee/sales/origination','sales/dashboard',5],['/employee/branch-operations/dashboard','branch-operations/dashboard',10]])for(const viewport of [{width:1280,height:900},{width:390,height:844}])await runDashboard(path,endpoint,viewport,limit);
   const report={phase08SpecializedCases:cases,count:cases.reduce((n,x)=>n+x.result.length,0)};
   writeFileSync(process.argv[2],JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
 }finally{await browser.close();}
