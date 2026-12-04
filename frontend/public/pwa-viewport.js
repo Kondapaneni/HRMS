@@ -22,7 +22,6 @@
     root.toggleAttribute('data-standalone-pwa', installed);
     if (!installed) {
       root.style.removeProperty('--pwa-visible-height');
-      root.style.removeProperty('--pwa-visible-top');
       return;
     }
     const vv = window.visualViewport;
@@ -32,16 +31,15 @@
     const usable = vv && Number.isFinite(vv.height) && vv.height > 0
       && Math.abs(vv.scale - 1) < 0.01
       && Math.abs(vv.width - width) <= 2;
-    const height = usable ? vv.height : window.innerHeight;
-    if (Number.isFinite(height) && height > 0) set('--pwa-visible-height', Math.floor(height) + 'px');
-    const active = document.activeElement;
-    const editing = active?.matches('input, textarea, select, [contenteditable="true"]');
-    // Align the normal-flow root with the visible document origin. Do not
-    // chase keyboard-induced panning while the user is editing a field.
-    const top = usable && !editing
-      ? Math.max(0, Number.isFinite(vv.pageTop) ? vv.pageTop : (window.scrollY + vv.offsetTop))
-      : 0;
-    set('--pwa-visible-top', Math.floor(top) + 'px');
+    // Never translate the document by pageTop/offsetTop: these values can
+    // temporarily refer to the previous rotation or keyboard pan. A translated
+    // root inside an overflow-hidden body clips the navigation at the bottom.
+    // The document origin stays at zero; the viewport can only shrink its height.
+    const limits = [window.innerHeight, root.clientHeight];
+    if (usable) limits.push(vv.height);
+    const heights = limits.filter(value => Number.isFinite(value) && value > 0);
+    if (heights.length) set('--pwa-visible-height', Math.floor(Math.min(...heights)) + 'px');
+    root.style.removeProperty('--pwa-visible-top');
   }
   function schedule() {
     if (!standalone()) return;
