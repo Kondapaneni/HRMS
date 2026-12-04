@@ -1260,7 +1260,7 @@ const OriginationActivities = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          const now = new Date();
+                          const now = localCalendarDate();
                           const targetDate = isBefore(currentDate, now) ? now : startOfMonth(currentDate);
                           setQuickCreateDate(format(targetDate, 'yyyy-MM-dd'));
                           setIsQuickCreateOpen(true);

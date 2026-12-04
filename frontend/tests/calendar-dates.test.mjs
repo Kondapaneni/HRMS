@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { findTodayAttendanceRecord, isEmployeeOnLeaveToday } from '../src/utils/attendanceUtils.js';
-import { getBusinessCalendarDate, formatCalendarMonth, formatBusinessDateTime, formatBusinessDate, formatBusinessTime, formatCalendarMonthYear, businessDateKey, businessMonthKey, calendarDateKey, shiftCalendarDay, shiftCalendarMonth, localCalendarDate, formatCalendarDate, formatWallClockTime, businessClockKey, parseAttendanceTimestamp } from '../src/utils/calendarDates.js';
+import { getBusinessCalendarDate, formatCalendarMonth, formatBusinessDateTime, formatBusinessDate, formatBusinessTime, formatCalendarMonthYear, businessDateKey, businessMonthKey, calendarDateKey, shiftCalendarDay, shiftCalendarMonth, localCalendarDate, formatCalendarDate, formatWallClockTime, businessClockKey, parseAttendanceTimestamp, nextBusinessActivitySlot } from '../src/utils/calendarDates.js';
 
 test('business date rolls at midnight IST, not local browser midnight', () => {
   assert.deepEqual(getBusinessCalendarDate(new Date('2026-12-31T18:29:59Z')), { year: 2026, month: 12, day: 31 });
@@ -77,4 +77,20 @@ test('attendance record and approved leave use business day rather than UTC/brow
   assert.equal(isEmployeeOnLeaveToday([{status:'approved',startDate:'2027-01-01',endDate:'2027-01-02'}],null,businessDateKey(now)),true);
   assert.equal(isEmployeeOnLeaveToday([{status:'pending',startDate:'2027-01-01',endDate:'2027-01-02'}],null,businessDateKey(now)),false);
   assert.equal(isEmployeeOnLeaveToday([],current,businessDateKey(now)),true);
+});
+
+test('activity defaults follow IST across midnight and keep quick-create on one day', () => {
+  const now = new Date('2026-12-31T17:50:00Z'); // 23:20 IST
+  assert.deepEqual(nextBusinessActivitySlot('2026-12-31',now),{
+    startDate:'2027-01-01',endDate:'2027-01-01',startTime:'00:00',endTime:'01:00'
+  });
+  assert.deepEqual(nextBusinessActivitySlot('2026-12-31',now,15,true),{
+    startDate:'2027-01-01',endDate:'2027-01-01',startTime:'10:00',endTime:'11:00'
+  });
+  assert.deepEqual(nextBusinessActivitySlot('2027-01-02',now),{
+    startDate:'2027-01-02',endDate:'2027-01-02',startTime:'10:00',endTime:'11:00'
+  });
+  assert.deepEqual(nextBusinessActivitySlot('2026-12-31',new Date('2026-12-31T04:00:00Z'),15,true),{
+    startDate:'2026-12-31',endDate:'2026-12-31',startTime:'09:45',endTime:'10:45'
+  });
 });
