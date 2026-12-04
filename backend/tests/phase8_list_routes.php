@@ -26,6 +26,7 @@ require __DIR__.'/../public/admin_training_routes.php';
 require __DIR__.'/../public/admin_recruitment_routes.php';
 require __DIR__.'/../public/candidate_recruitment_routes.php';
 require __DIR__.'/../public/origination_loans_leads_routes.php';
+require __DIR__.'/../public/origination_loans_member_routes.php';
 $factory=new ServerRequestFactory();
 $passed=[];
 function check(bool $condition,string $name): void {
@@ -94,6 +95,11 @@ try{
     $l=getRoute('/api/leads/list',[],$admin);
     check(count($l['leads'])===63&&!isset($l['total']),'legacy loan member selection contract');
     getRoute('/api/leads/list',['limit'=>25],$candidate,403);check(true,'candidate cannot access loan leads');
+    $m=checkPages('/api/members','members',$admin,32);
+    check(count($m['members'][0]['loans'])===1,'member group includes loans');
+    $m=getRoute('/api/members',['search'=>'P8 prospect 63','limit'=>25],$admin);
+    check($m['total']===1&&$m['members'][0]['name']==='P8 prospect 63','member search outside first page');
+    getRoute('/api/members',['limit'=>25],$candidate,403);check(true,'candidate cannot access members');
     $q=checkPages('/api/admin/questions','data',$admin,63);
     check($q['stats']===['total'=>63,'single'=>31,'multiple'=>32,'depts'=>2],'question stats reflect all records');
     $filter=getRoute('/api/admin/questions',['department'=>'IT','search'=>'P8 question','limit'=>25],$admin);

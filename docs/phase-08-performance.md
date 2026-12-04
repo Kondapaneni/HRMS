@@ -62,3 +62,7 @@ All five workflows passed: HRMS push 47314751405, HRMS PR 47314758989, responsiv
 ## Specialized workspace follow-up
 
 Loan leads directory (desktop/mobile) now requests 25-row server pages with shared responsive query state, server search/status counts and stable ordering. Legacy unpaged consumers are preserved for member grouping/detail workflows. Added isolated route assertions for pagination, full counts, search, filters, access denial and legacy compatibility. These new changes require CI verification. Remaining: loan member grouping, sales leads, origination/branch application lists (currently client-side pagination over full result sets), branch leads, specialized dashboard payload and cache review. Original 60-case acceptance matrix and production/physical PWA checks remain incomplete. No production changes or merge.
+
+## Member directory continuation
+
+Loan lead commit 689113c passed all five workflows. Member catalogue now pages unique converted borrower phones before loading loans for each selected group; owner-only directory visibility and legacy API behavior are retained. Desktop/mobile share query state, and the member directory no longer prefetches all loan applications. Added isolated member route checks. Pending new CI validation.

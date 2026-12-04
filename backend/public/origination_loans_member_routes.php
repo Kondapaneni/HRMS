@@ -33,6 +33,24 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
             $userRole = $user['role'] ?? 'employee';
         }
 
+        // Page by unique borrower phone, retaining the original directory's owner-only scope.
+        $paged = array_key_exists('limit', $queryParams);
+        $total = null;
+        if ($paged) {
+            [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams,25);
+            $match = " WHERE status='Converted' AND created_by=?";
+            $bindings = [$userId];
+            if ($search !== '') {
+                $match .= " AND (strpos(lower(coalesce(name,'')),lower(?))>0 OR strpos(lower(coalesce(phone,'')),lower(?))>0 OR strpos(lower(coalesce(address,'')),lower(?))>0)";
+                array_push($bindings,$search,$search,$search);
+            }
+            $count = $conn->prepare('SELECT COUNT(DISTINCT phone) FROM public.loan_leads'.$match);
+            $count->execute($bindings);
+            $total = (int)$count->fetchColumn();
+            $stmt = $conn->prepare("WITH selected AS (SELECT phone, MAX(created_at) AS latest FROM public.loan_leads".$match." GROUP BY phone ORDER BY latest DESC, phone ASC LIMIT ".$limit." OFFSET ".$offset.") SELECT l.id,l.name,l.phone,l.address,l.loan_type,l.status,l.branch,l.created_at,l.created_by FROM public.loan_leads l JOIN selected s ON s.phone=l.phone WHERE l.status='Converted' AND l.created_by=? ORDER BY s.latest DESC,s.phone ASC,l.created_at DESC,l.id DESC");
+            $stmt->execute(array_merge($bindings,[$userId]));
+            $leads = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } else {
         $sql = "
             SELECT id, name, phone, address, loan_type, status, branch, created_at, created_by
             FROM public.loan_leads
@@ -55,6 +73,7 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
         $stmt->execute($params);
         $leads = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        }
         // Group by phone number into unified member profiles
         $membersMap = [];
         foreach ($leads as $lead) {
@@ -76,6 +95,7 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
                 'id' => $lead['id'],
                 'lead_id' => $lead['id'],
                 'loan_type' => $lead['loan_type'],
+                'status' => 'Converted',
                 'created_at' => $lead['created_at'],
                 'branch' => $lead['branch'] ?? null
             ];
@@ -86,7 +106,7 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
         $response->getBody()->write(json_encode([
             'success' => true,
             'members' => $members
-        ]));
+        ] + ($paged ? ['total'=>$total] : [])));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {

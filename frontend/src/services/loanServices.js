@@ -238,3 +238,8 @@ export const getBranchLeads = async ({ queryKey } = {}) => {
   const response = await api.get(url);
   return response.data;
 };
+
+export const getLoanMembersPage = async ({queryKey,signal}) => {
+  const response = await api.get('/members',{params:{search:queryKey[3],limit:25,offset:(queryKey[4]-1)*25},signal});
+  return response.data;
+};
