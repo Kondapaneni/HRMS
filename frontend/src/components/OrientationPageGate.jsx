@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import RotateDevice from '../pages/RotateDevice';
 import { useRestrictedLandscape, useStandaloneMode } from '../hooks/useViewportMode';
 
-const AUTH_ROUTES = new Set(['/', '/login', '/forgot-password', '/reset-password', '/change-password', '/candidate/login', '/candidate/activate']);
+const AUTH_ROUTES = new Set(['/', '/login', '/forgot-password', '/reset-password', '/change-password', '/candidate/login', '/candidate/activate', '/401', '/403', '/404', '/500', '/503']);
 
 export default function OrientationPageGate({ children }) {
   const { pathname } = useLocation();

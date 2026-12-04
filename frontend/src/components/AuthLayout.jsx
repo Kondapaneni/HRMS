@@ -3,7 +3,7 @@ import AuthSideCarousel from './AuthSideCarousel';
 import './auth-responsive.css';
 
 /** Shared, scroll-safe authentication shell. No authentication or route logic. */
-export default function AuthLayout({ children, login = false, centered = false }) {
+export default function AuthLayout({ children, login = false, centered = false, system = false }) {
   const screen = useRef(null);
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -25,12 +25,12 @@ export default function AuthLayout({ children, login = false, centered = false }
   }, []);
 
   return (
-    <main ref={screen} className={`auth-screen${login ? ' auth-screen--login' : ' auth-screen--secondary'}`}>
+    <main ref={screen} className={`auth-screen${login ? ' auth-screen--login' : ' auth-screen--secondary'}${system ? ' auth-screen--system' : ''}`}>
       <div className="auth-card">
         <div className={`auth-form-region${centered ? ' auth-form-region--centered' : ''}`}>
           {children}
         </div>
-        <AuthSideCarousel />
+        <AuthSideCarousel system={system} />
       </div>
     </main>
   );

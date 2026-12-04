@@ -13,6 +13,8 @@ import Offline from './pages/Offline'
 import UpdateOverlay from './components/UpdateOverlay'
 import OrientationPageGate from './components/OrientationPageGate'
 import PageLoader from './components/PageLoader'
+import SystemNotice from './components/SystemNotice'
+import SystemPage from './components/SystemPage'
 
 // Keep the public entry light; load each protected route and its layout only on demand.
 const ChangePassword = React.lazy(routeLoaders.ChangePassword)
@@ -112,9 +114,8 @@ class RouteLoadBoundary extends React.Component {
   }
   render() {
     if (this.state.failed) return (
-      <div role="alert" className="min-h-[50vh] flex flex-col items-center justify-center gap-4 p-6 text-center text-[var(--text)]">
-        <p>This page could not be loaded. Please try again. Reloading may discard unsaved changes.</p>
-        <button type="button" className="rounded-xl bg-[var(--text)] px-4 py-2 text-[var(--surface)]" onClick={() => window.location.reload()}>Reload page</button>
+      <div role="alert" className="system-inline-error">
+        <SystemNotice status="500" hint="Reloading may discard unsaved changes. If the issue continues, contact HR Admin." />
       </div>
     )
     return this.props.children
@@ -380,6 +381,12 @@ function App() {
               }
             />
 
+            {/* Status views do not replace existing authentication/API guards. */}
+            <Route path="/401" element={<SystemPage status="401" />} />
+            <Route path="/403" element={<SystemPage status="403" />} />
+            <Route path="/404" element={<SystemPage status="404" />} />
+            <Route path="/500" element={<SystemPage status="500" />} />
+            <Route path="/503" element={<SystemPage status="503" />} />
             {/* Catch-all 404 Route */}
             <Route path="*" element={<RouteContent><NotFound /></RouteContent>} />
           </Routes>

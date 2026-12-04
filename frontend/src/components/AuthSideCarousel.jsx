@@ -35,7 +35,7 @@ const carouselSlides = [
   },
 ];
 
-export default function AuthSideCarousel() {
+export default function AuthSideCarousel({ system = false }) {
   const [activeSlide, setActiveSlide] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -189,6 +189,7 @@ export default function AuthSideCarousel() {
             onClick={() => setActiveSlide(index)}><span /></button>
         ))}
       </div>
+      {system && <p className="system-carousel-title">{slide.cardTitle}</p>}
       <div className="auth-carousel-copy" aria-live="off">
         {carouselSlides.map((item, index) => (
           <div key={item.id} className="auth-carousel-slide-copy" aria-hidden={index !== activeSlide}
