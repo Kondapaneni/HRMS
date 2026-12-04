@@ -4,87 +4,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use App\Config\Database;
 use App\Utils\LoanFiles;
+use App\Services\LoanDocuments;
 use App\Utils\PrivateMedia;
-
-/**
- * Helper function to fetch all documents for a loan application from public.loan_documents table.
- */
-function getLoanDocumentsFromTable($conn, $appId, $uuidId = null, $leadId = null) {
-    if (empty($appId) && empty($uuidId) && empty($leadId)) return [];
-
-    $stmt = $conn->prepare('
-        SELECT slot_key, url
-        FROM public.loan_documents
-        WHERE application_id = ?
-        ORDER BY created_at ASC
-    ');
-    $stmt->execute([(string)($uuidId ?: $appId)]);
-    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $docsMap = [];
-    foreach ($rows as $r) {
-        $doc=\App\Utils\LoanFiles::presentDocument((string)($uuidId ?: $appId),$r['slot_key'],$r['url']);
-        if($doc!==null) $docsMap[$r['slot_key']]=$doc;
-    }
-    return $docsMap;
-}
-
-/**
- * OPTIMIZATION: batched version of getLoanDocumentsFromTable for listing endpoints.
- * The original list endpoint called getLoanDocumentsFromTable() once per row (N+1
- * queries). This fetches every matching document in a single query, then resolves
- * per-row maps in PHP — same OR-across-3-ids matching, same created_at ASC
- * overwrite-order behaviour, just one round trip for the whole list.
- */
-function getLoanDocumentsBatch($conn, array $rows) {
-    $allIds = [];
-    foreach ($rows as $r) {
-        foreach ([$r['id'] ?? null] as $v) {
-            if (!empty($v)) $allIds[(string)$v] = true;
-        }
-    }
-    $allIds = array_keys($allIds);
-    if (empty($allIds)) return [];
-
-    $placeholders = implode(',', array_fill(0, count($allIds), '?'));
-    $stmt = $conn->prepare("
-        SELECT application_id, slot_key, url, created_at
-        FROM public.loan_documents
-        WHERE application_id IN ($placeholders)
-        ORDER BY created_at ASC
-    ");
-    $stmt->execute($allIds);
-    $allDocs = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $docsByAppId = [];
-    foreach ($allDocs as $d) {
-        $docsByAppId[$d['application_id']][] = $d;
-    }
-    return $docsByAppId;
-}
-
-/**
- * Resolves the per-row documents map from the batch result, preserving the
- * original OR-across-3-ids matching + created_at ASC overwrite order.
- */
-function resolveLoanDocumentsForRow(array $docsByAppId, $appId, $uuidId = null, $leadId = null) {
-    $matched = [];
-    foreach ([$uuidId ?: $appId] as $key) {
-        if (!empty($key) && isset($docsByAppId[(string)$key])) {
-            foreach ($docsByAppId[(string)$key] as $d) {
-                $matched[] = $d;
-            }
-        }
-    }
-    usort($matched, fn($a, $b) => strtotime($a['created_at']) <=> strtotime($b['created_at']));
-
-    $docsMap = [];
-    foreach ($matched as $d) {
-        $doc=\App\Utils\LoanFiles::presentDocument((string)($uuidId ?: $appId),$d['slot_key'],$d['url']);
-        if($doc!==null) $docsMap[$d['slot_key']]=$doc;
-    }
-    return $docsMap;
-}
 
 /**
  * Endpoint to submit or save draft for a loan application in DB table public.loan_applications.
@@ -248,7 +169,7 @@ $app->post('/api/loans/applications', function (Request $request, Response $resp
 
             $appId = $application['id'];
             $application=LoanFiles::presentRow($application);
-            $application['documents'] = getLoanDocumentsFromTable($conn, $appId, $application['id'], $application['lead_id']);
+            $application['documents'] = LoanDocuments::fetch($conn, (string) $application['id']);
         }
 
         $conn->commit();
@@ -328,7 +249,7 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
 
         // OPTIMIZATION: fetch documents for every row in one query instead of
         // one query per row (was N+1 — a list of 50 applications meant 51 queries).
-        $docsByAppId = getLoanDocumentsBatch($conn, $rows);
+        $docsByAppId = LoanDocuments::batch($conn, $rows);
 
         $applicationIds = [];
         $rowIds = [];
@@ -380,7 +301,7 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
                 $row['signatures'] = json_decode($row['signatures'], true);
             }
             $row=LoanFiles::presentRow($row);
-            $row['documents'] = resolveLoanDocumentsForRow($docsByAppId, $row['application_id'], $row['id'], $row['lead_id']);
+            $row['documents'] = LoanDocuments::resolve($docsByAppId, (string) $row['id']);
 
             $auditLogs = [];
             $seenAuditLogIds = [];
@@ -435,7 +356,7 @@ $app->post('/api/loans/applications/{id}/documents', function(Request $request,R
         }
         $stmt=$conn->prepare('INSERT INTO public.loan_documents(application_id,slot_key,url,updated_at) VALUES(?,?,?,now()) ON CONFLICT(application_id,slot_key) DO UPDATE SET url=EXCLUDED.url,updated_at=now()');
         $stmt->execute([$id,$slot,$key]);
-        $docs=getLoanDocumentsFromTable($conn,$id);
+        $docs=LoanDocuments::fetch($conn, (string) $id);
         $conn->commit();
         return LoanFiles::jsonResponse($response,200,['success'=>true,'documents'=>$docs]);
     } catch(\InvalidArgumentException $e){
@@ -459,7 +380,7 @@ $app->delete('/api/loans/applications/{id}/documents/{docKey}',function(Request 
         }
         $stmt=$conn->prepare('DELETE FROM public.loan_documents WHERE application_id=? AND slot_key=?');
         $stmt->execute([(string)$row['id'],$args['docKey']]);
-        $docs=getLoanDocumentsFromTable($conn,(string)$row['id']);$conn->commit();
+        $docs=LoanDocuments::fetch($conn, (string) $row['id']);$conn->commit();
         return LoanFiles::jsonResponse($response,200,['success'=>true,'documents'=>$docs]);
     }catch(\Throwable $e){
         if($conn&&$conn->inTransaction())$conn->rollBack();
@@ -485,7 +406,7 @@ $app->post('/api/loans/applications/{id}/transfer',function(Request $request,Res
         if(!$row)return LoanFiles::jsonResponse($response,404,['error'=>'Loan application not found']);
         $ready=function(array $r)use($conn):bool{
             if(!LoanFiles::editable($r)||empty($r['branch']))return false;
-            $docs=getLoanDocumentsFromTable($conn,(string)$r['id']);
+            $docs=LoanDocuments::fetch($conn, (string) $r['id']);
             return !array_diff(LoanFiles::requiredSlots(LoanFiles::json($r['form_data'])),array_keys($docs));
         };
         if(!$ready($row))return LoanFiles::jsonResponse($response,409,['error'=>'Application must have an assigned branch and all required photos before transfer.']);

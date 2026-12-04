@@ -5,90 +5,7 @@ use Psr\Http\Message\ResponseInterface as Response;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
 use App\Utils\LoanFiles;
-
-/**
- * Helper function to fetch all documents for a loan application from public.loan_documents table.
- */
-if (!function_exists('getBranchLoanDocumentsFromTable')) {
-    function getBranchLoanDocumentsFromTable($conn, $appId, $uuidId = null, $leadId = null) {
-        if (empty($appId) && empty($uuidId) && empty($leadId)) return [];
-
-        $stmt = $conn->prepare('
-            SELECT slot_key, url
-            FROM public.loan_documents
-            WHERE application_id = ?
-            ORDER BY created_at ASC
-        ');
-        $stmt->execute([(string)($uuidId ?: $appId)]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        $docsMap = [];
-        foreach ($rows as $r) {
-            $doc=\App\Utils\LoanFiles::presentDocument((string)($uuidId ?: $appId),$r['slot_key'],$r['url']);
-        if($doc!==null) $docsMap[$r['slot_key']]=$doc;
-        }
-        return $docsMap;
-    }
-}
-
-/**
- * OPTIMIZATION: batched version of getBranchLoanDocumentsFromTable for listing
- * endpoints. The branch applications list previously called
- * getBranchLoanDocumentsFromTable() once per row — for a branch with 50
- * applications that's 50 extra queries. This fetches every matching document
- * for the whole result set in one query; resolveBranchLoanDocumentsForRow()
- * then reproduces the exact same OR-across-3-ids + created_at ASC overwrite
- * behaviour per row from the batch result.
- */
-if (!function_exists('getBranchLoanDocumentsBatch')) {
-    function getBranchLoanDocumentsBatch($conn, array $rows) {
-        $allIds = [];
-        foreach ($rows as $r) {
-            foreach ([$r['id'] ?? null] as $v) {
-                if (!empty($v)) $allIds[(string)$v] = true;
-            }
-        }
-        $allIds = array_keys($allIds);
-        if (empty($allIds)) return [];
-
-        $placeholders = implode(',', array_fill(0, count($allIds), '?'));
-        $stmt = $conn->prepare("
-            SELECT application_id, slot_key, url, created_at
-            FROM public.loan_documents
-            WHERE application_id IN ($placeholders)
-            ORDER BY created_at ASC
-        ");
-        $stmt->execute($allIds);
-        $allDocs = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        $docsByAppId = [];
-        foreach ($allDocs as $d) {
-            $docsByAppId[$d['application_id']][] = $d;
-        }
-        return $docsByAppId;
-    }
-}
-
-if (!function_exists('resolveBranchLoanDocumentsForRow')) {
-    function resolveBranchLoanDocumentsForRow(array $docsByAppId, $appId, $uuidId = null, $leadId = null) {
-        $matched = [];
-        foreach ([$uuidId ?: $appId] as $key) {
-            if (!empty($key) && isset($docsByAppId[(string)$key])) {
-                foreach ($docsByAppId[(string)$key] as $d) {
-                    $matched[] = $d;
-                }
-            }
-        }
-        usort($matched, fn($a, $b) => strtotime($a['created_at']) <=> strtotime($b['created_at']));
-
-        $docsMap = [];
-        foreach ($matched as $d) {
-            $doc=\App\Utils\LoanFiles::presentDocument((string)($uuidId ?: $appId),$d['slot_key'],$d['url']);
-        if($doc!==null) $docsMap[$d['slot_key']]=$doc;
-        }
-        return $docsMap;
-    }
-}
+use App\Services\LoanDocuments;
 
 /**
  * OPTIMIZATION: batched audit-log fetch. The branch applications list
@@ -332,7 +249,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
         // OPTIMIZATION: batch-fetch documents and audit logs for every row in
         // this branch's result set up front (2 queries total) instead of doing
         // it inside the per-row loop below (was up to 2 queries per row).
-        $docsByAppId = getBranchLoanDocumentsBatch($conn, $rows);
+        $docsByAppId = LoanDocuments::batch($conn, $rows);
         $auditLogsByKey = getBranchLoanAuditLogsBatch($conn, $rows);
 
         $applications = [];
@@ -348,7 +265,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             $isNew = isBranchOperationsTransferUnseen($receivedAt, $lastSeenTransferKey);
 
             // Resolve documents from the batch fetched above
-            $docs = resolveBranchLoanDocumentsForRow($docsByAppId, $row['application_id'], $row['id'], $row['lead_id']);
+            $docs = LoanDocuments::resolve($docsByAppId, (string) $row['id']);
             $formData['documents'] = $docs;
 
             $applicantName = $formData['applicant_name'] ?? $formData['name'] ?? 'N/A';
@@ -836,7 +753,7 @@ $app->put('/api/branch-operations/applications/{id}', function (Request $request
                 $updatedRecord['signatures'] = json_decode($updatedRecord['signatures'], true);
             }
             $updatedRecord=LoanFiles::presentRow($updatedRecord);
-            $updatedRecord['documents'] = getBranchLoanDocumentsFromTable($conn, $updatedRecord['application_id'], $updatedRecord['id'], $updatedRecord['lead_id']);
+            $updatedRecord['documents'] = LoanDocuments::fetch($conn, (string) $updatedRecord['id']);
 
             // Fetch audit logs from dedicated table
             $auditLogs = [];
