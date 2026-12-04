@@ -42,3 +42,72 @@ export function formatCalendarMonthYear(month, year, locales, monthStyle = 'long
   if (!Number.isInteger(m) || m < 1 || m > 12 || !Number.isInteger(y) || y < 100 || y > 9999) return '';
   return new Intl.DateTimeFormat(locales, { month: monthStyle, year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
 }
+
+const pad2 = value => String(value).padStart(2, '0');
+
+/** ISO calendar key in India, not UTC midnight or the browser's local midnight. */
+export function businessDateKey(date = new Date()) {
+  if (!Number.isFinite(date.getTime())) return '';
+  const { year, month, day } = getBusinessCalendarDate(date);
+  return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+export function businessMonthKey(date = new Date()) {
+  return businessDateKey(date).slice(0, 7);
+}
+
+/** Validate date-only strings; never interpret a SQL DATE in the device timezone. */
+export function calendarDateKey(value) {
+  if (typeof value !== 'string') return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : '';
+  }
+  // Timestamp inputs must specify their offset; do not guess the device timezone.
+  if (!/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) return '';
+  return businessDateKey(new Date(value));
+}
+
+/** Shift date-only values using UTC calendar arithmetic, including leap days. */
+export function shiftCalendarDay(key, days) {
+  const valid = calendarDateKey(key);
+  if (!valid || !Number.isInteger(days)) return '';
+  const date = new Date(valid + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function shiftCalendarMonth(key, months) {
+  if (!/^\d{4}-\d{2}$/.test(key) || !calendarDateKey(key + '-01') || !Number.isInteger(months)) return '';
+  const date = new Date(key + '-01T00:00:00Z');
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 7);
+}
+
+/** Local Date adapter only for calendar widgets that use local getters/date-fns.
+ * The object represents a calendar day, not a business timestamp.
+ */
+export function localCalendarDate(key = businessDateKey()) {
+  const valid = calendarDateKey(key);
+  if (!valid) return new Date(NaN);
+  const [year, month, day] = valid.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+export function formatCalendarDate(key, locales, options) {
+  const valid = calendarDateKey(key);
+  if (!valid) return 'Invalid Date';
+  return new Date(valid + 'T00:00:00Z').toLocaleDateString(locales, { ...options, timeZone: 'UTC' });
+}
+
+/** An HH:mm[:ss] shift is a wall-clock value, not an instant. */
+export function formatWallClockTime(value, locales, options) {
+  if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value)) return '—';
+  const clock = value.length === 5 ? value + ':00' : value;
+  return new Date('2000-01-01T' + clock + 'Z').toLocaleTimeString(locales, { ...options, timeZone: 'UTC' });
+}
+
+export function businessClockKey(date) {
+  if (!Number.isFinite(date.getTime())) return '';
+  return formatBusinessTime(date, 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
