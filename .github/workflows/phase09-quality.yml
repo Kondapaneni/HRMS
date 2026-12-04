@@ -1,0 +1,43 @@
+name: Phase 09 code quality
+on:
+  push:
+    branches: ['fix/phase09-quality']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frontend-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Run full ESLint audit
+        run: |
+          set +e
+          npx --no-install eslint . --format json --output-file phase09-eslint.json
+          result=$?
+          set -e
+          if test -f phase09-eslint.json; then
+            node ../scripts/phase09_lint_summary.mjs phase09-eslint.json | tee phase09-eslint-summary.txt
+          fi
+          exit "$result"
+      - name: Upload lint evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase09-eslint
+          path: |
+            frontend/phase09-eslint.json
+            frontend/phase09-eslint-summary.txt
+          if-no-files-found: warn

@@ -1,0 +1,20 @@
+# Phase 09 — Code quality and architecture
+
+Base: Phase 08 squash merge 9ebadaa2e4e527c2f2ffeef6858d8abd01fee902.
+Scope: QUAL-001, QUAL-003, QUAL-004, QUAL-005. Preserve role and branch scope, approved UI, authentication, onboarding and installed PWA interaction. No production data or infrastructure changes.
+
+## Initial candidate fixes
+
+- Correct branch leads cache invalidation after lead creation; the actual directory key starts with branchOperationsLeads.
+- Update matching branch application cache entries (including paginated keys) on successful read-state mutation, then retain existing invalidation.
+- Remove three unused imports in AddLeadSidebar and correct Composer description without changing dependency/package identity.
+- Add a full ESLint diagnostic gate on the Phase 09 branch and pull requests; publish per-rule and per-file evidence. The gate deliberately fails on lint errors; warnings are reported. No rule suppression or blanket exclusions.
+
+## Outstanding
+- Collect actual lint baseline and remediate all confirmed findings. Warnings policy and required branch protection checks are separate from workflow existence.
+- Refactor large routes incrementally with API contract tests. PHPStan and coding standard checks are not yet implemented.
+- Replace fabricated dashboard percentages with defensible metrics; do not infer historical status transitions from current lead status. Verify zero baselines, timezone semantics and pipeline statuses.
+- Audit date formatting call sites before removing global Date overrides. Investigate why old service workers are removed before changing installed PWA behavior.
+- Full regression testing and manual/production acceptance remain pending.
+
+Status: candidate changes only; no claim that Phase 09 is complete.
