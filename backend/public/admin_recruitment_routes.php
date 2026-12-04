@@ -106,10 +106,12 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
         }
         $stmtCount->execute();
         $totalCount = (int)$stmtCount->fetchColumn();
+        $published = (int)$conn->query("SELECT COUNT(*) FROM jobs WHERE status='Published'")->fetchColumn();
 
         $response->getBody()->write(json_encode([
             'jobs' => $jobs,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'published' => $published
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
@@ -119,6 +121,18 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 // Create a new job
+// Lightweight complete selector, served in bounded pages.
+$app->get('/api/admin/jobs/options', function (Request $request, Response $response) {
+    $conn=(new Database())->getConnection();
+    [$limit,$offset]=\App\Utils\Pagination::bounds($request->getQueryParams());
+    $stmt=$conn->prepare('SELECT id,title FROM jobs ORDER BY title,id LIMIT ? OFFSET ?');
+    $stmt->bindValue(1,$limit,PDO::PARAM_INT);
+    $stmt->bindValue(2,$offset,PDO::PARAM_INT);
+    $stmt->execute();
+    $response->getBody()->write(json_encode(['jobs'=>$stmt->fetchAll(PDO::FETCH_ASSOC),'total'=>(int)$conn->query('SELECT COUNT(*) FROM jobs')->fetchColumn()]));
+    return $response->withHeader('Content-Type','application/json');
+})->add(new AuthMiddleware(['admin'], 'recruitment'));
+
 $app->post('/api/admin/jobs', function (Request $request, Response $response, $args) {
     $data = $request->getParsedBody() ?? [];
     $file = $request->getUploadedFiles()['description_file'] ?? null;
@@ -235,13 +249,22 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
             $queryParams = [$searchTerm, $searchTerm, $searchTerm, $searchTerm];
         }
 
+        foreach (['job_id'=>'a.job_id','status'=>'a.status'] as $param=>$column) {
+            if (isset($params[$param]) && is_string($params[$param]) && $params[$param]!=='') {
+                $where .= ($where?' AND ':'WHERE ').$column.' = ?';
+                $queryParams[]=$params[$param];
+            }
+        }
+
         $sql = "
-            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name, j.title as job_title, j.department as job_department,
+            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name, j.title as job_title, j.department as job_department, j.location AS job_location,
+                   u.\"firstName\" AS candidate_first_name,u.\"lastName\" AS candidate_last_name,u.email AS candidate_email, cp.phone AS candidate_phone, cp.experience AS candidate_experience,
                    (SELECT COUNT(*) FROM candidate_documents cd WHERE cd.candidate_id = a.candidate_id AND (cd.status = 'pending' OR cd.status IS NULL)) as pending_documents_count
             FROM applications a 
             JOIN jobs j ON a.job_id = j.id
             LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             LEFT JOIN users u ON a.candidate_id = u.id
+            LEFT JOIN candidate_profiles cp ON cp.user_id=a.candidate_id
             {$where}
             ORDER BY a.applied_date DESC, a.id DESC
             LIMIT ? OFFSET ?
@@ -270,6 +293,8 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         }
         $stmtCount->execute();
         $totalCount = (int)$stmtCount->fetchColumn();
+        $stats = array_map('intval',$conn->query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status LIKE '%Interview%') AS interviews,
+            COUNT(*) FILTER (WHERE status IN ('Hired','Selected','Converted to Employee')) AS hired FROM applications")->fetch(PDO::FETCH_ASSOC));
 
         $appIds = array_column($applications, 'id');
         $timelinesByApp = [];
@@ -288,16 +313,20 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
             // Format to match Supabase structure expectations
             $app['jobs'] = [
                 'title' => $app['job_title'],
-                'department' => $app['job_department']
+                'department' => $app['job_department'],
+                'location' => $app['job_location']
             ];
-            unset($app['job_title'], $app['job_department']);
+            $app['candidate']=['id'=>$app['candidate_id'],'firstName'=>$app['candidate_first_name'],'lastName'=>$app['candidate_last_name'],'email'=>$app['candidate_email']];
+            $app['candidate_profile']=['phone'=>$app['candidate_phone'],'experience'=>$app['candidate_experience']];
+            unset($app['job_title'], $app['job_department'],$app['job_location'],$app['candidate_first_name'],$app['candidate_last_name'],$app['candidate_email'],$app['candidate_phone'],$app['candidate_experience']);
             $app = ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true);
         }
         unset($app);
 
         $response->getBody()->write(json_encode([
             'applications' => $applications,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'stats' => $stats
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {

@@ -312,7 +312,7 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
             $queryParams = [$searchTerm, $searchTerm, $searchTerm];
         }
 
-        $stmt = $conn->prepare("SELECT id, title, department, location, type, status, description, experience, salary_min, salary_max, vacancy, skills, qualification, deadline, description_pdf_url, created_at, updated_at FROM jobs {$where} ORDER BY created_at DESC LIMIT ? OFFSET ?");
+        $stmt = $conn->prepare("SELECT id, title, department, location, type, status, description, experience, salary_min, salary_max, vacancy, skills, qualification, deadline, description_pdf_url, created_at, updated_at FROM jobs {$where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?");
         $paramIndex = 1;
         foreach ($queryParams as $p) {
             $stmt->bindValue($paramIndex++, $p);

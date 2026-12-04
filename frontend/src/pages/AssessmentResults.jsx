@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
+import { fetchCompleteList } from '../api/pagedLists';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
 import {
@@ -64,10 +65,7 @@ const AssessmentResults = () => {
   // Fetch assessments for dropdown filter
   const { data: assessments = [] } = useQuery({
     queryKey: ['adminAssessments'],
-    queryFn: async () => {
-      const res = await api.get('/admin/assessments');
-      return res.data?.data || res.data || [];
-    }
+    queryFn: ({signal})=>fetchCompleteList(api,'/admin/assessments','data',{signal})
   });
 
   // Delete/Reset mutation

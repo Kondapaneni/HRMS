@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../api/axios';
+import { fetchCompleteList } from '../api/pagedLists';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
 import {
@@ -79,28 +80,20 @@ const AssessmentCreate = () => {
   }, [questionSearch]);
 
   // Fetch question bank
-  const { data: questionBank = [], isLoading: loadingQuestions } = useQuery({
+  const { data: questionBank = [], isLoading: loadingQuestions, isError:questionsError, refetch:retryQuestions } = useQuery({
     queryKey: ['adminQuestions', selectedDeptFilter],
-    queryFn: async () => {
-      const url = selectedDeptFilter === 'All' 
-        ? '/admin/questions' 
-        : `/admin/questions?department=${encodeURIComponent(selectedDeptFilter)}`;
-      const res = await api.get(url);
-      return res.data?.data || res.data || [];
-    }
+    queryFn: ({signal}) => fetchCompleteList(api,'/admin/questions','data',{params:selectedDeptFilter==='All'?{}:{department:selectedDeptFilter},signal})
   });
 
   // Fetch employees for assignment
-  const { data: employees = [], isLoading: loadingEmployees } = useQuery({
+  const { data: employees = [], isLoading: loadingEmployees,isError:employeesError,refetch:retryEmployees } = useQuery({
     queryKey: ['adminEmployeesForAssignment'],
-    queryFn: async () => {
-      const res = await api.get('/admin/employees');
-      return res.data?.employees || res.data || [];
-    }
+    queryFn: ({signal})=>fetchCompleteList(api,'/admin/employees','employees',{signal}),
+    enabled:step===2
   });
 
   // Fetch existing assessment if editing
-  const { data: existingAssessment, isLoading: loadingAssessment } = useQuery({
+  const { data: existingAssessment, isLoading: loadingAssessment,isError:assessmentError,refetch:retryAssessment } = useQuery({
     queryKey: ['adminAssessment', id],
     queryFn: async () => {
       const res = await api.get(`/admin/assessments/${id}`);
@@ -205,7 +198,8 @@ const AssessmentCreate = () => {
     saveMutation.mutate(payload);
   };
 
-  if (loadingQuestions || loadingAssessment || loadingEmployees) return <PageLoader message="Loading assessment builder..." />;
+  if (questionsError || assessmentError || (step===2&&employeesError)) return <div role="alert" className="p-6 text-sm">Unable to load assessment selection. <button type="button" className="underline" onClick={()=>{if(questionsError)retryQuestions();if(assessmentError)retryAssessment();if(employeesError)retryEmployees();}}>Retry</button></div>;
+  if (loadingQuestions || loadingAssessment || (step===2&&loadingEmployees)) return <PageLoader message="Loading assessment builder..." />;
 
   const totalMarks = selectedIds.length * (parseInt(form.marks_per_question) || 1);
 

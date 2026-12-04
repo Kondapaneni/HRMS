@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { fetchCompleteList } from '../api/pagedLists';
 import PrivateTrainingVideo from '../components/PrivateTrainingVideo';
 import PageLoader from '../components/PageLoader';
 import ListPagination from '../components/ui/ListPagination';
@@ -74,12 +75,10 @@ const AdminTrainingVideos = () => {
     }
   });
 
-  const { data: employees = [], isLoading: employeesLoading } = useQuery({
+  const { data: employees = [], isLoading: employeesLoading, isError: employeesError, refetch:retryEmployees } = useQuery({
     queryKey: ['admin', 'employeesList'],
-    queryFn: async () => {
-      const res = await api.get('/admin/employees?limit=1000');
-      return res.data?.employees || [];
-    },
+    queryFn: ({signal})=>fetchCompleteList(api,'/admin/employees','employees',{signal}),
+    enabled:isAssignModalOpen,
     staleTime: 5 * 60 * 1000
   });
 
@@ -660,6 +659,7 @@ const AdminTrainingVideos = () => {
                 <div className="flex gap-2">
                   <button
                     type="button"
+                    disabled={employeesLoading||employeesError}
                     onClick={() => setModalAssignedEmployees(employees.map(e => e.id))}
                     className="text-[var(--brand-deep)] font-semibold hover:underline cursor-pointer"
                   >
@@ -679,7 +679,7 @@ const AdminTrainingVideos = () => {
 
             {/* Employee List Body */}
             <div className="p-4 overflow-y-auto flex-1 custom-scrollbar space-y-1.5">
-              {employeesLoading ? (
+              {employeesError ? <button type="button" className="underline text-xs" onClick={()=>retryEmployees()}>Unable to load employee directory. Retry</button> : employeesLoading ? (
                 <p className="text-xs text-[var(--muted)] p-4 text-center">Loading employee directory...</p>
               ) : (
                 (() => {
@@ -747,7 +747,7 @@ const AdminTrainingVideos = () => {
               </button>
               <button
                 type="button"
-                disabled={assignVideoMutation.isPending}
+                disabled={assignVideoMutation.isPending||employeesLoading||employeesError}
                 onClick={() => {
                   assignVideoMutation.mutate({
                     id: selectedVideoForAssign.id,
