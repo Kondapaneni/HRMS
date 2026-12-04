@@ -1,0 +1,8 @@
+parameters:
+    level: 0
+    phpVersion: 80200
+    paths:
+        - src
+        - public
+        - bin
+    reportUnmatchedIgnoredErrors: true

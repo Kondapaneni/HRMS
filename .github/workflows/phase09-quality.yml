@@ -99,3 +99,58 @@ jobs:
           name: phase09-directory-regression
           path: phase09-results/
           if-no-files-found: warn
+
+  backend-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install locked application dependencies
+        working-directory: backend
+        run: |
+          php --version
+          composer validate --no-check-publish
+          composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+      - name: Install pinned CI-only analysis tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/phase09-php-tools"
+          printf '%s\n' '{"name":"karyahr/ci-tools","type":"project","require":{"phpstan/phpstan":"2.1.32","squizlabs/php_codesniffer":"3.13.6"}}' > "$RUNNER_TEMP/phase09-php-tools/composer.json"
+          composer --working-dir="$RUNNER_TEMP/phase09-php-tools" install --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+          composer --working-dir="$RUNNER_TEMP/phase09-php-tools" audit --locked
+          "$RUNNER_TEMP/phase09-php-tools/vendor/bin/phpstan" --version
+          "$RUNNER_TEMP/phase09-php-tools/vendor/bin/phpcs" --version
+      - name: Audit PHP source and enforce quality gates
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          reports="$GITHUB_WORKSPACE/phase09-backend-results"
+          mkdir -p "$reports"
+          tools="$RUNNER_TEMP/phase09-php-tools/vendor/bin"
+          set +e
+          "$tools/phpstan" analyse --configuration=phpstan.neon --autoload-file="$PWD/vendor/autoload.php" --error-format=json --no-progress --memory-limit=1G > "$reports/phpstan.json"
+          stan=$?
+          "$tools/phpcs" --standard=phpcs.xml.dist --report=json --report-file="$reports/phpcs.json"
+          style=$?
+          set -e
+          printf 'phpstan=%s\nphpcs=%s\n' "$stan" "$style" | tee "$reports/exit-codes.txt"
+          php "$GITHUB_WORKSPACE/scripts/phase09_backend_report.php" "$reports"
+          # Produce a reviewable mechanical style patch; never commit or publish it automatically.
+          if [ "$style" -ne 0 ]; then
+            set +e
+            "$tools/phpcbf" --standard=phpcs.xml.dist > "$reports/phpcbf.log" 2>&1
+            fix=$?
+            set -e
+            printf 'phpcbf=%s\n' "$fix" >> "$reports/exit-codes.txt"
+            git diff -- src public bin > "$reports/style-suggestions.patch"
+            git restore --source=HEAD --worktree -- src public bin
+          fi
+          test "$stan" -eq 0 && test "$style" -eq 0
+      - name: Upload backend analysis evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase09-backend-quality
+          path: phase09-backend-results/
+          if-no-files-found: warn
