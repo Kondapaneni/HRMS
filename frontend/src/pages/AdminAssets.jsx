@@ -1,33 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
-import { 
-  Shield, 
-  Edit2, 
-  Search, 
-  X, 
-  Monitor, 
-  Plus, 
-  Trash2, 
-  History, 
-  Laptop, 
-  Smartphone, 
-  Tablet, 
-  Keyboard, 
-  Mouse, 
-  Headphones, 
-  HardDrive, 
-  User, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Wrench, 
-  ChevronLeft, 
-  ChevronRight, 
-  ShieldCheck, 
-  UserCheck, 
-  Loader2 
-} from 'lucide-react';
+import { Edit2, X, Monitor, Plus, Trash2, History, Laptop, Smartphone, Tablet, Keyboard, Mouse, Headphones, HardDrive, User, Wrench, ChevronLeft, ChevronRight, ShieldCheck, UserCheck, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
