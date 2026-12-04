@@ -32,6 +32,20 @@ const EmployeeMobileCamera = () => {
     }
   }, [action, latitude, longitude, navigate]);
 
+  // The video element may mount after a retry or a retake.
+  const attachVideo = useCallback(node => {
+    videoRef.current = node;
+    if (node && streamRef.current) node.srcObject = streamRef.current;
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    cameraRequestRef.current++;
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+  }, []);
+
   const handleVideoLoaded = () => {
     if (videoRef.current) {
       videoRef.current.play().catch(e => console.warn("Video play error:", e));
@@ -111,17 +125,15 @@ const EmployeeMobileCamera = () => {
     }
   }, []);
 
-  // Start camera on mount
+  // Defer the initial device request until after mount, allowing effect replay
+  // or immediate navigation to cancel it before asking for camera access.
   useEffect(() => {
-    startCamera('user');
+    const timer = window.setTimeout(() => { void startCamera('user'); }, 0);
     return () => {
-      cameraRequestRef.current++;
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-        streamRef.current = null;
-      }
+      window.clearTimeout(timer);
+      stopCamera();
     };
-  }, [startCamera]);
+  }, [startCamera, stopCamera]);
 
   const toggleCamera = () => {
     const nextFacing = currentFacingMode === 'user' ? 'environment' : 'user';
@@ -154,17 +166,21 @@ const EmployeeMobileCamera = () => {
     const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
     setPhotoDataUrl(dataUrl);
 
-    // Stop tracks to save battery
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-      setStream(null);
-    }
+    // Stop tracks and invalidate any pending acquisition.
+    stopCamera();
   };
 
   const retakePhoto = () => {
+    setIsReady(false);
+    setCameraError('');
     setPhotoDataUrl(null);
-    startCamera(currentFacingMode);
+    void startCamera(currentFacingMode);
+  };
+
+  const retryCamera = () => {
+    setIsReady(false);
+    setCameraError('');
+    void startCamera(currentFacingMode);
   };
 
   const b64toBlob = (b64Data, contentType = '', sliceSize = 512) => {
@@ -274,7 +290,7 @@ const EmployeeMobileCamera = () => {
             <h3 className="text-white font-bold text-xl mb-2">Camera Error</h3>
             <p className="text-slate-400 text-sm">{cameraError}</p>
             <button
-              onClick={startCamera}
+              onClick={retryCamera}
               className="mt-6 px-6 py-2.5 bg-[var(--brand)] text-[var(--ink)] rounded-full font-semibold shadow-xs active:scale-95 transition-transform"
             >
               Try Again
@@ -290,7 +306,7 @@ const EmployeeMobileCamera = () => {
               />
             ) : (
               <video
-                ref={videoRef}
+                ref={attachVideo}
                 autoPlay
                 playsInline
                 webkit-playsinline="true"

@@ -242,7 +242,7 @@ const AdminAttendanceLocation = () => {
     };
 
     loadGoogleMapsScript();
-  }, [data, showPhotoInfo]);
+  }, [data, showPhotoInfo, hidePhotoInfo]);
 
   const showAllMarkers = () => {
     if (window.__showAllMarkers) window.__showAllMarkers();
