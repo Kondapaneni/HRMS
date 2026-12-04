@@ -47,6 +47,8 @@ for(const file of backend){
 }
 const result={
   commit:execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+  buildVersion:JSON.parse(readFileSync(join(dist,'version.json'),'utf8')),
+  entryScripts:entries.map(k=>manifest[k].file).filter(f=>f.endsWith('.js')),
   node:process.version,
   initialJavaScript:sizes([...initial].filter(f=>f.endsWith('.js')).map(f=>join(dist,f))),
   totalJavaScript:sizes(files.filter(f=>f.endsWith('.js'))),

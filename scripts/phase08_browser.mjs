@@ -2,9 +2,16 @@
 import { pathToFileURL } from 'node:url';
 const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-const base='http://127.0.0.1:4173';
+const base=process.env.PHASE08_BASE_URL;
+assert(['http://127.0.0.1:4173','http://127.0.0.1:4174'].includes(base),'Expected isolated preview URL');
+const build=JSON.parse(readFileSync(process.env.PHASE08_BUILD_JSON,'utf8'));
+const version=await (await fetch(base+'/version.json',{cache:'no-store'})).json();
+assert.deepEqual(version,build.buildVersion,'Wrong preview server/build identity');
+assert(build.commit.startsWith(version.commit),'Preview commit does not match measured checkout');
+const expectedEntries=build.entryScripts.map(p=>'/'+p);
+assert(expectedEntries.length>0,'No entry scripts');
 const result=[];
 const profile=role=>({id:'10000000-0000-4000-8000-000000000001',email:'phase08@example.invalid',role,forcePasswordChange:false,firstName:'Phase08',lastName:'Fixture',employeeId:'CI-1',featureAccess:{},isActive:true});
 const browser=await chromium.launch();
@@ -37,17 +44,19 @@ async function run(role,path){
     // Allow initial route module and API response processing to settle.
     await page.waitForTimeout(500);
     const resources=await page.evaluate(()=>performance.getEntriesByType('resource').filter(x=>new URL(x.name).origin===location.origin&&new URL(x.name).pathname.endsWith('.js')).map(x=>({name:new URL(x.name).pathname,encodedBodySize:x.encodedBodySize,decodedBodySize:x.decodedBodySize,transferSize:x.transferSize})));
-    const entry={role,path,readyMs,routeReadyMs,initialApiRequests:{...calls},scriptResources:resources,scriptDecodedBytes:resources.reduce((n,x)=>n+x.decodedBodySize,0),scriptEncodedBytes:resources.reduce((n,x)=>n+x.encodedBodySize,0)};
+    assert(expectedEntries.every(name=>resources.some(r=>r.name===name)),'Browser did not request expected build entry');
+    const entry={role,path,servedCommit:version.commit,readyMs,routeReadyMs,initialApiRequests:{...calls},scriptResources:resources,scriptDecodedBytes:resources.reduce((n,x)=>n+x.decodedBodySize,0),scriptEncodedBytes:resources.reduce((n,x)=>n+x.encodedBodySize,0)};
     if(role==='employee'){
       const before=calls['employee/profile']||0;
       // AppShell navigation is a real SPA link, not a new document.
       const payroll=page.locator('[data-app-shell] a[href="/employee/payroll"]:visible').first();
       const profileLink=page.locator('[data-app-shell] a[href="/employee/profile"]:visible').first();
-      if(await payroll.count()&&await profileLink.count()){
+      assert(await payroll.count()&&await profileLink.count(),'Profile revisit links missing');
+      {
         await payroll.click();await page.waitForURL('**/employee/payroll');await page.getByText('Payroll & salary records',{exact:true}).waitFor({state:'visible',timeout:15000});await page.waitForTimeout(500);
         await profileLink.click();await page.waitForURL('**/employee/profile');await page.waitForFunction(()=>document.querySelector('#main-scroll-container')?.textContent.includes('Phase08'));await page.waitForTimeout(500);
         entry.profileReturnRequests=(calls['employee/profile']||0)-before;
-      }else entry.profileReturnRequests=null;
+      }
     }
     if(role==='admin'){
       const before=calls['admin/recruitment/pending-documents-count']||0;

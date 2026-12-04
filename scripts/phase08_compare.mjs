@@ -5,6 +5,11 @@ const dir=process.argv[2]||'phase08-results';
 const load=name=>JSON.parse(readFileSync(join(dir,name),'utf8'));
 const before=load('before-build.json'),after=load('after-build.json');
 const b=load('before-browser.json'),a=load('after-browser.json');
+assert.notEqual(before.commit,after.commit,'Before and after must differ');
+for(const [rows,build] of [[b,before],[a,after]]){
+  assert(rows.every(r=>r.servedCommit===build.buildVersion.commit&&build.commit.startsWith(r.servedCommit)),'Browser measurements must match the built commit');
+  assert(rows.every(r=>build.entryScripts.every(p=>r.scriptResources.some(s=>s.name==='/'+p))),'Browser measurements must contain correct entry scripts');
+}
 const median=values=>{assert(values.length>0&&values.every(Number.isFinite),'Missing sample');return [...values].sort((x,y)=>x-y)[Math.floor(values.length/2)];};
 const metrics={};
 function compare(key,oldValue,newValue){assert(Number.isFinite(oldValue)&&Number.isFinite(newValue),key+' unavailable');metrics[key]={before:oldValue,after:newValue,reductionPct:oldValue?Math.round((1-newValue/oldValue)*10000)/100:null};}
