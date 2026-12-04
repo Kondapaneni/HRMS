@@ -38,7 +38,8 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
 
     try {
         $sql = "
-            SELECT tv.id, tv.title, tv.video_url, tv.created_by, tv.assigned_employee_ids, tv.created_at, tv.updated_at, u.\"firstName\", u.\"lastName\" 
+            SELECT tv.id, tv.title, tv.video_url, tv.created_by, tv.assigned_employee_ids, tv.created_at, "
+                . "tv.updated_at, u.\"firstName\", u.\"lastName\" 
             FROM training_videos tv
             LEFT JOIN users u ON tv.created_by = u.id
             {$where}
@@ -66,7 +67,9 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
         $stats = array_map(
             'intval',
             $conn->query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE ({$assignment}) > 0) AS \"assignedCourses\",
-            (SELECT COUNT(DISTINCT enrolled.value) FROM training_videos v CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(v.assigned_employee_ids)='array' THEN v.assigned_employee_ids ELSE '[]'::jsonb END) enrolled(value)) AS \"enrolledStaff\"
+            (SELECT COUNT(DISTINCT enrolled.value) FROM training_videos v CROSS JOIN LATERAL "
+                . "jsonb_array_elements_text(CASE WHEN jsonb_typeof(v.assigned_employee_ids)='array' THEN "
+                . "v.assigned_employee_ids ELSE '[]'::jsonb END) enrolled(value)) AS \"enrolledStaff\"
             FROM training_videos tv")->fetch(PDO::FETCH_ASSOC)
         );
 

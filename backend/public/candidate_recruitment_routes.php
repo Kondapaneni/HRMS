@@ -447,7 +447,11 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
         }
         $actor = $request->getAttribute('user');
         $stmt = $conn->prepare(
-            "SELECT id, title, department, location, type, status, description, experience, salary_min, salary_max, vacancy, skills, qualification, deadline, description_pdf_url, created_at, updated_at, (SELECT a.status FROM applications a WHERE a.job_id=jobs.id AND a.candidate_id=? ORDER BY a.applied_date DESC,a.id DESC LIMIT 1) AS application_status FROM jobs {$where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+            "SELECT id, title, department, location, type, status, description, experience, salary_min, "
+                . "salary_max, vacancy, skills, qualification, deadline, description_pdf_url, created_at, "
+                . "updated_at, (SELECT a.status FROM applications a WHERE a.job_id=jobs.id AND "
+                . "a.candidate_id=? ORDER BY a.applied_date DESC,a.id DESC LIMIT 1) AS application_status FROM "
+                . "jobs {$where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
         );
         $paramIndex = 1;
         $stmt->bindValue($paramIndex++, $actor->id);
@@ -533,7 +537,8 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
         if (!empty($appIds)) {
             $inPlaceholders = implode(',', array_fill(0, count($appIds), '?'));
             $stmtTimeline = $conn->prepare(
-                "SELECT id, application_id, status_change, notes, created_at FROM application_timeline WHERE application_id IN ($inPlaceholders) ORDER BY created_at DESC"
+                "SELECT id, application_id, status_change, notes, created_at FROM application_timeline WHERE "
+                    . "application_id IN ($inPlaceholders) ORDER BY created_at DESC"
             );
             $stmtTimeline->execute($appIds);
             while ($row = $stmtTimeline->fetch(PDO::FETCH_ASSOC)) {

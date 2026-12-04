@@ -122,7 +122,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                 $holder = trim(($as['firstName'] ?? '') . ' ' . ($as['lastName'] ?? ''));
                 $assignedText = !empty($holder) ? "Assigned to **{$holder}**" : "Available";
                 $res .=
-                    "* **{$as['name']}** ({$as['category']}) - S/N: `{$as['serial_number']}` | Status: {$as['status']} | {$assignedText}\n";
+                    "* **{$as['name']}** ({$as['category']}) - S/N: `{$as['serial_number']}` | Status: "
+                        . "{$as['status']} | {$assignedText}\n";
             }
         }
         return $res;
@@ -150,7 +151,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                 }
                 $statusFormatted = ucfirst($lv['status'] ?: 'Pending');
                 $res .=
-                    "* **{$applicant}** (`{$lv['employeeId']}`) - {$lv['leaveType']} ({$lv['days']} day(s) from {$lv['startDate']} to {$lv['endDate']}) | Status: **{$statusFormatted}**\n";
+                    "* **{$applicant}** (`{$lv['employeeId']}`) - {$lv['leaveType']} ({$lv['days']} day(s) "
+                        . "from {$lv['startDate']} to {$lv['endDate']}) | Status: **{$statusFormatted}**\n";
             }
         }
         return $res;
@@ -293,7 +295,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             $res .= "\n**Available Assessments:**\n";
             foreach (array_slice($assessments, 0, 4) as $ass) {
                 $res .=
-                    "* **{$ass['title']}** ({$ass['department']}) - {$ass['questions_count']} questions | {$ass['duration_minutes']} min\n";
+                    "* **{$ass['title']}** ({$ass['department']}) - {$ass['questions_count']} questions | "
+                        . "{$ass['duration_minutes']} min\n";
             }
         }
         if (!empty($trainingVideos)) {
@@ -373,7 +376,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                     $rName = trim(($r['firstName'] ?? '') . ' ' . ($r['lastName'] ?? ''));
                     $rBranch = !empty($r['branchName']) ? $r['branchName'] : ($r['branch'] ?: 'Corporate Office');
                     $res .=
-                        "* **{$rName}** (`{$r['employeeId']}`) - {$r['position']} | Dept: {$r['department']} | Branch: {$rBranch}\n";
+                        "* **{$rName}** (`{$r['employeeId']}`) - {$r['position']} | Dept: {$r['department']} | "
+                            . "Branch: {$rBranch}\n";
                 }
                 return $res;
             } else {
@@ -615,7 +619,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                 foreach ($empLeaves as $el) {
                     $st = ucfirst($el['status'] ?: 'Pending');
                     $res .=
-                        "* **{$el['leaveType']}** ({$el['days']} day(s) from {$el['startDate']} to {$el['endDate']}) - Status: **{$st}**\n";
+                        "* **{$el['leaveType']}** ({$el['days']} day(s) from {$el['startDate']} to "
+                            . "{$el['endDate']}) - Status: **{$st}**\n";
                 }
             } else {
                 $res .= "* **Status**: No recent leave applications found for this employee.\n";
@@ -673,7 +678,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                 $eBranch = !empty($emp['branchName']) ? $emp['branchName'] : ($emp['branch'] ?: 'Corporate Office');
                 $eStatus = ucfirst($emp['status'] ?: 'Active');
                 $res .=
-                    "* **{$eName}** (`{$emp['employeeId']}`) - {$emp['position']} | Branch: {$eBranch} | Status: {$eStatus}\n";
+                    "* **{$eName}** (`{$emp['employeeId']}`) - {$emp['position']} | Branch: {$eBranch} | "
+                        . "Status: {$eStatus}\n";
             }
             return $res;
         }
@@ -698,7 +704,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                 $eName = trim(($emp['firstName'] ?? '') . ' ' . ($emp['lastName'] ?? ''));
                 $eStatus = ucfirst($emp['status'] ?: 'Active');
                 $res .=
-                    "* **{$eName}** (`{$emp['employeeId']}`) - {$emp['position']} | Dept: {$emp['department']} | Status: {$eStatus}\n";
+                    "* **{$eName}** (`{$emp['employeeId']}`) - {$emp['position']} | Dept: {$emp['department']} "
+                        . "| Status: {$eStatus}\n";
             }
             return $res;
         }
@@ -741,7 +748,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             $branch = !empty($emp['branchName']) ? $emp['branchName'] : ($emp['branch'] ?: 'Corporate Office');
             $status = ucfirst($emp['status'] ?: 'Active');
             $res .=
-                "* **{$fullName}** (`{$emp['employeeId']}`) - {$emp['position']} | **{$emp['department']}** | {$branch} | Status: {$status}\n";
+                "* **{$fullName}** (`{$emp['employeeId']}`) - {$emp['position']} | **{$emp['department']}** | "
+                    . "{$branch} | Status: {$status}\n";
         }
         return $res;
     }
@@ -771,7 +779,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             $fName = trim(($f['firstName'] ?? '') . ' ' . ($f['lastName'] ?? ''));
             $fBranch = !empty($f['branchName']) ? $f['branchName'] : ($f['branch'] ?: 'Corporate Office');
             $res .=
-                "* **{$fName}** (`{$f['employeeId']}`) - {$f['position']} | Dept: {$f['department']} | Branch: {$fBranch} | Status: " . ucfirst($f['status'] ?: 'Active') . "\n";
+                "* **{$fName}** (`{$f['employeeId']}`) - {$f['position']} | Dept: {$f['department']} | Branch: "
+                    . "{$fBranch} | Status: " . ucfirst($f['status'] ?: 'Active') . "\n";
         }
         return $res;
     }

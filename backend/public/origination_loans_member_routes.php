@@ -196,7 +196,8 @@ $app->get('/api/members/{phone}', function (Request $request, Response $response
         if (!empty($leadIds)) {
             $placeholders = implode(',', array_fill(0, count($leadIds), '?'));
             $appStmt = $conn->prepare("
-                SELECT id, application_id, lead_id, loan_type, status, form_data, branch, signatures, created_at, updated_at
+                SELECT id, application_id, lead_id, loan_type, status, form_data, branch, signatures, "
+                    . "created_at, updated_at
                 FROM public.loan_applications
                 WHERE lead_id IN ($placeholders) AND (created_by=? OR ?='admin')
                 ORDER BY created_at DESC

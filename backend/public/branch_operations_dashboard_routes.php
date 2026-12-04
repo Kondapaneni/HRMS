@@ -114,28 +114,48 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         // Define the target leads table expression based on pipeline
         if ($selectedPipeline === 'sales') {
             $leadsTable =
-                "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter)";
+                "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, "
+                    . "created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE "
+                    . "branch = :branch $empFilter)";
         } elseif ($selectedPipeline === 'loans') {
             $leadsTable =
-                "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
+                "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as "
+                    . "is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
         } else {
             $leadsTable = "(
-                SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
+                SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as "
+                    . "is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
                 UNION ALL
-                SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter
+                SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, "
+                    . "created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE "
+                    . "branch = :branch $empFilter
             )";
         }
 
         // One scoped scan replaces four independent count queries.
         $stmt = $conn->prepare("
-            SELECT COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')) AS total_leads_month,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month')) AS total_leads_last_month,
-                    COUNT(*) FILTER (WHERE (status IN ('New','Active','In Progress','Follow Up','Contacted') OR (is_sale AND status IN ('Proposal Sent','Negotiation')))) AS active_opportunities,
+            SELECT COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                . "date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')) AS total_leads_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "(date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 "
+                        . "month')) AS total_leads_last_month,
+                    COUNT(*) FILTER (WHERE (status IN ('New','Active','In Progress','Follow Up','Contacted') "
+                        . "OR (is_sale AND status IN ('Proposal Sent','Negotiation')))) AS active_opportunities,
                     COUNT(*) FILTER (WHERE (status='Converted' OR (is_sale AND status='Won'))) AS converted_leads,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND ((status IN ('New','Active','In Progress','Follow Up','Contacted') OR (is_sale AND status IN ('Proposal Sent','Negotiation'))))) AS active_this_month,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month') AND ((status IN ('New','Active','In Progress','Follow Up','Contacted') OR (is_sale AND status IN ('Proposal Sent','Negotiation'))))) AS active_last_month,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND ((status='Converted' OR (is_sale AND status='Won')))) AS converted_this_month,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month') AND ((status='Converted' OR (is_sale AND status='Won')))) AS converted_last_month
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND ((status IN "
+                        . "('New','Active','In Progress','Follow Up','Contacted') OR (is_sale AND status IN "
+                        . "('Proposal Sent','Negotiation'))))) AS active_this_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "(date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 "
+                        . "month') AND ((status IN ('New','Active','In Progress','Follow Up','Contacted') OR "
+                        . "(is_sale AND status IN ('Proposal Sent','Negotiation'))))) AS active_last_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND "
+                        . "((status='Converted' OR (is_sale AND status='Won')))) AS converted_this_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "(date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 "
+                        . "month') AND ((status='Converted' OR (is_sale AND status='Won')))) AS converted_last_month
              FROM $leadsTable l
         ");
         $stmt->execute($params);
@@ -145,12 +165,15 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         // 4. Daily Trends (Last 7 Days)
         $stmt = $conn->prepare("
             WITH last_7_days AS (
-                SELECT generate_series((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '6 days', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date, '1 day'::interval)::date AS d
+                SELECT generate_series((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '6 "
+                    . "days', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date, '1 day'::interval)::date AS d
             )
             SELECT
                 to_char(d, 'Dy') as name,
-                COALESCE(SUM(CASE WHEN NOT (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 ELSE 0 END), 0) as leads,
-                COALESCE(SUM(CASE WHEN (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 ELSE 0 END), 0) as converted
+                COALESCE(SUM(CASE WHEN NOT (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 "
+                    . "ELSE 0 END), 0) as leads,
+                COALESCE(SUM(CASE WHEN (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 "
+                    . "ELSE 0 END), 0) as converted
             FROM last_7_days
             LEFT JOIN $leadsTable l ON date(l.created_at AT TIME ZONE 'Asia/Kolkata') = d
             GROUP BY d
@@ -162,12 +185,16 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         // 5. Monthly Trends (Last 6 Months)
         $stmt = $conn->prepare("
             WITH last_6_months AS (
-                SELECT generate_series(date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date) - INTERVAL '5 months', date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date), '1 month'::interval)::date AS m
+                SELECT generate_series(date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE "
+                    . "'Asia/Kolkata')::date) - INTERVAL '5 months', date_trunc('month', (CURRENT_TIMESTAMP AT "
+                    . "TIME ZONE 'Asia/Kolkata')::date), '1 month'::interval)::date AS m
             )
             SELECT
                 to_char(m, 'Mon') as name,
-                COALESCE(SUM(CASE WHEN NOT (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 ELSE 0 END), 0) as leads,
-                COALESCE(SUM(CASE WHEN (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 ELSE 0 END), 0) as converted
+                COALESCE(SUM(CASE WHEN NOT (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 "
+                    . "ELSE 0 END), 0) as leads,
+                COALESCE(SUM(CASE WHEN (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 "
+                    . "ELSE 0 END), 0) as converted
             FROM last_6_months
             LEFT JOIN $leadsTable l ON date_trunc('month', l.created_at AT TIME ZONE 'Asia/Kolkata') = m
             GROUP BY m
@@ -389,15 +416,21 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         // Base leads tables based on pipeline
         if ($selectedPipeline === 'sales') {
             $leadsTable =
-                "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter)";
+                "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, "
+                    . "created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE "
+                    . "branch = :branch $empFilter)";
         } elseif ($selectedPipeline === 'loans') {
             $leadsTable =
-                "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
+                "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as "
+                    . "is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
         } else {
             $leadsTable = "(
-                SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
+                SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as "
+                    . "is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
                 UNION ALL
-                SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter
+                SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, "
+                    . "created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE "
+                    . "branch = :branch $empFilter
             )";
         }
 
@@ -408,7 +441,8 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
                 COALESCE(SUM(CASE WHEN is_sale = false THEN 1 ELSE 0 END), 0) as count_loans,
                 COALESCE(SUM(CASE WHEN is_sale = true THEN 1 ELSE 0 END), 0) as count_sales,
                 COALESCE(SUM(CASE WHEN status = 'New' THEN 1 ELSE 0 END), 0) as count_new,
-                COALESCE(SUM(CASE WHEN status IN ('Follow Up', 'Contacted', 'Active', 'In Progress') THEN 1 ELSE 0 END), 0) as count_follow_up,
+                COALESCE(SUM(CASE WHEN status IN ('Follow Up', 'Contacted', 'Active', 'In Progress') THEN 1 "
+                    . "ELSE 0 END), 0) as count_follow_up,
                 COALESCE(SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) as count_converted,
                 COALESCE(SUM(CASE WHEN status = 'Not Interested' THEN 1 ELSE 0 END), 0) as count_not_interested
             FROM $leadsTable l
@@ -460,7 +494,8 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         if ($paged) {
             [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams, 25);
             $totalStmt = $conn->prepare(
-                "SELECT COUNT(*) FROM $leadsTable l LEFT JOIN public.employee e ON l.created_by=e.\"userId\" $extraWhere"
+                "SELECT COUNT(*) FROM $leadsTable l LEFT JOIN public.employee e ON l.created_by=e.\"userId\" "
+                    . "$extraWhere"
             );
             $totalStmt->execute($queryParamsList);
             $total = (int)$totalStmt->fetchColumn();

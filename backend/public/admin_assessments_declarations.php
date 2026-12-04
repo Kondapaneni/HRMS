@@ -34,7 +34,8 @@ function queueAssessmentAssignedEmail($conn, $assessmentId, $employeeIds)
 
         $placeholders = implode(',', array_fill(0, count($employeeIds), '?'));
         $stmtUsers = $conn->prepare(
-            "SELECT id, \"firstName\", \"lastName\", email FROM users WHERE id IN ($placeholders) AND email IS NOT NULL AND email != ''"
+            "SELECT id, \"firstName\", \"lastName\", email FROM users WHERE id IN ($placeholders) AND email IS "
+                . "NOT NULL AND email != ''"
         );
         $stmtUsers->execute(array_values($employeeIds));
         $users = $stmtUsers->fetchAll(PDO::FETCH_ASSOC);

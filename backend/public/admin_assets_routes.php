@@ -77,7 +77,8 @@ $app->get('/api/admin/assets', function (Request $request, Response $response, $
         $query = "
             SELECT 
                 a.id, a.name, a.category, a.serial_number, a.status, a.assigned_to, a.created_at,
-                e.\"userId\" as employee_id, e.\"firstName\" as employee_first_name, e.\"lastName\" as employee_last_name, e.\"employeeId\" as employee_ref, e.\"department\" as employee_department
+                e.\"userId\" as employee_id, e.\"firstName\" as employee_first_name, e.\"lastName\" as "
+                    . "employee_last_name, e.\"employeeId\" as employee_ref, e.\"department\" as employee_department
             FROM assets a
             LEFT JOIN employee e ON a.assigned_to = e.id
             {$whereClause}
