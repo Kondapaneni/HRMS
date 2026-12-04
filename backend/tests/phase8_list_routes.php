@@ -159,8 +159,10 @@ try{
     check($dashboard['stats']['converted_leads']===32&&$dashboard['recentApplications']===[],'sales-only branch dashboard scope');
     $dashboard=getRoute('/api/leads/dashboard',[],$admin);
     check($dashboard['stats']['converted_leads']===33&&count($dashboard['dailyData'])===7,'loan dashboard counts and daily range');
+    check(count($dashboard['recentLeads'])===5,'loan dashboard returns only five recent owner leads');
     $dashboard=getRoute('/api/sales/dashboard',[],$admin);
     check($dashboard['stats']['converted_leads']===32&&count($dashboard['monthlyData'])===6,'sales dashboard counts and monthly range');
+    check(count($dashboard['recentLeads'])===5,'sales dashboard returns only five recent owner leads');
     $catalogue=[];
     for($i=1;$i<=63;$i++)$catalogue[]=['id'=>(string)$i,'status'=>$i%2?'Created':'Under Review','applicant_name'=>'Prospect '.$i,'loan_type'=>'Personal Loan','created_at'=>sprintf('2026-01-%02d',1+$i%28),'is_new'=>$i%3===0,'received_at'=>sprintf('2026-02-%02d',1+$i%28)];
     $p=\App\Utils\LoanApplicationPage::select($catalogue,['limit'=>25,'offset'=>50]);

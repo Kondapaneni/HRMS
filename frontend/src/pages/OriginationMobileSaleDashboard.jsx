@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { 
   Users, 
   TrendingUp, 
@@ -27,11 +26,10 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { useAuth } from '../contexts/AuthContext';
-import { getSalesDashboardData, getSalesLeads } from '../services/salesServices';
 import PageLoader from '../components/PageLoader';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 
-const OriginationMobileSaleDashboard = () => {
+const OriginationMobileSaleDashboard = ({ dashboardData, isDashboardLoading }) => {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -49,18 +47,8 @@ const OriginationMobileSaleDashboard = () => {
     return 'Good Evening';
   };
 
-  // Fetch dashboard metrics
-  const { data: dashboardData, isLoading: isDashboardLoading } = useQuery({
-    queryKey: ['salesDashboard'],
-    queryFn: getSalesDashboardData
-  });
-
-  const { data: leadsResponse, isLoading: leadsLoading } = useQuery({
-    queryKey: ['sales', 'leads', 'recent'],
-    queryFn: () => getSalesLeads()
-  });
-
-  const recentLeads = (leadsResponse?.leads || []).slice(0, 5);
+  const recentLeads = (dashboardData?.recentLeads || []).slice(0, 5);
+  const leadsLoading = isDashboardLoading;
 
   const stats = dashboardData?.stats || {
     total_leads_month: 0,

@@ -128,7 +128,7 @@ const BranchOperationsDashboard = () => {
     <>
       {/* Mobile Screen View */}
       <div className="md:hidden">
-        <BranchOperationsMobileDashboard />
+        <BranchOperationsMobileDashboard data={data} isLoading={isLoading} selectedPipeline={selectedPipeline} setSelectedPipeline={setSelectedPipeline} selectedEmployee={selectedEmployee} setSelectedEmployee={setSelectedEmployee} filteredCreators={filteredCreators} />
       </div>
 
       {/* Desktop Screen View */}
