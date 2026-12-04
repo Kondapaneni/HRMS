@@ -1,4 +1,4 @@
-import { formatBusinessDate, formatCalendarMonth, formatCalendarMonthYear, businessDateKey } from '../utils/calendarDates.js';
+import { formatBusinessDate, formatCalendarMonth, formatCalendarMonthYear, businessDateKey, calendarDateKey } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
@@ -198,19 +198,19 @@ const AdminEmployeeView = () => {
       }
     }
 
-    if (joinDate) {
-      const join = new Date(joinDate);
-      const now = new Date();
+    if (calendarDateKey(joinDate)) {
+      const join = new Date(calendarDateKey(joinDate) + 'T00:00:00Z');
+      const now = new Date(businessDateKey() + 'T00:00:00Z');
       let yearsCompleted = 0;
       while (true) {
         yearsCompleted++;
         const anniversaryDate = new Date(join);
-        anniversaryDate.setFullYear(join.getFullYear() + yearsCompleted);
+        anniversaryDate.setUTCFullYear(join.getUTCFullYear() + yearsCompleted);
 
         if (anniversaryDate > now) break;
 
         if (status?.toLowerCase() !== 'active' && employee.employmentStatusDate) {
-          const exitDate = new Date(employee.employmentStatusDate);
+          const exitDate = new Date(calendarDateKey(employee.employmentStatusDate) + 'T00:00:00Z');
           if (anniversaryDate > exitDate) break;
         }
 

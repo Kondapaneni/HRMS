@@ -1,4 +1,4 @@
-import { formatBusinessDate } from '../utils/calendarDates.js';
+import { formatBusinessDate, calendarDateKey, businessDateKey } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
@@ -166,14 +166,14 @@ const EmployeeMobileProfile = () => {
       }
     }
 
-    if (joinDate) {
-      const join = new Date(joinDate);
-      const now = new Date();
+    if (calendarDateKey(joinDate)) {
+      const join = new Date(calendarDateKey(joinDate) + 'T00:00:00Z');
+      const now = new Date(businessDateKey() + 'T00:00:00Z');
       let yearsCompleted = 0;
       while (true) {
         yearsCompleted++;
         const anniversaryDate = new Date(join);
-        anniversaryDate.setFullYear(join.getFullYear() + yearsCompleted);
+        anniversaryDate.setUTCFullYear(join.getUTCFullYear() + yearsCompleted);
         if (anniversaryDate > now) break;
         const title = `${yearsCompleted}${yearsCompleted === 1 ? 'st' : yearsCompleted === 2 ? 'nd' : yearsCompleted === 3 ? 'rd' : 'th'} Work Anniversary`;
         if (!history.some(e => e.title === title)) {

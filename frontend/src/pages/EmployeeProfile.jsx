@@ -1,4 +1,4 @@
-import { formatBusinessDate } from '../utils/calendarDates.js';
+import { formatBusinessDate, calendarDateKey, businessDateKey } from '../utils/calendarDates.js';
 import { useState } from 'react';
 
 
@@ -102,21 +102,21 @@ const EmployeeProfile = () => {
       }
     }
 
-    if (joinDate) {
-      const join = new Date(joinDate);
-      const now = new Date();
+    if (calendarDateKey(joinDate)) {
+      const join = new Date(calendarDateKey(joinDate) + 'T00:00:00Z');
+      const now = new Date(businessDateKey() + 'T00:00:00Z');
       let yearsCompleted = 0;
       while (true) {
         yearsCompleted++;
         const anniversaryDate = new Date(join);
-        anniversaryDate.setFullYear(join.getFullYear() + yearsCompleted);
+        anniversaryDate.setUTCFullYear(join.getUTCFullYear() + yearsCompleted);
         
         if (anniversaryDate > now) {
            break;
         }
         
         if (profileData?.status?.toLowerCase() !== 'active' && profileData?.employmentStatusDate) {
-           const exitDate = new Date(profileData.employmentStatusDate);
+           const exitDate = new Date(calendarDateKey(profileData.employmentStatusDate) + 'T00:00:00Z');
            if (anniversaryDate > exitDate) {
                break;
            }
