@@ -73,15 +73,17 @@ final class PayrollCalculator
         $hra = round($adjustedSalary * ($config['hra_percentage'] / 100), 2);
         $medical = round($adjustedSalary - ($basicSalary + $hra + $conveyance), 2);
 
-        $pfAmount = (int)round($basicSalary * $config['pf_percentage']);
+        $pfAmount = (int) round($basicSalary * $config['pf_percentage']);
         $professionalTax = ($salary <= 20000.0) ? 150 : 200;
 
-        $employeeEsi = ($salary <= $config['esi_threshold']) ? (int)round($adjustedSalary * $config['employee_esi_percentage']) : 0;
-        $employerEsi = ($salary <= $config['esi_threshold']) ? (int)ceil($adjustedSalary * $config['employer_esi_percentage']) : 0;
+        $employeeEsi = ($salary <= $config['esi_threshold'])
+            ? (int) round($adjustedSalary * $config['employee_esi_percentage']) : 0;
+        $employerEsi = ($salary <= $config['esi_threshold'])
+            ? (int) ceil($adjustedSalary * $config['employer_esi_percentage']) : 0;
         $totalEsi = $employeeEsi + $employerEsi;
 
         $totalDeductions = $pfAmount + $totalEsi + $professionalTax;
-        $netSalary = (int)floor(max(0, $adjustedSalary - $totalDeductions));
+        $netSalary = (int) floor(max(0, $adjustedSalary - $totalDeductions));
 
         $earnings = [
             ['label' => 'Basic Salary', 'value' => $basicSalary],
@@ -106,7 +108,8 @@ final class PayrollCalculator
             'totalWorkingDays' => $totalWorkingDays,
             'lossOfPayDays' => $lossOfPayDays,
             'daysPayable' => $payableDays,
-            'dateOfBirth' => !empty($employee['dateOfBirth']) ? date('d M Y', strtotime($employee['dateOfBirth'])) : 'N/A',
+            'dateOfBirth' => !empty($employee['dateOfBirth'])
+                ? date('d M Y', strtotime($employee['dateOfBirth'])) : 'N/A',
             'panNumber' => !empty($employee['panNumber']) ? $employee['panNumber'] : 'N/A',
             'location' => !empty($employee['branch_name']) ? $employee['branch_name'] : 'N/A',
             'paymentMode' => 'Bank Transfer'

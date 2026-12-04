@@ -322,13 +322,13 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
             if (!empty($unpaidLeavesByEmp[$employeeId])) {
                 foreach ($unpaidLeavesByEmp[$employeeId] as $l) {
                     if ($l['startDate'] <= $monthEnd && $l['endDate'] >= $effectiveStartDate) {
-                        $unpaidLeaveDays += (int)$l['days'];
+                        $unpaidLeaveDays += (float)$l['days'];
                     }
                 }
             }
 
             [$earnings, $deductions, $details, $netSalary] = PayrollCalculator::calculate(
-                $employee, $actualPayableDays, $totalWorkingDays, $unpaidLeaveDays, $missingDays
+                $employee, $actualPayableDays, $totalWorkingDays, (int)$unpaidLeaveDays, $missingDays
             );
 
             // Execute Insert using pre-prepared statement

@@ -1,5 +1,5 @@
 {
-    "name": "acme/hrms-backend",
+    "name": "karyahr/backend",
     "description": "KaryaHR PHP Backend",
     "type": "project",
     "require": {
