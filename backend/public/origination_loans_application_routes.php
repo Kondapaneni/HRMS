@@ -292,6 +292,18 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
             $userRole = $user['role'] ?? 'employee';
         }
 
+        $queryParams=$request->getQueryParams();
+        $page=null;
+        $bindings=[$userId,$userRole];
+        $restriction='';
+        if(array_key_exists('limit',$queryParams)){
+            $meta=$conn->prepare("SELECT id,application_id,lead_id,status,created_at,updated_at,COALESCE(NULLIF(loan_type,''),form_data->>'loan_type','Personal Loan') AS loan_type,COALESCE(NULLIF(form_data->>'applicant_name',''),form_data->>'name','') AS applicant_name,COALESCE(NULLIF(form_data->>'phone_number',''),form_data->>'phone','') AS phone_number FROM public.loan_applications WHERE created_by=? OR ?='admin'");
+            $meta->execute($bindings);
+            $page=\App\Utils\LoanApplicationPage::select($meta->fetchAll(PDO::FETCH_ASSOC),$queryParams);
+            if(!$page['ids'])return LoanFiles::jsonResponse($response,200,['success'=>true,'applications'=>[]]+\App\Utils\LoanApplicationPage::publicResult($page));
+            $restriction=' AND la.id IN ('.implode(',',array_fill(0,count($page['ids']),'?')).')';
+            $bindings=array_merge($bindings,$page['ids']);
+        }
         $stmt = $conn->prepare('
             SELECT 
                 la.id, 
@@ -307,11 +319,11 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
                 la.updated_at
             FROM public.loan_applications la
             LEFT JOIN public.branches b ON b.id = CASE WHEN pg_input_is_valid(la.branch, \'uuid\') THEN CAST(la.branch AS uuid) END
-            WHERE la.created_by = ? OR ? = \'admin\'
-            ORDER BY la.created_at DESC
+            WHERE (la.created_by = ? OR ? = \'admin\')'.$restriction.'
+            ORDER BY la.created_at DESC,la.id DESC
         ');
 
-        $stmt->execute([$userId, $userRole]);
+        $stmt->execute($bindings);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         // OPTIMIZATION: fetch documents for every row in one query instead of
@@ -390,11 +402,12 @@ $app->get('/api/loans/applications', function (Request $request, Response $respo
             $row['audit_logs'] = $auditLogs;
         }
         unset($row);
+        if($page!==null)$rows=\App\Utils\LoanApplicationPage::order($rows,$page['ids']);
 
         $response->getBody()->write(json_encode([
             'success' => true,
             'applications' => $rows
-        ]));
+        ] + ($page!==null?\App\Utils\LoanApplicationPage::publicResult($page):[])));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\Exception $e) {

@@ -244,3 +244,11 @@ export const getLoanMembersPage = async ({queryKey,signal}) => {
   const response = await api.get('/members',{params:{search:queryKey[3],limit:25,offset:(queryKey[4]-1)*25},signal});
   return response.data;
 };
+
+// Page directory requests are separate from the legacy detail/selection list contract.
+export const getLoanApplicationsPage = async ({queryKey,signal}) => {
+  const [portal,,,page,limit,search,status,loan_type,sort]=queryKey;
+  const url=portal==='branchOperations'?'/branch-operations/applications':'/loans/applications';
+  const response=await api.get(url,{params:{limit,offset:(page-1)*limit,search,status,loan_type,sort},signal});
+  return response.data;
+};

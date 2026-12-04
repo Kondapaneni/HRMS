@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
+import ListPagination from '../components/ui/ListPagination';
 import { 
   Search, 
   CheckCircle2, 
@@ -18,52 +18,11 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { getLoanApplications } from '../services/loanServices';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 
-const OriginationMobileLoanApplicationsList = () => {
-  const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [loanTypeFilter, setLoanTypeFilter] = useState('All');
-
-  const { data: response, isLoading, error } = useQuery({
-    queryKey: ['origination', 'applications', 'list'],
-    queryFn: getLoanApplications,
-  });
-
-  const applications = response?.applications || [];
-
-  const statusCounts = useMemo(() => {
-    const counts = { All: applications.length, Created: 0, 'Under Review': 0, Approved: 0, Draft: 0, Rejected: 0 };
-    applications.forEach((app) => {
-      if (counts[app.status] !== undefined) {
-        counts[app.status] += 1;
-      }
-    });
-    return counts;
-  }, [applications]);
-
-  const filteredApps = useMemo(() => {
-    return applications.filter((app) => {
-      const name = app.applicant_name || app.form_data?.applicant_name || '';
-      const phone = app.phone_number || app.form_data?.phone_number || '';
-      const appId = app.application_id || '';
-      const leadId = app.lead_id || '';
-      const appLoanType = app.loan_type || app.form_data?.loan_type || 'Personal Loan';
-
-      const matchesSearch = 
-        name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        phone.includes(searchTerm) ||
-        appId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        String(leadId).includes(searchTerm);
-
-      const matchesStatus = statusFilter === 'All' ? true : app.status === statusFilter;
-      const matchesLoanType = loanTypeFilter === 'All' ? true : appLoanType === loanTypeFilter;
-
-      return matchesSearch && matchesStatus && matchesLoanType;
-    });
-  }, [applications, searchTerm, statusFilter, loanTypeFilter]);
+const OriginationMobileLoanApplicationsList = ({searchTerm,setSearchTerm,statusFilter,setStatusFilter,loanTypeFilter,setLoanTypeFilter,statusCounts,filteredApps,isLoading,error,pagination}) => {
+  const navigate=useNavigate();
+  
 
   const formatDateSafe = (dateStr) => {
     if (!dateStr) return '—';
@@ -160,7 +119,7 @@ const OriginationMobileLoanApplicationsList = () => {
             </button>
           </div>
           <p className="text-xs font-medium text-[var(--muted)] mt-1">
-            {applications.length} Total Applications
+            {statusCounts.All} Total Applications
           </p>
         </div>
       </section>
@@ -189,7 +148,7 @@ const OriginationMobileLoanApplicationsList = () => {
                 onChange={(e) => setLoanTypeFilter(e.target.value)}
                 className="w-full bg-transparent text-xs font-semibold text-[var(--text)] appearance-none cursor-pointer outline-none pr-6"
               >
-                <option value="All">All Loan Types ({applications.length})</option>
+                <option value="All">All Loan Types ({statusCounts.All})</option>
                 <option value="Personal Loan">Personal Loans</option>
                 <option value="Business Loan">Business Loans</option>
               </select>
@@ -321,6 +280,7 @@ const OriginationMobileLoanApplicationsList = () => {
             })
           )}
         </div>
+        <ListPagination {...pagination} />
       </div>
 
     </div>

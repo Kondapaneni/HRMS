@@ -265,6 +265,27 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         }
 
+        $queryParams=$request->getQueryParams();
+        $page=null;
+        $bindings=[':branch'=>$userBranch];
+        $restriction='';
+        if(array_key_exists('limit',$queryParams)){
+            $meta=$conn->prepare("SELECT a.id,a.application_id,a.lead_id,a.status,a.created_at,a.updated_at,COALESCE(NULLIF(a.loan_type,''),a.form_data->>'loan_type','Personal Loan') AS loan_type,COALESCE(NULLIF(a.form_data->>'applicant_name',''),a.form_data->>'name','N/A') AS applicant_name,COALESCE(NULLIF(a.form_data->>'phone_number',''),a.form_data->>'phone','N/A') AS phone_number,jsonb_build_object('timeline',COALESCE(a.form_data->'timeline','[]'::jsonb)) AS form_data,a.signatures,r.last_seen_at FROM public.loan_applications a LEFT JOIN public.portal_item_reads r ON r.item_id::text=a.id::text AND r.user_id=? AND r.portal_key='branch_operations' AND r.item_type='loan_application' WHERE a.branch=?");
+            $meta->execute([$userId,$userBranch]);
+            $catalogue=[];
+            while($row=$meta->fetch(PDO::FETCH_ASSOC)){
+                if(!LoanFiles::hasTransferred($row))continue;
+                $row['received_at']=getBranchOperationsTransferTimestamp(LoanFiles::json($row['form_data'])['timeline']??[]);
+                $row['is_new']=isBranchOperationsTransferUnseen($row['received_at'],$row['last_seen_at']);
+                unset($row['form_data'],$row['signatures'],$row['last_seen_at']);
+                $catalogue[]=$row;
+            }
+            $page=\App\Utils\LoanApplicationPage::select($catalogue,$queryParams,true);
+            if(!$page['ids'])return LoanFiles::jsonResponse($response,200,['success'=>true,'branch'=>['id'=>$userBranch,'name'=>$userBranchName],'applications'=>[],'count'=>0]+\App\Utils\LoanApplicationPage::publicResult($page));
+            $holders=[];
+            foreach($page['ids'] as $i=>$id){$key=':page_id_'.$i;$holders[]=$key;$bindings[$key]=$id;}
+            $restriction=' AND a.id IN ('.implode(',',$holders).')';
+        }
         // Query all applications associated with this employee's branch
         $sql = '
             SELECT
@@ -282,12 +303,12 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
                 TRIM(CONCAT(e."firstName", \' \', e."lastName")) as creator_name
             FROM public.loan_applications a
             LEFT JOIN public.employee e ON a.created_by = e."userId"
-            WHERE a.branch = :branch
-            ORDER BY a.created_at DESC
+            WHERE a.branch = :branch'.$restriction.'
+            ORDER BY a.created_at DESC,a.id DESC
         ';
 
         $stmt = $conn->prepare($sql);
-        $stmt->execute([':branch' => $userBranch]);
+        $stmt->execute($bindings);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $applicationIds = array_values(array_filter(array_column($rows, 'id')));
@@ -361,6 +382,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             ];
         }
 
+        if($page!==null)$applications=\App\Utils\LoanApplicationPage::order($applications,$page['ids']);
         $response->getBody()->write(json_encode([
             'success' => true,
             'branch' => [
@@ -369,7 +391,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             ],
             'applications' => $applications,
             'count' => count($applications)
-        ]));
+        ] + ($page!==null?\App\Utils\LoanApplicationPage::publicResult($page):[])));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 
     } catch (\PDOException $e) {

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -28,7 +28,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { getBranchLoanApplications } from '../services/loanServices';
+import { getLoanApplicationsPage } from '../services/loanServices';
 import BranchOperationsMobileLoansApplicationsList from './BranchOperationsMobileLoansApplicationsList';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 import {
@@ -113,9 +113,12 @@ const BranchOperationsLoansApplicationsList = () => {
   const markAsSeen = useBranchOperationsApplicationReadState();
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [loanTypeFilter, setLoanTypeFilter] = useState('All');
-  const [sortBy, setSortBy] = useState('newest');
+  const [statusFilter, updateStatusFilter] = useState('All');
+  const setStatusFilter=value=>{updateStatusFilter(value);setPage(1);};
+  const [loanTypeFilter, updateLoanTypeFilter] = useState('All');
+  const setLoanTypeFilter=value=>{updateLoanTypeFilter(value);setPage(1);};
+  const [sortBy, updateSortBy] = useState('newest');
+  const setSortBy=value=>{updateSortBy(value);setPage(1);};
   const [page, setPage] = useState(1);
   const limit = 10;
 
@@ -131,105 +134,19 @@ const BranchOperationsLoansApplicationsList = () => {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const { data: response, isLoading, isFetching, error } = useQuery({
-    queryKey: ['branchOperations', 'applications', 'list'],
-    queryFn: getBranchLoanApplications,
-    staleTime: 2 * 60 * 1000,
+  const {data:response,isLoading,isFetching,error,refetch}=useQuery({
+    queryKey:['branchOperations','applications','list',page,limit,debouncedSearch,statusFilter,loanTypeFilter,sortBy],
+    queryFn:getLoanApplicationsPage,
+    staleTime:30_000,
   });
-
-  const branch = response?.branch || { name: 'Assigned Branch' };
-  const applications = response?.applications || [];
-
-  // Compute Metrics & Stats across all applications
-  const stats = useMemo(() => {
-    let approvedCount = 0;
-    let inReviewCount = 0;
-    let draftCount = 0;
-
-    applications.forEach((app) => {
-      const st = (app.status || '').toLowerCase();
-      if (st === 'approved') {
-        approvedCount += 1;
-      } else if (st === 'under review' || st === 'under_review' || st === 'created') {
-        inReviewCount += 1;
-      } else if (st === 'draft') {
-        draftCount += 1;
-      }
-    });
-
-    return {
-      totalCount: applications.length,
-      approvedCount,
-      inReviewCount,
-      draftCount,
-    };
-  }, [applications]);
-
-  // Filter and Sort applications
-  const filteredApps = useMemo(() => {
-    const filtered = applications.filter((app) => {
-      const name = app.applicant_name || app.form_data?.applicant_name || app.form_data?.name || '';
-      const phone = app.phone_number || app.form_data?.phone_number || app.form_data?.phone || '';
-      const appId = app.application_id || '';
-      const leadId = app.lead_id || '';
-      const appLoanType = app.loan_type || app.form_data?.loan_type || 'Personal Loan';
-      const status = app.status || 'Draft';
-
-      const matchesSearch = 
-        name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-        phone.includes(debouncedSearch) ||
-        appId.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-        String(leadId).includes(debouncedSearch) ||
-        appLoanType.toLowerCase().includes(debouncedSearch.toLowerCase());
-
-      const matchesStatus = 
-        statusFilter === 'All' 
-          ? true 
-          : statusFilter === 'New'
-          ? isNewBranchOperationsApplication(app)
-          : statusFilter === 'Under Review'
-          ? (status === 'Under Review' || status === 'under_review')
-          : status === statusFilter;
-
-      const matchesLoanType = loanTypeFilter === 'All' ? true : appLoanType === loanTypeFilter;
-
-      return matchesSearch && matchesStatus && matchesLoanType;
-    });
-
-    // Sorting
-    filtered.sort((a, b) => {
-      if (statusFilter === 'New') {
-        return new Date(getBranchOperationsReceivedAt(b) || 0) - new Date(getBranchOperationsReceivedAt(a) || 0);
-      }
-      if (sortBy === 'newest') {
-        return new Date(b.created_at || b.updated_at || 0) - new Date(a.created_at || a.updated_at || 0);
-      }
-      if (sortBy === 'oldest') {
-        return new Date(a.created_at || a.updated_at || 0) - new Date(b.created_at || b.updated_at || 0);
-      }
-      if (sortBy === 'name_asc') {
-        const nameA = a.applicant_name || a.form_data?.applicant_name || '';
-        const nameB = b.applicant_name || b.form_data?.applicant_name || '';
-        return nameA.localeCompare(nameB);
-      }
-      if (sortBy === 'name_desc') {
-        const nameA = a.applicant_name || a.form_data?.applicant_name || '';
-        const nameB = b.applicant_name || b.form_data?.applicant_name || '';
-        return nameB.localeCompare(nameA);
-      }
-      return 0;
-    });
-
-    return filtered;
-  }, [applications, debouncedSearch, statusFilter, loanTypeFilter, sortBy]);
-
-  // Paginate list
-  const totalFilteredCount = filteredApps.length;
-  const totalPages = Math.max(1, Math.ceil(totalFilteredCount / limit));
-  const paginatedApps = useMemo(() => {
-    const start = (page - 1) * limit;
-    return filteredApps.slice(start, start + limit);
-  }, [filteredApps, page, limit]);
+  const branch=response?.branch||{name:'Assigned Branch'};
+  const paginatedApps=response?.applications||[];
+  const statusCounts=response?.counts||{All:0,New:0,Created:0,'Under Review':0,Approved:0,Rejected:0,Draft:0};
+  const stats=response?.stats||{totalCount:0,approvedCount:0,inReviewCount:0,draftCount:0};
+  const totalFilteredCount=response?.total??0;
+  const totalPages=Math.max(1,Math.ceil(totalFilteredCount/limit));
+  useEffect(()=>{if(response&&!isFetching&&page>totalPages)setPage(totalPages);},[response,isFetching,page,totalPages]);
+  const pagination={page,total:totalFilteredCount,limit,setPage,loading:isFetching,error,retry:refetch};
 
   // Direct Application Studio Navigator
   const handleOpenStudio = (app) => {
@@ -316,20 +233,20 @@ const BranchOperationsLoansApplicationsList = () => {
 
   // Status Filter options with counts
   const statusTabs = [
-    { key: 'All', label: 'All Applications', count: applications.length },
-    { key: 'New', label: 'New', count: applications.filter((app) => isNewBranchOperationsApplication(app)).length },
-    { key: 'Created', label: 'Created', count: applications.filter(a => (a.status || '').toLowerCase() === 'created').length },
-    { key: 'Under Review', label: 'Under Review', count: applications.filter(a => (a.status || '').toLowerCase() === 'under review' || (a.status || '').toLowerCase() === 'under_review').length },
-    { key: 'Approved', label: 'Approved', count: applications.filter(a => (a.status || '').toLowerCase() === 'approved').length },
-    { key: 'Rejected', label: 'Rejected', count: applications.filter(a => (a.status || '').toLowerCase() === 'rejected').length },
-    { key: 'Draft', label: 'Drafts', count: applications.filter(a => (a.status || '').toLowerCase() === 'draft').length },
+    { key: 'All', label: 'All Applications', count: statusCounts.All },
+    { key: 'New', label: 'New', count: statusCounts.New },
+    { key: 'Created', label: 'Created', count: statusCounts.Created },
+    { key: 'Under Review', label: 'Under Review', count: statusCounts['Under Review'] },
+    { key: 'Approved', label: 'Approved', count: statusCounts.Approved },
+    { key: 'Rejected', label: 'Rejected', count: statusCounts.Rejected },
+    { key: 'Draft', label: 'Drafts', count: statusCounts.Draft },
   ];
 
   return (
     <>
       {/* Mobile Screen View */}
       <div className="md:hidden">
-        <BranchOperationsMobileLoansApplicationsList />
+        <BranchOperationsMobileLoansApplicationsList {...{searchTerm,setSearchTerm,statusFilter,setStatusFilter,loanTypeFilter,setLoanTypeFilter,statusCounts,filteredApps:paginatedApps,isLoading,error,pagination,branch}} />
       </div>
 
       {/* Web Desktop View */}
@@ -343,7 +260,7 @@ const BranchOperationsLoansApplicationsList = () => {
             <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2.5">
               <span>Loan Applications Directory</span>
               <span className="text-xs font-semibold text-[var(--branch-deep)] bg-[var(--branch-tint)] px-2.5 py-0.5 rounded-full">
-                {applications.length} Total
+                {statusCounts.All} Total
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--muted)] mt-0.5">
@@ -436,7 +353,7 @@ const BranchOperationsLoansApplicationsList = () => {
                 }}
                 className="h-8 px-3 rounded-[10px] border border-[var(--line)] bg-[var(--surface-alt)] text-xs font-semibold text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--branch)]/20 cursor-pointer"
               >
-                <option value="All">All Types ({applications.length})</option>
+                <option value="All">All Types ({statusCounts.All})</option>
                 <option value="Personal Loan">Personal Loan</option>
                 <option value="Business Loan">Business Loan</option>
               </select>

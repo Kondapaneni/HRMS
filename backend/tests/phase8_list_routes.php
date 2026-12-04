@@ -108,6 +108,14 @@ try{
     $s=getRoute('/api/sales/leads',['status'=>'Converted','limit'=>25,'offset'=>25],$admin);
     check($s['total']===32&&count($s['leads'])===7,'sales filter across pages');
     getRoute('/api/sales/leads',['limit'=>25],$candidate,403);check(true,'candidate cannot access sales leads');
+    $catalogue=[];
+    for($i=1;$i<=63;$i++)$catalogue[]=['id'=>(string)$i,'status'=>$i%2?'Created':'Under Review','applicant_name'=>'Prospect '.$i,'loan_type'=>'Personal Loan','created_at'=>sprintf('2026-01-%02d',1+$i%28),'is_new'=>$i%3===0,'received_at'=>sprintf('2026-02-%02d',1+$i%28)];
+    $p=\App\Utils\LoanApplicationPage::select($catalogue,['limit'=>25,'offset'=>50]);
+    check($p['total']===63&&count($p['ids'])===13&&$p['counts']['Created']===32,'application page and global counts');
+    $p=\App\Utils\LoanApplicationPage::select($catalogue,['limit'=>25,'search'=>'Prospect 63']);
+    check($p['total']===1&&$p['ids']===['63'],'application search across pages');
+    $p=\App\Utils\LoanApplicationPage::select($catalogue,['limit'=>10,'status'=>'New'],true);
+    check($p['total']===21&&count($p['ids'])===10&&$p['counts']['New']===21,'branch unread filter and global count');
     $q=checkPages('/api/admin/questions','data',$admin,63);
     check($q['stats']===['total'=>63,'single'=>31,'multiple'=>32,'depts'=>2],'question stats reflect all records');
     $filter=getRoute('/api/admin/questions',['department'=>'IT','search'=>'P8 question','limit'=>25],$admin);
