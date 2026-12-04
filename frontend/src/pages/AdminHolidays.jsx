@@ -1,4 +1,4 @@
-import { localCalendarDate, businessMonthKey } from '../utils/calendarDates.js';
+import { localCalendarDate, businessMonthKey, businessDateKey } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { createPortal } from 'react-dom';
@@ -121,7 +121,7 @@ const AdminHolidays = () => {
   const daysInMonth = getDate(monthEnd);
 
   const getHolidayForDate = (dateStr) => holidays.find(h => h.holidayDate === dateStr);
-  const todayStr = format(new Date(), 'yyyy-MM-dd');
+  const todayStr = businessDateKey();
   const upcomingHolidays = holidays.filter(h => h.holidayDate >= todayStr);
 
   if (loading && !holidays.length) {
@@ -295,7 +295,7 @@ const AdminHolidays = () => {
                     )}
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-[var(--text)] truncate">{h.holidayName}</p>
-                      <p className="text-xs font-medium text-[var(--brand-deep)] mt-0.5">{format(new Date(h.holidayDate), 'dd MMM yyyy, EEEE')}</p>
+                      <p className="text-xs font-medium text-[var(--brand-deep)] mt-0.5">{format(localCalendarDate(h.holidayDate), 'dd MMM yyyy, EEEE')}</p>
                       <p className="text-[11px] text-[var(--muted)] mt-0.5">{h.holidayDate}</p>
                     </div>
                   </div>

@@ -163,7 +163,7 @@ const EmployeeHolidays = () => {
           <StatCard 
             title="Next Upcoming Holiday" 
             value={nextHoliday ? nextHoliday.holidayName : 'None Pending'} 
-            subtitle={nextHoliday ? format(new Date(nextHoliday.holidayDate), 'EEEE, dd MMM yyyy') : 'All holidays observed'} 
+            subtitle={nextHoliday ? format(localCalendarDate(nextHoliday.holidayDate), 'EEEE, dd MMM yyyy') : 'All holidays observed'} 
             icon={Sparkles} 
             colorTheme="green" 
           />
@@ -295,7 +295,7 @@ const EmployeeHolidays = () => {
                     <div className="truncate">
                       <p className="text-xs font-bold text-[var(--text)] truncate">{h.holidayName}</p>
                       <p className="text-xs font-semibold text-[var(--brand-deep)] mt-0.5">
-                        {format(new Date(h.holidayDate), 'EEEE, dd MMMM yyyy')}
+                        {format(localCalendarDate(h.holidayDate), 'EEEE, dd MMMM yyyy')}
                       </p>
                       <span className="inline-block mt-1 text-[10px] font-semibold text-[#1F9D55] bg-[#E6F6EC] px-2 py-0.5 rounded-full">
                         Official Holiday

@@ -1,4 +1,4 @@
-import { formatBusinessTime, formatBusinessDate, parseAttendanceTimestamp } from '../utils/calendarDates.js';
+import { formatBusinessTime, formatBusinessDate, parseAttendanceTimestamp, calendarDateKey } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -413,7 +413,7 @@ const EmployeeMobileDashboard = () => {
                           {formatBusinessDate(new Date(bdayDate),undefined, { month: 'short' })}
                         </span>
                         <span className="text-base font-bold leading-none">
-                          {new Date(bdayDate).getDate()}
+                          {Number(calendarDateKey(bdayDate).slice(8, 10))}
                         </span>
                       </div>
                     )}

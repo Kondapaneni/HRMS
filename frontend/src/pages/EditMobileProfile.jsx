@@ -1,3 +1,4 @@
+import { calendarDateKey } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Loader2, Save, ChevronLeft, ChevronDown } from 'lucide-react';
@@ -64,7 +65,7 @@ const EditMobileProfile = () => {
         gender: matchOption(profileData.gender, GENDER_OPTIONS),
         maritalStatus: matchOption(profileData.maritalStatus, MARITAL_OPTIONS),
         nationality: matchOption(profileData.nationality, NATIONALITY_OPTIONS),
-        dateOfBirth: profileData.dateOfBirth ? new Date(profileData.dateOfBirth).toISOString().split('T')[0] : '',
+        dateOfBirth: calendarDateKey(profileData.dateOfBirth),
         bloodGroup: matchOption(profileData.bloodGroup, BLOOD_OPTIONS),
         emergencyContact: profileData.emergencyContact || '',
         emergencyPhone: profileData.emergencyPhone || '',

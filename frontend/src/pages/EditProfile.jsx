@@ -1,3 +1,4 @@
+import { calendarDateKey } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Loader2, Save, AlertCircle, User, Shield, Lock } from 'lucide-react';
@@ -52,7 +53,7 @@ const EditProfile = () => {
         gender: profileData.gender || '',
         maritalStatus: profileData.maritalStatus || '',
         nationality: profileData.nationality || '',
-        dateOfBirth: profileData.dateOfBirth ? new Date(profileData.dateOfBirth).toISOString().split('T')[0] : '',
+        dateOfBirth: calendarDateKey(profileData.dateOfBirth),
         bloodGroup: profileData.bloodGroup || '',
         emergencyContact: profileData.emergencyContact || '',
         emergencyPhone: profileData.emergencyPhone || '',
