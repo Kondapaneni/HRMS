@@ -208,8 +208,8 @@ $app->put('/api/admin/jobs/{id}/status', function (Request $request, Response $r
     $data = $request->getParsedBody();
     $status = $data['status'] ?? '';
     
-    if (!is_string($status)||!in_array($status,\App\Utils\RecruitmentNotification::STATUSES,true)||!is_string($notes)||strlen($notes)>4000) {
-        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid application status or notes.']);
+    if (!is_string($status) || !in_array($status, ['Draft', 'Published'], true)) {
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid job status.']);
     }
 
     $db = new Database();
@@ -406,6 +406,14 @@ $app->put('/api/admin/applications/{id}/status', function (Request $request, Res
     
     if (!$status) {
         return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Status is required']);
+    }
+    if (
+        !is_string($status)
+        || !in_array($status, \App\Utils\RecruitmentNotification::STATUSES, true)
+        || !is_string($notes)
+        || strlen($notes) > 4000
+    ) {
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid application status or notes.']);
     }
 
     $db = new Database();

@@ -161,10 +161,14 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
 
     // Resolve identity labels for the local rule engine
     $fullName = trim(($employee['firstName'] ?? '') . ' ' . ($employee['lastName'] ?? ''));
-    if (empty($fullName)) $fullName = 'Employee';
+    if (empty($fullName)) {
+        $fullName = 'Employee';
+    }
 
     $managerName = trim(($employee['managerFirstName'] ?? '') . ' ' . ($employee['managerLastName'] ?? ''));
-    if (empty($managerName)) $managerName = 'Not currently assigned';
+    if (empty($managerName)) {
+        $managerName = 'Not currently assigned';
+    }
 
     $resolvedBranch = !empty($employee['branchName'])
         ? $employee['branchName']

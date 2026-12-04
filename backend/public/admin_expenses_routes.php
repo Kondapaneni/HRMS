@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -118,7 +119,7 @@ $app->get('/api/admin/expenses', function (Request $request, Response $response,
 $app->put('/api/admin/expenses/{id}', function (Request $request, Response $response, $args) {
     $data = $request->getParsedBody();
     $expenseId = $args['id'];
-    
+
     $status = $data['status'] ?? '';
     $remarks = $data['remarks'] ?? '';
 

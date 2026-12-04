@@ -120,7 +120,9 @@ class HierarchyHelper
         $employeeIds = [];
 
         foreach ($reports as $rep) {
-            if ((string)$rep['id']===(string)$currentEmp['id']) continue;
+            if ((string)$rep['id'] === (string)$currentEmp['id']) {
+                continue;
+            }
             if (!empty($rep['userId'])) {
                 $employeeUserIds[] = (string)$rep['userId'];
             }

@@ -50,9 +50,9 @@ function getRoute(string $path,array $params,string $token,int $status=200): arr
     if($response->getStatusCode()!==$status)throw new RuntimeException($path.' expected '.$status.' got '.$response->getStatusCode().' '.(string)$response->getBody());
     return json_decode((string)$response->getBody(),true,512,JSON_THROW_ON_ERROR);
 }
-function postRoute(string $path,array $body,string $token,int $status=200): array {
+function postRoute(string $path,array $body,string $token,int $status=200,string $method='POST'): array {
     global $app,$factory;
-    $request=$factory->createServerRequest('POST','https://ci.example.invalid'.$path)
+    $request=$factory->createServerRequest($method,'https://ci.example.invalid'.$path)
         ->withParsedBody($body)->withHeader('X-KaryaHR-Request','1')
         ->withCookieParams($token!==''?[BrowserSession::COOKIE=>$token]:[]);
     $response=$app->handle($request);
@@ -287,6 +287,30 @@ try{
     $dashboard=getRoute('/api/branch-operations/dashboard',[],$admin);
     $recent=array_values(array_filter($dashboard['recentApplications'],static fn($row)=>$row['application_id']==='P8-LA-63'));
     check(count($recent)===1&&isset($recent[0]['documents']['applicant_photo']),'dashboard retains shared authorized document presentation');
+
+
+    // Job publishing and candidate-application validation are distinct contracts.
+    $jobId=$db->query("SELECT id FROM public.jobs WHERE id=md5('p8-job-63')::uuid")->fetchColumn();
+    $jobStatusPath='/api/admin/jobs/'.$jobId.'/status';
+    postRoute($jobStatusPath,['status'=>'Draft'],$admin,200,'PUT');
+    $draftJob=getRoute('/api/candidate/jobs',['search'=>'P8 job 63'],$candidate);
+    check($draftJob['total']===0,'unpublishing hides job from candidates');
+    postRoute($jobStatusPath,['status'=>'Published'],$admin,200,'PUT');
+    $publishedJob=getRoute('/api/candidate/jobs',['search'=>'P8 job 63'],$candidate);
+    check($publishedJob['total']===1,'publishing restores candidate visibility');
+    postRoute($jobStatusPath,['status'=>'Shortlisted'],$admin,400,'PUT');
+    postRoute($jobStatusPath,['status'=>['Draft']],$admin,400,'PUT');
+    postRoute($jobStatusPath,['status'=>'Draft'],$candidate,403,'PUT');
+    check($db->query("SELECT status FROM public.jobs WHERE id=md5('p8-job-63')::uuid")->fetchColumn()==='Published','invalid or unauthorized job updates do not change state');
+
+    $applicationId=$db->query("SELECT id FROM public.applications WHERE id=md5('p8-application-1')::uuid")->fetchColumn();
+    $applicationStatusPath='/api/admin/applications/'.$applicationId.'/status';
+    postRoute($applicationStatusPath,['status'=>'Published'],$admin,400,'PUT');
+    postRoute($applicationStatusPath,['status'=>['Applied']],$admin,400,'PUT');
+    postRoute($applicationStatusPath,['status'=>'Shortlisted','notes'=>['invalid']],$admin,400,'PUT');
+    postRoute($applicationStatusPath,['status'=>'Shortlisted','notes'=>str_repeat('x',4001)],$admin,400,'PUT');
+    postRoute($applicationStatusPath,[],$admin,400,'PUT');
+    check($db->query("SELECT status FROM public.applications WHERE id=md5('p8-application-1')::uuid")->fetchColumn()==='Applied','invalid application status or notes leave state unchanged');
 
     echo json_encode(['phase08LiveRouteCases'=>$passed,'count'=>count($passed)],JSON_THROW_ON_ERROR).PHP_EOL;
 } finally {

@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Config;
 
 use PDO;
@@ -35,7 +36,9 @@ class LoggingPDO extends PDO
 class LoggingPDOStatement extends PDOStatement
 {
     // Important: we cannot override constructor of PDOStatement directly without a lot of care
-    protected function __construct() {}
+    protected function __construct()
+    {
+    }
 
     public function execute(?array $params = null): bool
     {

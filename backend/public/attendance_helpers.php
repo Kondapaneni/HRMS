@@ -1,10 +1,13 @@
 <?php
 
 if (!function_exists('getActiveHolidaysMap')) {
-    function getActiveHolidaysMap($conn) {
+    function getActiveHolidaysMap($conn)
+    {
         static $map = null;
-        if ($map !== null) return $map;
-        
+        if ($map !== null) {
+            return $map;
+        }
+
         $stmt = $conn->query('SELECT "holidayDate" FROM company_holidays WHERE "isActive" = 1');
         $holidays = $stmt->fetchAll(PDO::FETCH_COLUMN);
         $map = array_flip($holidays);
@@ -13,7 +16,8 @@ if (!function_exists('getActiveHolidaysMap')) {
 }
 
 if (!function_exists('getEmployeeWeekOffDays')) {
-    function getEmployeeWeekOffDays($conn, $userId) {
+    function getEmployeeWeekOffDays($conn, $userId)
+    {
         static $cache = [];
         if (isset($cache[$userId])) {
             return $cache[$userId];
