@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useRef, useEffect } from 'react';
 import SearchBar from '../components/ui/SearchBar';
 import { useAuth } from '../contexts/AuthContext';
@@ -411,7 +412,7 @@ const CandidateDocuments = () => {
                                     {currentDoc.file_name}
                                   </p>
                                   <p className="text-[10px] text-[var(--muted)]">
-                                    {new Date(currentDoc.uploaded_at).toLocaleDateString()}
+                                    {formatBusinessDate(new Date(currentDoc.uploaded_at))}
                                   </p>
                                 </div>
                               </div>

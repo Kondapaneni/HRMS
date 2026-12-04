@@ -1,3 +1,4 @@
+import { formatBusinessTime } from '../utils/calendarDates.js';
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import SearchBar from '../components/ui/SearchBar';
@@ -367,7 +368,7 @@ const AdminEmailTemplates = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5 text-[var(--muted)] text-xs">
-                  <span className="text-[11px] hidden sm:inline">{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (Just now)</span>
+                  <span className="text-[11px] hidden sm:inline">{formatBusinessTime(new Date(),[], { hour: '2-digit', minute: '2-digit' })} (Just now)</span>
                   <button className="hover:bg-[var(--surface-alt)] p-1.5 rounded-full transition-colors cursor-pointer" title="Star message">
                     <Star className="w-3.5 h-3.5 text-[var(--icon-muted)]" />
                   </button>

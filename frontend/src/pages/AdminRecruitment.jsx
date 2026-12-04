@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
@@ -289,7 +290,7 @@ const AdminRecruitment = () => {
       const pdfData = {
         firstName: offerData.firstName,
         lastName: offerData.lastName,
-        date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+        date: formatBusinessDate(new Date(),'en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
         jobTitle: offerData.position,
         department: offerData.department,
         joiningDate: offerData.joiningDate,
@@ -469,7 +470,7 @@ const AdminRecruitment = () => {
                       <span className="font-medium text-[var(--text)]">Compensation:</span> {job.salary_min && job.salary_max ? `₹${Number(job.salary_min).toLocaleString('en-IN')} - ₹${Number(job.salary_max).toLocaleString('en-IN')}` : 'Disclosed upon request'}
                     </div>
                     <div>
-                      <span className="font-medium text-[var(--text)]">Deadline:</span> {job.deadline ? new Date(job.deadline).toLocaleDateString() : 'Open until filled'}
+                      <span className="font-medium text-[var(--text)]">Deadline:</span> {job.deadline ? formatBusinessDate(new Date(job.deadline)) : 'Open until filled'}
                     </div>
                   </div>
 
@@ -914,7 +915,7 @@ const AdminRecruitment = () => {
                 <OfferLetterPDF data={{
                   firstName: offerData.firstName || '[Candidate',
                   lastName: offerData.lastName || 'Name]',
-                  date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+                  date: formatBusinessDate(new Date(),'en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
                   jobTitle: offerData.position || '[Position]',
                   department: offerData.department || '[Department]',
                   joiningDate: offerData.joiningDate || '[Joining Date]',
@@ -1082,7 +1083,7 @@ const AdminRecruitment = () => {
                           <div className="flex justify-between items-center">
                             <h4 className="font-medium text-[13px] text-[var(--text)]">{event.status_change}</h4>
                             <span className="text-[11px] text-[var(--muted)] bg-[var(--surface)] px-2 py-0.5 rounded-[6px]">
-                              {new Date(event.created_at).toLocaleDateString()}
+                              {formatBusinessDate(new Date(event.created_at))}
                             </span>
                           </div>
                           {event.notes && (

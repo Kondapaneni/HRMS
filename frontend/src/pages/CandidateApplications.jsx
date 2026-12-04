@@ -1,3 +1,4 @@
+import { formatBusinessDate, formatBusinessTime } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
@@ -189,7 +190,7 @@ const CandidateApplications = () => {
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Applied On</p>
                         <p className="text-xs font-semibold text-[var(--text)] mt-0.5 flex items-center gap-1.5">
                           <Calendar size={13} className="text-[var(--brand-deep)]" />
-                          {new Date(app.appliedDate).toLocaleDateString()}
+                          {formatBusinessDate(new Date(app.appliedDate))}
                         </p>
                       </div>
 
@@ -197,7 +198,7 @@ const CandidateApplications = () => {
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Latest Activity</p>
                         <p className="text-xs font-semibold text-[var(--text)] mt-0.5 flex items-center gap-1.5">
                           <Clock size={13} className="text-[#1F9D55]" />
-                          {new Date(latestUpdate).toLocaleDateString()}
+                          {formatBusinessDate(new Date(latestUpdate))}
                         </p>
                       </div>
 
@@ -311,7 +312,7 @@ const CandidateApplications = () => {
                 <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--line)] text-[11px]">
                   <div>
                     <span className="text-[var(--muted)]">Applied On: </span>
-                    <span className="font-semibold text-[var(--text)]">{new Date(timelineApp.appliedDate).toLocaleDateString()}</span>
+                    <span className="font-semibold text-[var(--text)]">{formatBusinessDate(new Date(timelineApp.appliedDate))}</span>
                   </div>
                   {timelineApp.noticePeriod && (
                     <div>
@@ -384,7 +385,7 @@ const CandidateApplications = () => {
                               {event.status_change}
                             </h4>
                             <span className="text-[10px] font-medium text-[var(--muted)]">
-                              {new Date(event.created_at).toLocaleDateString()} at {new Date(event.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                              {formatBusinessDate(new Date(event.created_at))} at {formatBusinessTime(new Date(event.created_at),[], {hour: '2-digit', minute:'2-digit'})}
                             </span>
                           </div>
                           {event.notes && (

@@ -1,3 +1,4 @@
+import { formatBusinessDateTime } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
@@ -325,7 +326,7 @@ const AssessmentResults = () => {
 
                       {/* Submitted Date */}
                       <td className="px-5 py-4 text-right text-[12px] text-[var(--muted)] whitespace-nowrap">
-                        {att.end_time || att.start_time ? new Date(att.end_time || att.start_time).toLocaleString('en-IN', {
+                        {att.end_time || att.start_time ? formatBusinessDateTime(new Date(att.end_time || att.start_time),'en-IN', {
                           month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'
                         }) : '—'}
                       </td>

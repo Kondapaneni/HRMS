@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
@@ -388,7 +389,7 @@ const CandidateJobs = () => {
                         <div className="bg-[var(--surface-alt)] rounded-[12px] p-3 border border-[var(--line)]">
                           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Application Deadline</p>
                           <p className="text-xs font-semibold text-[var(--text)] mt-0.5">
-                            {job.deadline ? new Date(job.deadline).toLocaleDateString() : 'Open until filled'}
+                            {job.deadline ? formatBusinessDate(new Date(job.deadline)) : 'Open until filled'}
                           </p>
                         </div>
                       </div>

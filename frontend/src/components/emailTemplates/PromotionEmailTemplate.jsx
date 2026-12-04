@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../../utils/calendarDates.js';
 import SafeEmailPreview from './SafeEmailPreview';
 import { useState } from 'react';
 import templateHtml from '../../../../backend/src/Templates/promotion_letter_email.html?raw';
@@ -88,7 +89,7 @@ const PromotionEmailTemplate = () => {
     .replace(/{{employeeId}}/g, 'EMP-802144')
     .replace(/{{openingParagraph}}/g, opening)
     .replace(/{{termsBreakdownHtml}}/g, termsHtml)
-    .replace(/{{effectiveDate}}/g, new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }))
+    .replace(/{{effectiveDate}}/g, formatBusinessDate(new Date(),'en-US', { year: 'numeric', month: 'short', day: 'numeric' }))
     .replace(/{{notes}}/g, 'Exceptional dedication, sustained high performance, and demonstrated technical leadership across core initiatives.')
     .replace(/{{closingNote}}/g, closing)
     .replace(/{{currentYear}}/g, new Date().getFullYear());

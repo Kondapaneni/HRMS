@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { downloadExpenseReceipt } from '../services/privateMedia';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -302,7 +303,7 @@ const AdminExpenses = () => {
                         <p className="font-semibold text-[var(--text)] text-xs">{exp.title}</p>
                         <p className="text-[11px] text-[var(--muted)] mt-0.5 flex items-center gap-1">
                           <Calendar className="w-3 h-3 text-[var(--icon-muted)]" />
-                          {new Date(exp.created_at).toLocaleDateString('en-IN', {
+                          {formatBusinessDate(new Date(exp.created_at),'en-IN', {
                             day: 'numeric',
                             month: 'short',
                             year: 'numeric'
@@ -476,11 +477,11 @@ const AdminExpenses = () => {
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-[var(--line)]">
                   <span className="text-[var(--muted)]">Expense Date</span>
-                  <span className="font-semibold text-[var(--text)]">{new Date(selectedExpense.expense_date).toLocaleDateString()}</span>
+                  <span className="font-semibold text-[var(--text)]">{formatBusinessDate(new Date(selectedExpense.expense_date))}</span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-[var(--line)]">
                   <span className="text-[var(--muted)]">Submission Date</span>
-                  <span className="font-semibold text-[var(--text)]">{new Date(selectedExpense.created_at).toLocaleDateString()}</span>
+                  <span className="font-semibold text-[var(--text)]">{formatBusinessDate(new Date(selectedExpense.created_at))}</span>
                 </div>
                 {selectedExpense.merchant && (
                   <div className="flex justify-between items-center py-1 border-b border-[var(--line)]">

@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import DashboardTrend from '../components/ui/DashboardTrend';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -158,7 +159,7 @@ const BranchOperationsMobileDashboard = ({ data, isLoading, selectedPipeline, se
             </button>
           </div>
           <p className="text-xs font-medium text-[var(--muted)] mt-1 flex items-center gap-1.5">
-            <span>{currentTime.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+            <span>{formatBusinessDate(currentTime,undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
             <span>&bull;</span>
             <span className="inline-flex items-center gap-1 font-semibold text-[var(--branch-deep)]">
               <Building2 size={13} className="text-[var(--branch-deep)]" /> {branch.name}

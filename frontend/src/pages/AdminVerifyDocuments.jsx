@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import React, { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -85,7 +86,7 @@ const AdminDocumentCard = ({ docType, currentDoc, onUpdateStatus, isUpdating, is
               <div className="truncate flex-1">
                 <p className="text-xs font-medium text-[var(--text)] truncate">{currentDoc.file_name}</p>
                 <p className="text-[10px] text-[var(--muted)]">
-                  Uploaded {new Date(currentDoc.uploaded_at).toLocaleDateString()}
+                  Uploaded {formatBusinessDate(new Date(currentDoc.uploaded_at))}
                 </p>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import {
   Briefcase,
@@ -101,7 +102,7 @@ const CandidateMobileDashboard = ({ profileData, completionStats, applications, 
             </span>
           </div>
           <p className="text-xs sm:text-sm font-medium text-[var(--muted)] mt-1">
-            {currentTime.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} • {heroSubtitle}
+            {formatBusinessDate(currentTime,undefined, { weekday: 'short', month: 'short', day: 'numeric' })} • {heroSubtitle}
           </p>
         </div>
       </section>
@@ -309,7 +310,7 @@ const CandidateMobileDashboard = ({ profileData, completionStats, applications, 
                         <span>&bull;</span>
                         <span className="shrink-0 flex items-center gap-1">
                           <Clock size={11} />
-                          {new Date(app.applied_date).toLocaleDateString()}
+                          {formatBusinessDate(new Date(app.applied_date))}
                         </span>
                       </div>
                     </div>

@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Plus, MoreVertical, Eye, Edit, Settings, Loader2, Users, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -49,7 +50,7 @@ const AdminEmployees = () => {
 
   const formatDate = (dateString) => {
     if (!dateString) return 'Not set';
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return formatBusinessDate(new Date(dateString),'en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'

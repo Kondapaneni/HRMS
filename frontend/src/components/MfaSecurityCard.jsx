@@ -1,3 +1,4 @@
+import { formatBusinessDateTime } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import { ShieldCheck, KeyRound, Copy, Check, Download, AlertTriangle, X, Loader2, Lock, Smartphone } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -130,7 +131,7 @@ export default function MfaSecurityCard() {
   const handleDownloadBackupCodes = (codesToDownload) => {
     const list = codesToDownload.length ? codesToDownload : backupCodes;
     if (!list.length) return;
-    const content = `ACME HRMS - Emergency 2FA Backup Recovery Codes\nGenerated: ${new Date().toLocaleString()}\n\nEach code can be used ONCE if you lose access to your Authenticator app:\n\n${list.join('\n')}\n\nKeep these codes in a secure, confidential place.`;
+    const content = `ACME HRMS - Emergency 2FA Backup Recovery Codes\nGenerated: ${formatBusinessDateTime(new Date())}\n\nEach code can be used ONCE if you lose access to your Authenticator app:\n\n${list.join('\n')}\n\nKeep these codes in a secure, confidential place.`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
