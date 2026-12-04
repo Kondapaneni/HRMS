@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import PageLoader from '../components/PageLoader';
@@ -8,23 +8,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
 import { fetchCompleteList } from '../api/pagedLists';
-import { 
-  IndianRupee, 
-  Search, 
-  ChevronLeft, 
-  ChevronRight, 
-  Download, 
-  Eye, 
-  Calculator, 
-  X, 
-  Layers, 
-  Trash2, 
-  TrendingUp, 
-  CheckCircle2, 
-  Clock, 
-  FileText,
-  Sparkles
-} from 'lucide-react';
+import { IndianRupee, ChevronLeft, ChevronRight, Download, Eye, Calculator, X, Layers, Trash2, TrendingUp, CheckCircle2, Clock, FileText, Sparkles } from 'lucide-react';
 import { pdf } from '@react-pdf/renderer';
 import PayslipPDF from '../components/PayslipPDF';
 import EmployeeSelect from '../components/EmployeeSelect';

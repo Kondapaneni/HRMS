@@ -1,22 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Search,
-  Loader2,
-  Activity,
-  Users,
-  CalendarDays,
-  Building2,
-  Clock,
-  Check,
-  Award,
-  BarChart3,
-  ChevronRight,
-  Briefcase,
-  Sparkles
-} from 'lucide-react';
+import { Loader2, Activity, Users, CalendarDays, Building2, Clock, Check, Award, BarChart3, ChevronRight, Briefcase, Sparkles } from 'lucide-react';
 import {
   BarChart,
   Bar,

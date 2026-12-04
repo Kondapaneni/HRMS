@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -6,25 +6,7 @@ import api from '../api/axios';
 import { fetchCompleteList } from '../api/pagedLists';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
-import {
-  Award, 
-  Search, 
-  ShieldAlert, 
-  CheckCircle2, 
-  XCircle, 
-  Eye, 
-  Trash2,
-  Building2, 
-  FileText, 
-  AlertTriangle, 
-  RefreshCw,
-  Clock, 
-  BarChart2, 
-  X, 
-  Layers,
-  Settings,
-  Loader2
-} from 'lucide-react';
+import { Award, ShieldAlert, CheckCircle2, XCircle, Eye, Trash2, Building2, FileText, AlertTriangle, RefreshCw, Clock, BarChart2, X, Layers, Settings, Loader2 } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
 import ListPagination from '../components/ui/ListPagination';
 import StatCard from '../components/ui/StatCard';

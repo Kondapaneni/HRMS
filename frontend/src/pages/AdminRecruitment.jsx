@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { createPortal } from 'react-dom';
@@ -10,28 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 
-import { 
-  Briefcase, 
-  Users, 
-  Plus, 
-  FileText, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  Calendar, 
-  BadgeCheck, 
-  Search, 
-  Building2, 
-  MapPin, 
-  IndianRupee, 
-  Sparkles, 
-  ExternalLink, 
-  UserCheck, 
-  Award, 
-  ArrowLeft,
-  X,
-  CalendarDays
-} from 'lucide-react';
+import { Briefcase, Users, Plus, FileText, CheckCircle2, XCircle, Clock, Calendar, BadgeCheck, Building2, MapPin, IndianRupee, Sparkles, ExternalLink, UserCheck, Award, ArrowLeft, X, CalendarDays } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { pdf, PDFViewer } from '@react-pdf/renderer';
 import OfferLetterPDF from '../components/offerLetter/OfferLetterPDF';

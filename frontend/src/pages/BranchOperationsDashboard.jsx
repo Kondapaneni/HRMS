@@ -1,23 +1,9 @@
 import DashboardTrend from '../components/ui/DashboardTrend';
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getBranchDashboardData } from '../services/loanServices';
 import PageLoader from '../components/PageLoader';
-import { 
-  Users,
-  Calendar, 
-  TrendingUp, 
-  CheckCircle2, 
-  Clock, 
-  ArrowUpRight,
-  Building2, 
-  FileText, 
-  Briefcase,
-  ChevronDown,
-  Layers,
-  Award,
-  UserCheck
-} from 'lucide-react';
+import { Users, Calendar, TrendingUp, CheckCircle2, Clock, ArrowUpRight, Building2, ChevronDown, Award } from 'lucide-react';
 import {
   LineChart,
   Line,
