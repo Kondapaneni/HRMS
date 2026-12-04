@@ -1,9 +1,10 @@
+import { businessDateKey, businessClockKey, localCalendarDate, nextBusinessActivitySlot } from '../utils/calendarDates.js';
 import { useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Calendar as CalendarIcon, Search, X, Plus, Clock, CheckCircle2, Circle, MapPin, User, CalendarDays, ChevronLeft, ChevronRight, Calendar, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { format, isToday, startOfDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, isBefore, addMonths, subMonths, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
+import { format, startOfDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, isBefore, addMonths, subMonths, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
 import api from '../api/axios';
 import ActivitySidebar from '../components/calendar/ActivitySidebar';
 import EventDetailsSidebar from '../components/calendar/EventDetailsSidebar';
@@ -22,29 +23,9 @@ const QuickCreateModal = ({
 
 
 }) => {
-  const getSmartInitialTimes = (dateStr) => {
-    const now = new Date();
-    const todayStr = format(now, 'yyyy-MM-dd');
-    if (!dateStr || dateStr <= todayStr) {
-      const minutes = now.getMinutes();
-      const remainder = minutes % 15;
-      const addMins = remainder === 0 ? 15 : (15 - remainder);
-      const startObj = new Date(now.getTime() + addMins * 60 * 1000);
-      const endObj = new Date(startObj.getTime() + 60 * 60 * 1000);
-      return {
-        startDate: todayStr,
-        startTime: format(startObj, 'HH:mm'),
-        endTime: format(endObj, 'HH:mm'),
-      };
-    }
-    return {
-      startDate: dateStr,
-      startTime: '10:00',
-      endTime: '11:00',
-    };
-  };
+  const getSmartInitialTimes = dateStr => nextBusinessActivitySlot(dateStr, new Date(), 15, true);
 
-  const todayStr = format(new Date(), 'yyyy-MM-dd');
+  const todayStr = businessDateKey();
   const [title, setTitle] = useState('');
   const [startDate, setStartDate] = useState(todayStr);
   const [startTime, setStartTime] = useState('10:00');
@@ -61,7 +42,7 @@ const QuickCreateModal = ({
     setPreviousOpenInput({ isOpen, date: initialDate });
     if (isOpen) {
       const now = new Date();
-      const currentTodayStr = format(now, 'yyyy-MM-dd');
+      const currentTodayStr = businessDateKey(now);
       let effectiveDate = initialDate || currentTodayStr;
       if (effectiveDate < currentTodayStr) {
         effectiveDate = currentTodayStr;
@@ -69,7 +50,7 @@ const QuickCreateModal = ({
       const times = getSmartInitialTimes(effectiveDate);
 
       setTitle('');
-      setStartDate(effectiveDate);
+      setStartDate(times.startDate);
       setStartTime(times.startTime);
       setEndTime(times.endTime);
       setAllDay(false);
@@ -91,8 +72,8 @@ const QuickCreateModal = ({
     }
 
     const now = new Date();
-    const currentTodayStr = format(now, 'yyyy-MM-dd');
-    const currentTimeStr = format(now, 'HH:mm');
+    const currentTodayStr = businessDateKey(now);
+    const currentTimeStr = businessClockKey(now);
 
     // Strict validation: No past dates or today's past times
     if (startDate < currentTodayStr) {
@@ -191,7 +172,7 @@ const QuickCreateModal = ({
               <Clock size={15} className="text-[var(--muted)] shrink-0" />
               <input
                 type="time"
-                min={startDate === todayStr ? format(new Date(), 'HH:mm') : undefined}
+                min={startDate === todayStr ? businessClockKey(new Date()) : undefined}
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
                 className="bg-transparent text-xs font-medium text-[var(--text)] focus:outline-none cursor-pointer"
@@ -399,9 +380,9 @@ const OriginationActivities = () => {
   });
 
   // Calendar State
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [miniCalendarDate, setMiniCalendarDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(localCalendarDate);
+  const [selectedDate, setSelectedDate] = useState(localCalendarDate);
+  const [miniCalendarDate, setMiniCalendarDate] = useState(localCalendarDate);
   const [viewMode, setViewMode] = useState('month'); // 'month' | 'week' | 'day' | 'list'
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -414,7 +395,7 @@ const OriginationActivities = () => {
 
   // Modals & Drawer State
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
-  const [quickCreateDate, setQuickCreateDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [quickCreateDate, setQuickCreateDate] = useState(businessDateKey());
   const [isActivitySidebarOpen, setIsActivitySidebarOpen] = useState(false);
   const [isDetailsSidebarOpen, setIsDetailsSidebarOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -528,7 +509,7 @@ const OriginationActivities = () => {
   // List View: Filtered to selected month only and grouped/ordered by date & time
   const monthListSections = useMemo(() => {
     const monthKey = format(currentDate, 'yyyy-MM');
-    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const todayStr = businessDateKey();
 
     // 1. Filter events to the selected month only
     const monthEvents = filteredEvents.filter(evt => {
@@ -824,7 +805,7 @@ const OriginationActivities = () => {
                   {miniCalendarDays.map((day, idx) => {
                     const isCurrMonth = isSameMonth(day, miniCalendarDate);
                     const isSelected = isSameDay(day, selectedDate);
-                    const isTodayDate = isToday(day);
+                    const isTodayDate = isSameDay(day, localCalendarDate());
 
                     return (
                       <button
@@ -922,7 +903,7 @@ const OriginationActivities = () => {
               <button
                 type="button"
                 onClick={() => {
-                  const now = new Date();
+                  const now = localCalendarDate();
                   const targetDate = isBefore(selectedDate, startOfDay(now)) ? now : selectedDate;
                   setQuickCreateDate(format(targetDate, 'yyyy-MM-dd'));
                   setIsQuickCreateOpen(true);
@@ -1042,9 +1023,9 @@ const OriginationActivities = () => {
                 <div className="flex-1 grid grid-cols-7 auto-rows-fr h-full">
                   {calendarDays.map((day, idx) => {
                     const isCurrMonth = isSameMonth(day, currentDate);
-                    const isTodayDate = isToday(day);
+                    const isTodayDate = isSameDay(day, localCalendarDate());
                     
-                    const isPastDate = isBefore(day, startOfDay(new Date()));
+                    const isPastDate = isBefore(day, localCalendarDate());
                     const dayStr = format(day, 'yyyy-MM-dd');
                     const dayEvents = eventsByDate.get(dayStr) || [];
 
@@ -1144,7 +1125,7 @@ const OriginationActivities = () => {
               <div className="flex-1 flex flex-col min-h-0 select-none overflow-y-auto">
                 <div className="grid grid-cols-7 border-b border-[var(--line)] text-center text-xs font-semibold py-2.5 bg-[var(--surface)] shrink-0">
                   {weekDays.map((d, i) => {
-                    const isTodayDate = isToday(d);
+                    const isTodayDate = isSameDay(d, localCalendarDate());
                     return (
                       <div key={i} className="space-y-0.5">
                         <span className="text-[11px] font-medium text-[var(--muted)] uppercase">{format(d, 'EEE')}</span>
@@ -1199,7 +1180,7 @@ const OriginationActivities = () => {
                       {(eventsByDate.get(format(selectedDate, 'yyyy-MM-dd')) || []).length} Scheduled activities
                     </p>
                   </div>
-                  {!isBefore(selectedDate, startOfDay(new Date())) && (
+                  {!isBefore(selectedDate, localCalendarDate()) && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1216,7 +1197,7 @@ const OriginationActivities = () => {
                 <div className="space-y-3">
                   {(eventsByDate.get(format(selectedDate, 'yyyy-MM-dd')) || []).length === 0 ? (
                     <div className="text-center py-12 text-[var(--muted)] text-xs">
-                      {isBefore(selectedDate, startOfDay(new Date()))
+                      {isBefore(selectedDate, localCalendarDate())
                         ? 'No activities for this past day.'
                         : 'No activities scheduled for this day. Click "+ Schedule Activity" to add one.'}
                     </div>
@@ -1275,7 +1256,7 @@ const OriginationActivities = () => {
                     <p className="text-xs text-[var(--muted)] max-w-sm">
                       Use the navigation arrows to check other months, or schedule a new task.
                     </p>
-                    {!isBefore(endOfMonth(currentDate), startOfDay(new Date())) && (
+                    {!isBefore(endOfMonth(currentDate), localCalendarDate()) && (
                       <button
                         type="button"
                         onClick={() => {

@@ -1,10 +1,11 @@
+import { businessDateKey, localCalendarDate } from '../utils/calendarDates.js';
 import { useState, useMemo, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
 import { Plus, Clock, Check, ChevronLeft, ChevronRight, Circle } from 'lucide-react';
-import { format, isToday, startOfDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, isBefore, addMonths, subMonths } from 'date-fns';
+import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, isBefore, addMonths, subMonths } from 'date-fns';
 import api from '../api/axios';
 
 import { MobileActivityCreatePage, MobileActivityDetailsModal } from '../components/calendar/MobileActivityModals';
@@ -25,8 +26,8 @@ const OriginationMobileActivities = () => {
   const [selectedEvent, setSelectedEvent] = useState(null);
 
   // Calendar dates
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(localCalendarDate);
+  const [selectedDate, setSelectedDate] = useState(localCalendarDate);
 
   // Search & Filter
   const [searchTerm, setSearchTerm] = useState('');
@@ -153,7 +154,7 @@ const OriginationMobileActivities = () => {
   // Chronologically ordered sections by Date, Time, and Status for the selected month
   const monthListSections = useMemo(() => {
     const monthKey = format(currentDate, 'yyyy-MM');
-    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const todayStr = businessDateKey();
 
     // 1. Filter events within the selected month (plus search & status filters)
     const monthEvents = rawEvents.filter(evt => {
@@ -412,7 +413,7 @@ const OriginationMobileActivities = () => {
               {calendarDays.map((day, idx) => {
                 const isCurrMonth = isSameMonth(day, currentDate);
                 const isSelected = isSameDay(day, selectedDate);
-                const isTodayDate = isToday(day);
+                const isTodayDate = isSameDay(day, localCalendarDate());
                 const dayKey = format(day, 'yyyy-MM-dd');
                 const hasEvents = (eventsByDate.get(dayKey) || []).length > 0;
 
@@ -457,9 +458,9 @@ const OriginationMobileActivities = () => {
             {selectedDateEvents.length === 0 ? (
               <div className="bg-[var(--surface)] rounded-[20px] border border-[var(--line)] p-6 text-center space-y-2">
                 <p className="text-xs font-semibold text-[var(--muted)]">
-                  {isBefore(selectedDate, startOfDay(new Date())) ? 'No tasks on this past day' : 'No tasks scheduled for this day'}
+                  {isBefore(selectedDate, localCalendarDate()) ? 'No tasks on this past day' : 'No tasks scheduled for this day'}
                 </p>
-                {!isBefore(selectedDate, startOfDay(new Date())) && (
+                {!isBefore(selectedDate, localCalendarDate()) && (
                   <button
                     type="button"
                     onClick={() => setViewMode('create')}

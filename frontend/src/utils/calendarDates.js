@@ -124,3 +124,24 @@ export function parseAttendanceTimestamp(value) {
   if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) return new Date(normalized);
   return new Date(NaN);
 }
+
+/** Next activity slot in the same business clock used by the API.
+ * The quick-create form only supports one date, so a slot spanning midnight
+ * starts on the following business day instead of producing an invalid range.
+ */
+export function nextBusinessActivitySlot(requestedDate, now = new Date(), stepMinutes = 60, sameDay = false) {
+  const today = businessDateKey(now);
+  const requested = calendarDateKey(requestedDate);
+  if (requested > today) return { startDate: requested, endDate: requested, startTime: '10:00', endTime: '11:00' };
+  const [, minute] = businessClockKey(now).split(':').map(Number);
+  const step = stepMinutes === 15 ? 15 : 60;
+  const delta = step - (minute % step);
+  const start = new Date(now.getTime() + delta * 60000);
+  const end = new Date(start.getTime() + 3600000);
+  const startDate = businessDateKey(start);
+  const endDate = businessDateKey(end);
+  if (sameDay && startDate !== endDate) {
+    return { startDate: endDate, endDate, startTime: '10:00', endTime: '11:00' };
+  }
+  return { startDate, endDate, startTime: businessClockKey(start), endTime: businessClockKey(end) };
+}

@@ -1,8 +1,9 @@
+import { businessDateKey, businessClockKey, nextBusinessActivitySlot, shiftCalendarDay } from '../../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Save, Loader2, FileText, Clock, MapPin, Check, X, CheckCircle2, User, Calendar, CalendarDays } from 'lucide-react';
-import { format, parseISO, isToday, isTomorrow } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import toast from 'react-hot-toast';
 
 // =========================================================================
@@ -21,9 +22,9 @@ export const MobileActivityCreatePage = ({
   const [formData, setFormData] = useState({
     title: '',
     priority: 'Medium',
-    startDate: format(new Date(), 'yyyy-MM-dd'),
+    startDate: businessDateKey(),
     startTime: '10:00',
-    endDate: format(new Date(), 'yyyy-MM-dd'),
+    endDate: businessDateKey(),
     endTime: '11:00',
     allDay: false,
     address: '',
@@ -49,20 +50,12 @@ export const MobileActivityCreatePage = ({
   if (isOpen !== previousOpen) {
     setPreviousOpen(isOpen);
     if (isOpen) {
-      const now = new Date();
-      const dateStr = format(now, 'yyyy-MM-dd');
-      const nextH = new Date(now.getTime() + 60 * 60 * 1000);
-      const startHourStr = format(nextH, 'HH:00');
-      const endH = new Date(nextH.getTime() + 60 * 60 * 1000);
-      const endHourStr = format(endH, 'HH:00');
+      const slot = nextBusinessActivitySlot(businessDateKey());
 
       setFormData({
         title: '',
         priority: 'Medium',
-        startDate: dateStr,
-        startTime: startHourStr,
-        endDate: dateStr,
-        endTime: endHourStr,
+        ...slot,
         allDay: false,
         address: '',
         notes: '',
@@ -83,8 +76,8 @@ export const MobileActivityCreatePage = ({
       errors.title = 'Activity title is required';
     }
     const now = new Date();
-    const currentTodayStr = format(now, 'yyyy-MM-dd');
-    const currentTimeStr = format(now, 'HH:mm');
+    const currentTodayStr = businessDateKey(now);
+    const currentTimeStr = businessClockKey(now);
 
     if (!formData.startDate) {
       errors.startDate = 'Start date is required';
@@ -256,7 +249,7 @@ export const MobileActivityCreatePage = ({
                   </label>
                   <input
                     type="date"
-                    min={format(new Date(), 'yyyy-MM-dd')}
+                    min={businessDateKey()}
                     value={formData.startDate}
                     onChange={(e) => {
                       const newStart = e.target.value;
@@ -280,7 +273,7 @@ export const MobileActivityCreatePage = ({
                     </label>
                     <input
                       type="time"
-                      min={formData.startDate === format(new Date(), 'yyyy-MM-dd') ? format(new Date(), 'HH:mm') : undefined}
+                      min={formData.startDate === businessDateKey() ? businessClockKey(new Date()) : undefined}
                       value={formData.startTime}
                       onChange={(e) => {
                         const newStartTime = e.target.value;
@@ -508,8 +501,8 @@ export const MobileActivityDetailsModal = ({
   const formatEventDate = (evt) => {
     try {
       const parsed = parseISO(evt.startDate);
-      if (isToday(parsed)) return 'Today';
-      if (isTomorrow(parsed)) return 'Tomorrow';
+      if (format(parsed, 'yyyy-MM-dd') === businessDateKey()) return 'Today';
+      if (format(parsed, 'yyyy-MM-dd') === shiftCalendarDay(businessDateKey(), 1)) return 'Tomorrow';
       return format(parsed, 'MMM d, yyyy');
     } catch {
       return evt.startDate;

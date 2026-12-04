@@ -1,9 +1,10 @@
+import { businessDateKey, businessClockKey, nextBusinessActivitySlot } from '../../utils/calendarDates.js';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { X, MapPin, FileText, Loader2 } from 'lucide-react';
-import { format, isBefore, startOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { Check, Users } from 'lucide-react';
 
@@ -21,9 +22,9 @@ const ActivitySidebar = ({
   const [formData, setFormData] = useState({
     title: '',
     priority: 'Medium',
-    startDate: format(new Date(), 'yyyy-MM-dd'),
+    startDate: businessDateKey(),
     startTime: '10:00',
-    endDate: format(new Date(), 'yyyy-MM-dd'),
+    endDate: businessDateKey(),
     endTime: '11:00',
     allDay: false,
     address: '',
@@ -40,31 +41,12 @@ const ActivitySidebar = ({
   if (previousInputs?.isOpen !== isOpen || !Object.is(previousInputs?.day, selectedDayKey) || previousInputs?.assignees !== selectionKey) {
     setPreviousInputs({ isOpen, day: selectedDayKey, assignees: selectionKey });
     if (isOpen) {
-      const now = new Date();
-      const todayStr = format(now, 'yyyy-MM-dd');
-      let baseDate = selectedDate || now;
-      if (isBefore(baseDate, startOfDay(now))) {
-        baseDate = now;
-      }
-      const baseDateStr = format(baseDate, 'yyyy-MM-dd');
-
-      // Compute smart start & end hours
-      let startHourStr = '10:00';
-      let endHourStr = '11:00';
-      if (baseDateStr === todayStr) {
-        const nextH = new Date(now.getTime() + 60 * 60 * 1000);
-        startHourStr = format(nextH, 'HH:00');
-        const endH = new Date(nextH.getTime() + 60 * 60 * 1000);
-        endHourStr = format(endH, 'HH:00');
-      }
+      const slot = nextBusinessActivitySlot(selectedDate ? format(selectedDate, 'yyyy-MM-dd') : businessDateKey());
 
       setFormData({
         title: '',
         priority: 'Medium',
-        startDate: baseDateStr,
-        startTime: startHourStr,
-        endDate: baseDateStr,
-        endTime: endHourStr,
+        ...slot,
         allDay: false,
         address: '',
         notes: '',
@@ -147,8 +129,8 @@ const ActivitySidebar = ({
     }
 
     const now = new Date();
-    const currentTodayStr = format(now, 'yyyy-MM-dd');
-    const currentTimeStr = format(now, 'HH:mm');
+    const currentTodayStr = businessDateKey(now);
+    const currentTimeStr = businessClockKey(now);
 
     if (formData.startDate < currentTodayStr) {
       toast.error('Cannot schedule activities for past dates');
@@ -363,7 +345,7 @@ const ActivitySidebar = ({
                   <input
                     type="date"
                     required
-                    min={format(new Date(), 'yyyy-MM-dd')}
+                    min={businessDateKey()}
                     value={formData.startDate}
                     onChange={(e) => setFormData({
                       ...formData,
@@ -416,7 +398,7 @@ const ActivitySidebar = ({
                     <input
                       type="time"
                       required={!formData.allDay}
-                      min={formData.startDate === format(new Date(), 'yyyy-MM-dd') ? format(new Date(), 'HH:mm') : undefined}
+                      min={formData.startDate === businessDateKey() ? businessClockKey(new Date()) : undefined}
                       value={formData.startTime}
                       onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
                       className="w-full px-3.5 py-2 rounded-[14px] border border-[var(--line)] bg-[var(--surface-alt)] focus:bg-[var(--surface)] focus:border-[var(--brand-deep)] focus:ring-2 focus:ring-[var(--brand)]/20 outline-none text-xs text-[var(--text)] font-medium"
