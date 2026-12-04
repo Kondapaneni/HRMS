@@ -144,6 +144,7 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
 
         // Global dashboard totals, independent of filters and pagination.
         $stats = array_map('intval', $conn->query("SELECT COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE passed IS TRUE) AS \"passedCount\",
             COALESCE(ROUND(100.0*COUNT(*) FILTER (WHERE passed IS TRUE)/NULLIF(COUNT(*),0)),0) AS \"passRate\",
             COALESCE(ROUND(AVG(COALESCE(percentage,0))),0) AS \"avgScore\",
             COUNT(*) FILTER (WHERE COALESCE(submit_reason,'') NOT IN ('','manual','normal','time_expired')) AS \"violationsCount\"

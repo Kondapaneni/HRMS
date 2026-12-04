@@ -87,8 +87,8 @@ const AdminPayroll = () => {
   // Fetch employees for the dropdown
   const { data: employees = [] } = useQuery({
     queryKey: ['admin', 'employees-dropdown'],
-    queryFn: async () => {
-      return fetchCompleteList(api,'/admin/employees','employees');
+    queryFn: async ({signal}) => {
+      return fetchCompleteList(api,'/admin/employees','employees',{signal});
     },
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,

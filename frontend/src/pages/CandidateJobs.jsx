@@ -148,7 +148,7 @@ const CandidateJobs = () => {
     onSuccess: (data, variables, context) => {
       toast.success(`Successfully applied for ${variables.job.title}!`);
       
-      if (data?.application) {
+      if (data?.application && context?.key) {
         queryClient.setQueryData(context.key, (old) => {
           if (!old) return old;
           const filtered = (old.applications || []).filter(a => a.job_id !== variables.job.id);

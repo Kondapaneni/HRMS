@@ -63,7 +63,7 @@ const AssessmentResults = () => {
   });
 
   // Fetch assessments for dropdown filter
-  const { data: assessments = [] } = useQuery({
+  const { data: assessments = [], isError:assessmentsError, refetch:retryAssessments } = useQuery({
     queryKey: ['adminAssessments'],
     queryFn: ({signal})=>fetchCompleteList(api,'/admin/assessments','data',{signal})
   });
@@ -134,7 +134,7 @@ const AssessmentResults = () => {
   const attempts = data?.data || [];
   const filteredAttempts = attempts;
   const total = Number(data?.total) || 0;
-  const stats = data?.stats || {total:0,passRate:0,avgScore:0,violationsCount:0};
+  const stats = data?.stats || {total:0,passedCount:0,passRate:0,avgScore:0,violationsCount:0};
   useEffect(()=>{
     if(data && !isFetching && page>Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
   },[data,isFetching,page,total]);
@@ -379,6 +379,8 @@ const AssessmentResults = () => {
       </div>
 
       <ListPagination page={page} total={total} limit={limit} setPage={setPage} loading={isFetching} error={isError} retry={refetch} />
+
+      {assessmentsError && <button type="button" className="text-xs underline" onClick={()=>retryAssessments()}>Unable to load assessment filter. Retry</button>}
 
       {/* Slideover Right Drawer for Detailed Evaluation Sheet */}
       {selectedAttempt && createPortal(

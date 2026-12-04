@@ -25,3 +25,8 @@ docker run --rm --network "$network" --entrypoint php \
 docker run --rm --network "$network" --entrypoint php \
   -e PHASE07_ISOLATED_DATABASE=1 -e "PHASE07_TEST_DSN=pgsql:host=$db;port=5432;dbname=hrms_phase07;sslmode=disable" \
   -e PHASE07_TEST_USER=postgres -e "PHASE07_TEST_PASSWORD=$password" hrms-validation tests/phase8_performance.php
+
+# Execute actual list routes with real isolated sessions and transaction-rolled fixtures.
+docker run --rm --network "$network" --entrypoint php \
+  -e PHASE07_ISOLATED_DATABASE=1 -e "PHASE07_TEST_DSN=pgsql:host=$db;port=5432;dbname=hrms_phase07;sslmode=disable" \
+  -e PHASE07_TEST_USER=postgres -e "PHASE07_TEST_PASSWORD=$password" hrms-validation tests/phase8_list_routes.php
