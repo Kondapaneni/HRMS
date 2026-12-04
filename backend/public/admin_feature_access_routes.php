@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -9,18 +10,28 @@ use App\Config\Database;
 $app->get('/api/admin/feature-access', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $params = $request->getQueryParams();
     $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(
+        1,
+        (int)$params['page']
+    ) - 1) * $limit : 0);
+    if ($limit <= 0) {
+        $limit = 50;
+    }
+    if ($offset < 0) {
+        $offset = 0;
+    }
     $search = trim($params['search'] ?? '');
 
     $where = "WHERE u.role != 'admin'";
     $queryParams = [];
     if (!empty($search)) {
-        $where .= ' AND (u."firstName" ILIKE ? OR u."lastName" ILIKE ? OR u.email ILIKE ? OR e."employeeId" ILIKE ?)';
+        $where .= (
+            ' AND (u."firstName" ILIKE ? OR u."lastName" ILIKE ? OR u.email ILIKE ? OR e."employeeId" '
+            . 'ILIKE ?)'
+        );
         $searchTerm = '%' . $search . '%';
         $queryParams = [$searchTerm, $searchTerm, $searchTerm, $searchTerm];
     }
@@ -114,7 +125,8 @@ $app->post('/api/admin/feature-access', function (Request $request, Response $re
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
-    $validFeatures = ['canAttendance', 'canLeave', 'canPayroll', 'canExpenses', 'canEmployees', 'canRecruitment', 'canAssets', 'canLoanOrigination', 'canSalesOrigination', 'canBranchOperations', 'canAdminAssessments'];
+    $validFeatures = ['canAttendance', 'canLeave', 'canPayroll', 'canExpenses', 'canEmployees', 'canRecruitment',
+        'canAssets', 'canLoanOrigination', 'canSalesOrigination', 'canBranchOperations', 'canAdminAssessments'];
     if (!in_array($feature, $validFeatures)) {
         $response->getBody()->write(json_encode(['error' => 'Invalid feature']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);

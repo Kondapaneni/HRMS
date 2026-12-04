@@ -11,7 +11,7 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
     require_once __DIR__ . '/../src/Utils/Cache.php';
     $cacheKey = 'dashboard_stats';
     $cachedData = \App\Utils\Cache::get($cacheKey);
-    
+
     if ($cachedData !== false) {
         $response->getBody()->write($cachedData);
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
@@ -70,19 +70,17 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
         }
 
         // 5. Salary Distribution (Active employees only)
-        $salaryStmt = $conn->query("
-            SELECT 
-                CASE 
-                    WHEN COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 50000 THEN '0-50k'
-                    WHEN COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC >= 50000 AND COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 100000 THEN '50k-100k'
-                    WHEN COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC >= 100000 AND COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 150000 THEN '100k-150k'
-                    ELSE '150k+' 
-                END as range,
-                COUNT(*) as count
-            FROM employee
-            WHERE status = 'active'
-            GROUP BY range
-        ");
+        $salaryStmt = $conn->query((
+            "\n            SELECT \n                CASE \n                    WHEN "
+            . "COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 50000 THEN '0-50k'\n                   "
+            . ' WHEN COALESCE(NULLIF(salary::TEXT, \'\'), \'0\')::NUMERIC >= 50000 AND '
+            . "COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 100000 THEN '50k-100k'\n               "
+            . '     WHEN COALESCE(NULLIF(salary::TEXT, \'\'), \'0\')::NUMERIC >= 100000 AND '
+            . "COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 150000 THEN '100k-150k'\n              "
+            . "      ELSE '150k+' \n                END as range,\n                COUNT(*) as count\n   "
+            . "         FROM employee\n            WHERE status = 'active'\n            GROUP BY range\n "
+            . '       '
+        ));
         $salaryData = $salaryStmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($salaryData as &$row) {
             $row['count'] = (int)$row['count'];
@@ -102,15 +100,15 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
             $actor = $act['actor_name'] ?: 'System';
             $entity = ucfirst(strtolower(rtrim($act['entity_type'], 's'))); // e.g. "Asset"
             $action = strtolower($act['action_type']); // 'insert', 'update', 'delete'
-            
+
             $actionText = "";
             if ($action === 'insert') {
                 $actionText = "created a new {$entity}";
-            } else if ($action === 'delete') {
+            } elseif ($action === 'delete') {
                 $actionText = "deleted an {$entity}";
             } else {
                 $actionText = "updated an {$entity}";
-                
+
                 // Specific plain english mapping
                 if ($act['entity_type'] === 'assets') {
                     $changedFields = json_decode($act['changed_fields'], true) ?: [];
@@ -121,16 +119,16 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
                         } else {
                             $actionText = "unassigned an {$entity}";
                         }
-                    } else if (in_array('status', $changedFields)) {
+                    } elseif (in_array('status', $changedFields)) {
                         $newVals = json_decode($act['new_values'], true);
                         $actionText = "marked an {$entity} as " . strtolower($newVals['status'] ?? 'available');
                     }
-                } else if ($act['entity_type'] === 'attendance') {
+                } elseif ($act['entity_type'] === 'attendance') {
                     $changedFields = json_decode($act['changed_fields'], true) ?: [];
                     if (in_array('status', $changedFields)) {
                         $actionText = "regularized attendance";
                     }
-                } else if ($act['entity_type'] === 'leaves') {
+                } elseif ($act['entity_type'] === 'leaves') {
                     $changedFields = json_decode($act['changed_fields'], true) ?: [];
                     if (in_array('status', $changedFields)) {
                         $newVals = json_decode($act['new_values'], true);
@@ -150,7 +148,8 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
             'totalEmployees' => $totalEmployees,
             'presentToday' => $presentToday,
             'onLeaveToday' => $onLeaveToday,
-            'attendanceRate' => $totalEmployees > 0 ? round((($presentToday + $onLeaveToday) / $totalEmployees) * 100) . '%' : '0%',
+            'attendanceRate' => $totalEmployees > 0 ? round((($presentToday + $onLeaveToday) / $totalEmployees) *
+                100) . '%' : '0%',
             'attendanceData' => $attendanceData,
             'salaryData' => empty($salaryData) ? [['range' => 'No Data', 'count' => 1]] : $salaryData,
             'activities' => $formattedActivities
@@ -160,7 +159,6 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
 
         $response->getBody()->write($responseData);
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\Exception $e) {
         $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);

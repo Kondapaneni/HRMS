@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -12,11 +13,16 @@ $app->get('/api/admin/settings', function (Request $request, Response $response,
     require_once __DIR__ . '/../src/Utils/Cache.php';
     $cacheKey = 'global_settings';
     $settings = \App\Utils\Cache::get($cacheKey);
-    
+
     if ($settings === false) {
-        $stmt = $conn->query('SELECT id, session_timeout, login_rate_limit_attempts, login_rate_limit_window, forgot_password_rate_limit_attempts, forgot_password_rate_limit_window, maps_rate_limit_attempts, maps_rate_limit_window, news_headlines, maintenance_mode, maintenance_message, updated_at FROM global_settings ORDER BY id ASC LIMIT 1');
+        $stmt = $conn->query((
+            'SELECT id, session_timeout, login_rate_limit_attempts, login_rate_limit_window, '
+            . 'forgot_password_rate_limit_attempts, forgot_password_rate_limit_window, '
+            . 'maps_rate_limit_attempts, maps_rate_limit_window, news_headlines, maintenance_mode, '
+            . 'maintenance_message, updated_at FROM global_settings ORDER BY id ASC LIMIT 1'
+        ));
         $settings = $stmt->fetch(PDO::FETCH_ASSOC);
-        
+
         if ($settings) {
             \App\Utils\Cache::set($cacheKey, $settings, 300); // 5 mins cache
         }
@@ -34,7 +40,8 @@ $app->get('/api/admin/settings', function (Request $request, Response $response,
                 maintenance_mode, maintenance_message
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
         ');
-        $stmt->execute(['30', 5, 15, 3, 60, 5, 10, json_encode([]), 'false', 'The application is currently undergoing maintenance. Please check back later.']);
+        $stmt->execute(['30', 5, 15, 3, 60, 5, 10, json_encode([]), 'false',
+            'The application is currently undergoing maintenance. Please check back later.']);
         $settings = $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
@@ -48,10 +55,10 @@ $app->get('/api/admin/settings', function (Request $request, Response $response,
 // POST /api/admin/settings
 $app->post('/api/admin/settings', function (Request $request, Response $response, $args) {
     $data = $request->getParsedBody();
-    $sessionTimeout=(string)($data['session_timeout'] ?? '30');
-    if (!ctype_digit($sessionTimeout) || (int)$sessionTimeout<1 || (int)$sessionTimeout>1440) {
-        $response->getBody()->write(json_encode(['error'=>'Session lifetime must be between 1 and 1440 minutes.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    $sessionTimeout = (string)($data['session_timeout'] ?? '30');
+    if (!ctype_digit($sessionTimeout) || (int)$sessionTimeout < 1 || (int)$sessionTimeout > 1440) {
+        $response->getBody()->write(json_encode(['error' => 'Session lifetime must be between 1 and 1440 minutes.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
     $db = new Database();
     $conn = $db->getConnection();
@@ -89,7 +96,8 @@ $app->post('/api/admin/settings', function (Request $request, Response $response
                 $data['maps_rate_limit_window'] ?? 10,
                 isset($data['news_headlines']) ? json_encode($data['news_headlines']) : '[]',
                 isset($data['maintenance_mode']) ? ($data['maintenance_mode'] ? 'true' : 'false') : 'false',
-                $data['maintenance_message'] ?? 'The application is currently undergoing maintenance. Please check back later.',
+                $data['maintenance_message']
+                    ?? 'The application is currently undergoing maintenance. Please check back later.',
                 $settingId
             ]);
         } else {
@@ -113,17 +121,17 @@ $app->post('/api/admin/settings', function (Request $request, Response $response
                 $data['maps_rate_limit_window'] ?? 10,
                 isset($data['news_headlines']) ? json_encode($data['news_headlines']) : '[]',
                 isset($data['maintenance_mode']) ? ($data['maintenance_mode'] ? 'true' : 'false') : 'false',
-                $data['maintenance_message'] ?? 'The application is currently undergoing maintenance. Please check back later.'
+                $data['maintenance_message']
+                    ?? 'The application is currently undergoing maintenance. Please check back later.'
             ]);
         }
 
         $conn->commit();
         require_once __DIR__ . '/../src/Utils/Cache.php';
         \App\Utils\Cache::delete('global_settings');
-        
+
         $response->getBody()->write(json_encode(['message' => 'Settings updated successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (Exception $e) {
         $conn->rollBack();
         $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));

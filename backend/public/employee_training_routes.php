@@ -12,25 +12,25 @@ use App\Utils\TrainingFiles;
 // GET /api/employee/training/videos - List training videos assigned to the logged-in employee with progress
 $app->get('/api/employee/training/videos', function (Request $request, Response $response, $args) {
     $user = $request->getAttribute('user');
-    
+
     $db = new Database();
     $conn = $db->getConnection();
 
     try {
-        // The JWT user->id is the users table ID. 
+        // The JWT user->id is the users table ID.
         // We need to get the employee table ID for this user since AdminTrainingVideos assigns by employee.id
         $stmtEmp = $conn->prepare('SELECT id FROM employee WHERE "userId" = :uid LIMIT 1');
         $stmtEmp->execute([':uid' => $user->id]);
         $employeeRecord = $stmtEmp->fetch(PDO::FETCH_ASSOC);
-        
+
         if (!$employeeRecord) {
             // If user is not an employee, return empty array
             $response->getBody()->write(json_encode([]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         }
-        
+
         $employeeId = $employeeRecord['id'];
-        
+
         $sql = '
             SELECT 
                 tv.id, 
@@ -45,20 +45,20 @@ $app->get('/api/employee/training/videos', function (Request $request, Response 
             WHERE tv.assigned_employee_ids @> CAST(:employeeIdStr AS jsonb)
             ORDER BY tv.created_at DESC
         ';
-        
+
         $employeeIdStrJson = json_encode([(string)$employeeId]);
-        
+
         $stmt = $conn->prepare($sql);
         $stmt->bindValue(':empIdUuid', $employeeId);
         $stmt->bindValue(':employeeIdStr', $employeeIdStrJson);
         $stmt->execute();
-        
+
         $videos = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         // Normalize boolean is_completed
-        $formattedVideos = array_map(function($v) {
+        $formattedVideos = array_map(function ($v) {
             $v['is_completed'] = filter_var($v['is_completed'], FILTER_VALIDATE_BOOLEAN);
-            return TrainingFiles::present($v,false);
+            return TrainingFiles::present($v, false);
         }, $videos);
 
         $response->getBody()->write(json_encode($formattedVideos));
@@ -71,59 +71,64 @@ $app->get('/api/employee/training/videos', function (Request $request, Response 
 
 $app->get('/api/employee/training/videos/{id}/file', function (Request $request, Response $response, $args) {
     try {
-        $conn=(new Database())->getConnection();
-        $key=TrainingFiles::key($conn,(string)$args['id'],(string)$request->getAttribute('user')->id);
-        if ($key===null) return $response->withStatus(404)->withHeader('Cache-Control','no-store');
-        ini_set('memory_limit','256M');
-        return PrivateMedia::deliver($conn,$response,'training_videos',$key);
-    } catch (\Throwable $e) {return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
+        $conn = (new Database())->getConnection();
+        $key = TrainingFiles::key($conn, (string)$args['id'], (string)$request->getAttribute('user')->id);
+        if ($key === null) {
+            return $response->withStatus(404)->withHeader('Cache-Control', 'no-store');
+        }
+        ini_set('memory_limit', '256M');
+        return PrivateMedia::deliver($conn, $response, 'training_videos', $key);
+    } catch (\Throwable $e) {
+        return $response->withStatus(503)->withHeader('Cache-Control', 'no-store');
+    }
 })->add(new AuthMiddleware(['employee']));
 
 // POST /api/employee/training/progress - Mark a video as completed or uncompleted
 $app->post('/api/employee/training/progress', function (Request $request, Response $response, $args) {
     $user = $request->getAttribute('user');
     $body = json_decode((string)$request->getBody(), true) ?? [];
-    
+
     $videoId = $body['video_id'] ?? null;
     $completed = isset($body['completed']) ? (bool)$body['completed'] : true;
-    
+
     if (!$videoId) {
         $response->getBody()->write(json_encode(['error' => 'video_id is required']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
-    
+
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     try {
         $stmtEmp = $conn->prepare('SELECT id FROM employee WHERE "userId" = :uid LIMIT 1');
         $stmtEmp->execute([':uid' => $user->id]);
         $employeeRecord = $stmtEmp->fetch(PDO::FETCH_ASSOC);
-        
+
         if (!$employeeRecord) {
             $response->getBody()->write(json_encode(['error' => 'Employee record not found']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
-        
+
         $employeeId = $employeeRecord['id'];
-        
-        $allowed=$conn->prepare('SELECT 1 FROM public.training_videos WHERE id::text=? AND assigned_employee_ids @> ?::jsonb');
+
+        $allowed = $conn->prepare((
+            'SELECT 1 FROM public.training_videos WHERE id::text=? AND assigned_employee_ids @> '
+            . '?::jsonb'
+        ));
         $allowed->execute([(string)$videoId,json_encode([(string)$employeeId])]);
         if (!$allowed->fetchColumn()) {
-            $response->getBody()->write(json_encode(['error'=>'Training video not found.']));
-                return $response->withHeader('Content-Type','application/json')->withStatus(404);
+            $response->getBody()->write(json_encode(['error' => 'Training video not found.']));
+                return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
-        $stmt = $conn->prepare('
-            INSERT INTO public.employee_training_progress (employee_id, user_id, video_id, completed, completed_at, updated_at)
-            VALUES (:empId, :userId, :videoId, :completed, :completedAt, NOW())
-            ON CONFLICT (employee_id, video_id)
-            DO UPDATE SET 
-                completed = EXCLUDED.completed,
-                completed_at = EXCLUDED.completed_at,
-                updated_at = NOW()
-            RETURNING id, employee_id, video_id, completed, completed_at
-        ');
-        
+        $stmt = $conn->prepare((
+            "\n            INSERT INTO public.employee_training_progress (employee_id, user_id, "
+            . "video_id, completed, completed_at, updated_at)\n            VALUES (:empId, :userId, "
+            . ":videoId, :completed, :completedAt, NOW())\n            ON CONFLICT (employee_id, "
+            . "video_id)\n            DO UPDATE SET \n                completed = EXCLUDED.completed,\n  "
+            . "              completed_at = EXCLUDED.completed_at,\n                updated_at = NOW()\n "
+            . "           RETURNING id, employee_id, video_id, completed, completed_at\n        "
+        ));
+
         $now = $completed ? date('Y-m-d H:i:s') : null;
         $stmt->execute([
             ':empId' => $employeeId,
@@ -132,12 +137,12 @@ $app->post('/api/employee/training/progress', function (Request $request, Respon
             ':completed' => $completed ? 1 : 0,
             ':completedAt' => $now
         ]);
-        
+
         $result = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($result) {
             $result['completed'] = filter_var($result['completed'], FILTER_VALIDATE_BOOLEAN);
         }
-        
+
         $response->getBody()->write(json_encode([
             'success' => true,
             'video_id' => $videoId,
@@ -154,7 +159,7 @@ $app->post('/api/employee/training/progress', function (Request $request, Respon
 // GET /api/employee/training/progress - Get all progress records for current employee
 $app->get('/api/employee/training/progress', function (Request $request, Response $response, $args) {
     $user = $request->getAttribute('user');
-    
+
     $db = new Database();
     $conn = $db->getConnection();
 
@@ -162,14 +167,14 @@ $app->get('/api/employee/training/progress', function (Request $request, Respons
         $stmtEmp = $conn->prepare('SELECT id FROM employee WHERE "userId" = :uid LIMIT 1');
         $stmtEmp->execute([':uid' => $user->id]);
         $employeeRecord = $stmtEmp->fetch(PDO::FETCH_ASSOC);
-        
+
         if (!$employeeRecord) {
             $response->getBody()->write(json_encode([]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         }
-        
+
         $employeeId = $employeeRecord['id'];
-        
+
         $stmt = $conn->prepare('
             SELECT video_id, completed, completed_at, created_at, updated_at
             FROM public.employee_training_progress
@@ -178,7 +183,7 @@ $app->get('/api/employee/training/progress', function (Request $request, Respons
         $stmt->execute([':empId' => $employeeId]);
         $records = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $formatted = array_map(function($r) {
+        $formatted = array_map(function ($r) {
             $r['completed'] = filter_var($r['completed'], FILTER_VALIDATE_BOOLEAN);
             return $r;
         }, $records);

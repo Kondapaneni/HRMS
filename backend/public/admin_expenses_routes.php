@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -50,7 +51,10 @@ $app->get('/api/admin/expenses', function (Request $request, Response $response,
         $queryParams = [];
 
         if (!empty($search)) {
-            $whereConditions[] = '(e."firstName" ILIKE ? OR e."lastName" ILIKE ? OR e."employeeId" ILIKE ? OR ex.title ILIKE ? OR ex.category ILIKE ?)';
+            $whereConditions[] = (
+                '(e."firstName" ILIKE ? OR e."lastName" ILIKE ? OR e."employeeId" ILIKE ? OR ex.title '
+                . 'ILIKE ? OR ex.category ILIKE ?)'
+            );
             $searchTerm = '%' . $search . '%';
             $queryParams[] = $searchTerm;
             $queryParams[] = $searchTerm;
@@ -85,7 +89,9 @@ $app->get('/api/admin/expenses', function (Request $request, Response $response,
 
         // Fetch paginated expenses
         $dataSql = "
-            SELECT ex.id, ex.user_id, ex.title, ex.description, ex.amount, ex.category, ex.bill_url, ex.status, ex.remarks, ex.created_at, ex.updated_at, e.\"firstName\", e.\"lastName\", e.\"employeeId\" as employee_ref, e.\"position\", e.\"department\"
+            SELECT ex.id, ex.user_id, ex.title, ex.description, ex.amount, ex.category, ex.bill_url, "
+                . "ex.status, ex.remarks, ex.created_at, ex.updated_at, e.\"firstName\", e.\"lastName\", "
+                . "e.\"employeeId\" as employee_ref, e.\"position\", e.\"department\"
             FROM expenses ex
             LEFT JOIN employee e ON ex.user_id = e.\"userId\"
             $whereSql
@@ -118,7 +124,7 @@ $app->get('/api/admin/expenses', function (Request $request, Response $response,
 $app->put('/api/admin/expenses/{id}', function (Request $request, Response $response, $args) {
     $data = $request->getParsedBody();
     $expenseId = $args['id'];
-    
+
     $status = $data['status'] ?? '';
     $remarks = $data['remarks'] ?? '';
 
@@ -131,7 +137,9 @@ $app->put('/api/admin/expenses/{id}', function (Request $request, Response $resp
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('UPDATE expenses SET status = ?, remarks = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
+        $stmt = $conn->prepare(
+            'UPDATE expenses SET status = ?, remarks = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
         $stmt->execute([$status, $remarks, $expenseId]);
 
         $response->getBody()->write(json_encode(['message' => 'Expense updated successfully']));

@@ -1,4 +1,5 @@
-import React from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+
 import { 
   FileText, 
   CheckCircle2, 
@@ -96,7 +97,7 @@ const MobileDocumentUploadCard = ({ docType, currentDoc, onUpload, isUploading, 
                 {currentDoc.file_name}
               </p>
               <p className="text-[10px] text-[var(--muted)]">
-                Uploaded {new Date(currentDoc.uploaded_at).toLocaleDateString()}
+                Uploaded {formatBusinessDate(new Date(currentDoc.uploaded_at))}
               </p>
             </div>
           </div>

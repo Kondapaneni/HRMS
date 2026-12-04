@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Config;
 
 final class DatabaseUnavailableException extends \RuntimeException

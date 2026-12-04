@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import { useEffect, useState } from 'react';
 import api from '../api/axios';
 
 const privatePath=/^\/api\/media\/loan-applications\/[0-9a-f-]{36}\/(?:documents\/(?:applicant_photo|co_applicant_photo|guarantor_[123]_photo)\/|signature\/)[0-9a-f]{48}$/;
@@ -22,17 +22,3 @@ export default function PrivateLoanImage({src,alt='',className='',onLoad,onError
     onError={e=>{setState(s=>s?.src===src?{...s,status:'error'}:s);onError?.(e);}}/>;
 }
 
-export async function waitForPrivateLoanImages(urls,timeout=6000){
-  const unique=[...new Set(urls.filter(Boolean))];
-  if(!unique.length)return;
-  const end=Date.now()+timeout;
-  while(Date.now()<end){
-    const nodes=Array.from(document.querySelectorAll('[data-private-loan-image]'));
-    if(unique.every(url=>{
-      const matches=nodes.filter(n=>n.dataset.privateLoanImage===url);
-      return matches.length>0&&matches.every(n=>n.dataset.privateLoanState==='loaded');
-    }))return;
-    await new Promise(resolve=>setTimeout(resolve,100));
-  }
-  throw new Error('Private photos have not loaded.');
-}

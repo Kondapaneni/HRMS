@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { createPortal } from 'react-dom';
@@ -10,28 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 
-import { 
-  Briefcase, 
-  Users, 
-  Plus, 
-  FileText, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  Calendar, 
-  BadgeCheck, 
-  Search, 
-  Building2, 
-  MapPin, 
-  IndianRupee, 
-  Sparkles, 
-  ExternalLink, 
-  UserCheck, 
-  Award, 
-  ArrowLeft,
-  X,
-  CalendarDays
-} from 'lucide-react';
+import { Briefcase, Users, Plus, FileText, CheckCircle2, XCircle, Clock, Calendar, BadgeCheck, Building2, MapPin, IndianRupee, Sparkles, ExternalLink, UserCheck, Award, ArrowLeft, X, CalendarDays } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { pdf, PDFViewer } from '@react-pdf/renderer';
 import OfferLetterPDF from '../components/offerLetter/OfferLetterPDF';
@@ -81,12 +61,12 @@ const AdminRecruitment = () => {
     queryFn:({signal})=>fetchCompleteList(api,'/admin/jobs/options','jobs',{signal}),
     enabled:activeTab==='applications',
   });
-  useEffect(()=>{
+  
     if(jobData&&!jobsFetching&&jobPage>Math.max(1,Math.ceil(jobTotal/limit)))setJobPage(Math.max(1,Math.ceil(jobTotal/limit)));
-  },[jobData,jobsFetching,jobPage,jobTotal]);
-  useEffect(()=>{
+  
+  
     if(appData&&!appsFetching&&appPage>Math.max(1,Math.ceil(appTotal/limit)))setAppPage(Math.max(1,Math.ceil(appTotal/limit)));
-  },[appData,appsFetching,appPage,appTotal]);
+  
 
   const { data: branches = [] } = useQuery({
     queryKey: ['admin', 'branches'],
@@ -168,7 +148,7 @@ const AdminRecruitment = () => {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ app, userInfo, newStatus, additionalNotes = '' }) => {
+    mutationFn: async ({ app, newStatus, additionalNotes = '' }) => {
       await api.put(`/admin/applications/${app.id}/status`, { 
         status: newStatus, 
         notes: additionalNotes || `Application status updated to ${newStatus}` 
@@ -310,7 +290,7 @@ const AdminRecruitment = () => {
       const pdfData = {
         firstName: offerData.firstName,
         lastName: offerData.lastName,
-        date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+        date: formatBusinessDate(new Date(),'en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
         jobTitle: offerData.position,
         department: offerData.department,
         joiningDate: offerData.joiningDate,
@@ -490,7 +470,7 @@ const AdminRecruitment = () => {
                       <span className="font-medium text-[var(--text)]">Compensation:</span> {job.salary_min && job.salary_max ? `₹${Number(job.salary_min).toLocaleString('en-IN')} - ₹${Number(job.salary_max).toLocaleString('en-IN')}` : 'Disclosed upon request'}
                     </div>
                     <div>
-                      <span className="font-medium text-[var(--text)]">Deadline:</span> {job.deadline ? new Date(job.deadline).toLocaleDateString() : 'Open until filled'}
+                      <span className="font-medium text-[var(--text)]">Deadline:</span> {job.deadline ? formatBusinessDate(new Date(job.deadline)) : 'Open until filled'}
                     </div>
                   </div>
 
@@ -935,7 +915,7 @@ const AdminRecruitment = () => {
                 <OfferLetterPDF data={{
                   firstName: offerData.firstName || '[Candidate',
                   lastName: offerData.lastName || 'Name]',
-                  date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+                  date: formatBusinessDate(new Date(),'en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
                   jobTitle: offerData.position || '[Position]',
                   department: offerData.department || '[Department]',
                   joiningDate: offerData.joiningDate || '[Joining Date]',
@@ -1103,7 +1083,7 @@ const AdminRecruitment = () => {
                           <div className="flex justify-between items-center">
                             <h4 className="font-medium text-[13px] text-[var(--text)]">{event.status_change}</h4>
                             <span className="text-[11px] text-[var(--muted)] bg-[var(--surface)] px-2 py-0.5 rounded-[6px]">
-                              {new Date(event.created_at).toLocaleDateString()}
+                              {formatBusinessDate(new Date(event.created_at))}
                             </span>
                           </div>
                           {event.notes && (

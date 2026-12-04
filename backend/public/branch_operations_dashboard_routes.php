@@ -4,11 +4,13 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Services\LoanDocuments;
 
-/**
+/*
  * Branch Operations Dashboard Routes
  * Scoped strictly to the logged-in employee's branch stored on leads & applications
  */
+
 $app->get('/api/branch-operations/dashboard', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
 
@@ -25,24 +27,21 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             : ($decodedToken['id'] ?? $decodedToken['user_id'] ?? null);
 
         if (!$userId) {
-            $response->getBody()->write(json_encode(['error' => 'Unauthorized user']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
+            return \App\Utils\ApiResponse::json($response, 401, ['error' => 'Unauthorized user']);
         }
 
         // Fetch user's assigned branch matching employee_profile_routes.php
-        $empStmt = $conn->prepare('
-            SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
-                   b.name as branch_name
-            FROM employee e
-            LEFT JOIN branches b ON e.branch = b.id
-            WHERE e."userId" = ? LIMIT 1
-        ');
+        $empStmt = $conn->prepare((
+            "\n            SELECT e.id, e.\"employeeId\", e.\"userId\", e.\"firstName\", "
+            . "e.\"lastName\", e.email, e.department, e.position, e.branch,\n                   b.name "
+            . "as branch_name\n            FROM employee e\n            LEFT JOIN branches b ON e.branch "
+            . "= b.id\n            WHERE e.\"userId\" = ? LIMIT 1\n        "
+        ));
         $empStmt->execute([$userId]);
         $emp = $empStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$emp) {
-            $response->getBody()->write(json_encode(['error' => 'Employee profile not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Employee profile not found']);
         }
 
         $userBranch = $emp['branch'] ?? null;
@@ -69,34 +68,26 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         }
 
         // Fetch strictly the distinct creators who created leads and applications belonging to this branch
-        $creatorsStmt = $conn->prepare("
-            SELECT DISTINCT
-                e.\"userId\" as user_id,
-                e.\"firstName\",
-                e.\"lastName\",
-                e.email,
-                active_creators.has_loans,
-                active_creators.has_sales
-            FROM (
-                SELECT uid,
-                       bool_or(is_loan) as has_loans,
-                       bool_or(is_sale) as has_sales
-                FROM (
-                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL
-                    UNION ALL
-                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL
-                    UNION ALL
-                    SELECT created_by as uid, false as is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS NOT NULL
-                ) combined
-                GROUP BY uid
-            ) active_creators
-            JOIN public.employee e ON active_creators.uid = e.\"userId\"
-            ORDER BY e.\"firstName\" ASC, e.\"lastName\" ASC
-        ");
+        $creatorsStmt = $conn->prepare((
+            "\n            SELECT DISTINCT\n                e.\"userId\" as user_id,\n                "
+            . "e.\"firstName\",\n                e.\"lastName\",\n                e.email,\n             "
+            . "   active_creators.has_loans,\n                active_creators.has_sales\n            "
+            . "FROM (\n                SELECT uid,\n                       bool_or(is_loan) as "
+            . "has_loans,\n                       bool_or(is_sale) as has_sales\n                FROM (\n"
+            . '                    SELECT created_by as uid, true as is_loan, false as is_sale FROM '
+            . "public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL\n                    "
+            . "UNION ALL\n                    SELECT created_by as uid, true as is_loan, false as "
+            . "is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL\n "
+            . "                   UNION ALL\n                    SELECT created_by as uid, false as "
+            . 'is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS '
+            . "NOT NULL\n                ) combined\n                GROUP BY uid\n            ) "
+            . "active_creators\n            JOIN public.employee e ON active_creators.uid = "
+            . "e.\"userId\"\n            ORDER BY e.\"firstName\" ASC, e.\"lastName\" ASC\n        "
+        ));
         $creatorsStmt->execute([':branch' => $userBranch]);
         $creatorsRows = $creatorsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $creators = array_map(function($c) {
+        $creators = array_map(function ($c) {
             $fullName = trim(($c['firstName'] ?? '') . ' ' . ($c['lastName'] ?? ''));
             return [
                 'userId' => (string)$c['user_id'],
@@ -122,43 +113,69 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
 
         // Define the target leads table expression based on pipeline
         if ($selectedPipeline === 'sales') {
-            $leadsTable = "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter)";
+            $leadsTable =
+                "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, "
+                    . "created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE "
+                    . "branch = :branch $empFilter)";
         } elseif ($selectedPipeline === 'loans') {
-            $leadsTable = "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
+            $leadsTable =
+                "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as "
+                    . "is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
         } else {
             $leadsTable = "(
-                SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
+                SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as "
+                    . "is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
                 UNION ALL
-                SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter
+                SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, "
+                    . "created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE "
+                    . "branch = :branch $empFilter
             )";
         }
 
         // One scoped scan replaces four independent count queries.
         $stmt = $conn->prepare("
-            SELECT COUNT(*) FILTER (WHERE date_trunc('month',created_at)=date_trunc('month',CURRENT_DATE)) AS this_month,
-                   COUNT(*) FILTER (WHERE date_trunc('month',created_at)=date_trunc('month',CURRENT_DATE-INTERVAL '1 month')) AS last_month,
-                   COUNT(*) FILTER (WHERE status IN ('New','Active','In Progress','Follow Up','Contacted')) AS active,
-                   COUNT(*) FILTER (WHERE status='Converted') AS converted
-            FROM $leadsTable l
+            SELECT COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                . "date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')) AS total_leads_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "(date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 "
+                        . "month')) AS total_leads_last_month,
+                    COUNT(*) FILTER (WHERE (status IN ('New','Active','In Progress','Follow Up','Contacted') "
+                        . "OR (is_sale AND status IN ('Proposal Sent','Negotiation')))) AS active_opportunities,
+                    COUNT(*) FILTER (WHERE (status='Converted' OR (is_sale AND status='Won'))) AS converted_leads,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND ((status IN "
+                        . "('New','Active','In Progress','Follow Up','Contacted') OR (is_sale AND status IN "
+                        . "('Proposal Sent','Negotiation'))))) AS active_this_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "(date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 "
+                        . "month') AND ((status IN ('New','Active','In Progress','Follow Up','Contacted') OR "
+                        . "(is_sale AND status IN ('Proposal Sent','Negotiation'))))) AS active_last_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND "
+                        . "((status='Converted' OR (is_sale AND status='Won')))) AS converted_this_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = "
+                        . "(date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 "
+                        . "month') AND ((status='Converted' OR (is_sale AND status='Won')))) AS converted_last_month
+             FROM $leadsTable l
         ");
         $stmt->execute($params);
-        $summary=$stmt->fetch(PDO::FETCH_ASSOC);
-        $totalLeadsMonth=(int)$summary['this_month'];
-        $lastMonthTotal=(int)$summary['last_month'];
-        $activeOpportunities=(int)$summary['active'];
-        $convertedLeads=(int)$summary['converted'];
+        $summary = $stmt->fetch(PDO::FETCH_ASSOC);
+        $stats = \App\Utils\DashboardMetrics::fromCounts($summary ?: []);
 
         // 4. Daily Trends (Last 7 Days)
         $stmt = $conn->prepare("
             WITH last_7_days AS (
-                SELECT generate_series(CURRENT_DATE - INTERVAL '6 days', CURRENT_DATE, '1 day'::interval)::date AS d
+                SELECT generate_series((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '6 "
+                    . "days', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date, '1 day'::interval)::date AS d
             )
             SELECT
                 to_char(d, 'Dy') as name,
-                COALESCE(SUM(CASE WHEN l.status != 'Converted' THEN 1 ELSE 0 END), 0) as leads,
-                COALESCE(SUM(CASE WHEN l.status = 'Converted' THEN 1 ELSE 0 END), 0) as converted
+                COALESCE(SUM(CASE WHEN NOT (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 "
+                    . "ELSE 0 END), 0) as leads,
+                COALESCE(SUM(CASE WHEN (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 "
+                    . "ELSE 0 END), 0) as converted
             FROM last_7_days
-            LEFT JOIN $leadsTable l ON date(l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') = d
+            LEFT JOIN $leadsTable l ON date(l.created_at AT TIME ZONE 'Asia/Kolkata') = d
             GROUP BY d
             ORDER BY d ASC;
         ");
@@ -168,27 +185,23 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         // 5. Monthly Trends (Last 6 Months)
         $stmt = $conn->prepare("
             WITH last_6_months AS (
-                SELECT generate_series(date_trunc('month', CURRENT_DATE) - INTERVAL '5 months', date_trunc('month', CURRENT_DATE), '1 month'::interval)::date AS m
+                SELECT generate_series(date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE "
+                    . "'Asia/Kolkata')::date) - INTERVAL '5 months', date_trunc('month', (CURRENT_TIMESTAMP AT "
+                    . "TIME ZONE 'Asia/Kolkata')::date), '1 month'::interval)::date AS m
             )
             SELECT
                 to_char(m, 'Mon') as name,
-                COALESCE(SUM(CASE WHEN l.status != 'Converted' THEN 1 ELSE 0 END), 0) as leads,
-                COALESCE(SUM(CASE WHEN l.status = 'Converted' THEN 1 ELSE 0 END), 0) as converted
+                COALESCE(SUM(CASE WHEN NOT (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 "
+                    . "ELSE 0 END), 0) as leads,
+                COALESCE(SUM(CASE WHEN (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 "
+                    . "ELSE 0 END), 0) as converted
             FROM last_6_months
-            LEFT JOIN $leadsTable l ON date_trunc('month', l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') = m
+            LEFT JOIN $leadsTable l ON date_trunc('month', l.created_at AT TIME ZONE 'Asia/Kolkata') = m
             GROUP BY m
             ORDER BY m ASC;
         ");
         $stmt->execute($params);
         $monthlyData = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        // 6. Last Month comparison (included in the aggregate above)
-        $percentChangeTotal = 0;
-        if ($lastMonthTotal > 0) {
-            $percentChangeTotal = round((($totalLeadsMonth - $lastMonthTotal) / $lastMonthTotal) * 100);
-        } elseif ($totalLeadsMonth > 0) {
-            $percentChangeTotal = 100;
-        }
 
         // 7. Recent 10 Leads
         $recentLeadsStmt = $conn->prepare("
@@ -210,7 +223,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             LIMIT 10
         ");
         $recentLeadsStmt->execute($params);
-        $recentLeads = array_map([\App\Utils\PrivacyMask::class,'lead'],$recentLeadsStmt->fetchAll(PDO::FETCH_ASSOC));
+        $recentLeads = array_map([\App\Utils\PrivacyMask::class,'lead'], $recentLeadsStmt->fetchAll(PDO::FETCH_ASSOC));
 
         // 8. Recent 10 Loan Applications (or empty if sales-only)
         if ($selectedPipeline === 'sales') {
@@ -237,34 +250,17 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             $recentApps = $recentAppsStmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
-        // OPTIMIZATION: the original code called getBranchLoanDocumentsFromTable()
-        // once per application inside this loop (10 extra queries for 10 recent
-        // apps). Batched into a single query when the batch helper is available
-        // (defined alongside getBranchLoanDocumentsFromTable in the branch
-        // applications routes file), falling back to the original per-row calls
-        // if it isn't loaded, exactly as the original defensive
-        // function_exists() check did.
-        $docsByAppId = function_exists('getBranchLoanDocumentsBatch')
-            ? getBranchLoanDocumentsBatch($conn, $recentApps)
-            : null;
-
+        // Use the shared service regardless of route registration order.
+        $docsByAppId = LoanDocuments::batch($conn, $recentApps);
         foreach ($recentApps as &$app) {
             if (isset($app['form_data']) && is_string($app['form_data'])) {
                 $app['form_data'] = json_decode($app['form_data'], true);
             }
-            if ($docsByAppId !== null && function_exists('resolveBranchLoanDocumentsForRow')) {
-                $appDocs = resolveBranchLoanDocumentsForRow($docsByAppId, $app['application_id'] ?? null, $app['id'] ?? null, $app['lead_id'] ?? null);
-                if (is_array($app['form_data'])) {
-                    $app['form_data']['documents'] = $appDocs;
-                }
-                $app['documents'] = $appDocs;
-            } elseif (function_exists('getBranchLoanDocumentsFromTable')) {
-                $appDocs = getBranchLoanDocumentsFromTable($conn, $app['application_id'] ?? null, $app['id'] ?? null, $app['lead_id'] ?? null);
-                if (is_array($app['form_data'])) {
-                    $app['form_data']['documents'] = $appDocs;
-                }
-                $app['documents'] = $appDocs;
+            $appDocs = LoanDocuments::resolve($docsByAppId, (string) $app['id']);
+            if (is_array($app['form_data'])) {
+                $app['form_data']['documents'] = $appDocs;
             }
+            $app['documents'] = $appDocs;
         }
         unset($app);
 
@@ -273,25 +269,18 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
                 'id' => $userBranch,
                 'name' => $userBranchName
             ],
-            'stats' => [
-                'total_leads_month' => (int)$totalLeadsMonth,
-                'percent_change_total' => $percentChangeTotal,
-                'active_opportunities' => (int)$activeOpportunities,
-                'percent_change_active' => 5,
-                'converted_leads' => (int)$convertedLeads,
-                'percent_change_converted' => 12
-            ],
+            'stats' => $stats,
             'creators' => $creators,
             'recentLeads' => $recentLeads,
             'recentApplications' => $recentApps,
-            'dailyData' => array_map(function($row) {
+            'dailyData' => array_map(function ($row) {
                 return [
                     'name' => $row['name'],
                     'leads' => (int)$row['leads'],
                     'converted' => (int)$row['converted']
                 ];
             }, $dailyData),
-            'monthlyData' => array_map(function($row) {
+            'monthlyData' => array_map(function ($row) {
                 return [
                     'name' => $row['name'],
                     'leads' => (int)$row['leads'],
@@ -300,15 +289,20 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             }, $monthlyData)
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\PDOException $e) {
-        error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Database error while fetching branch dashboard data']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        error_log('Request failed: ' . get_class($e));
+        return \App\Utils\ApiResponse::json(
+            $response,
+            500,
+            ['error' => 'Database error while fetching branch dashboard data']
+        );
     } catch (\Exception $e) {
-        error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching branch dashboard data']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        error_log('Request failed: ' . get_class($e));
+        return \App\Utils\ApiResponse::json(
+            $response,
+            500,
+            ['error' => 'An error occurred while fetching branch dashboard data']
+        );
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
 
@@ -333,24 +327,21 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             : ($decodedToken['id'] ?? $decodedToken['user_id'] ?? null);
 
         if (!$userId) {
-            $response->getBody()->write(json_encode(['error' => 'Unauthorized user']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
+            return \App\Utils\ApiResponse::json($response, 401, ['error' => 'Unauthorized user']);
         }
 
         // Fetch user's assigned branch
-        $empStmt = $conn->prepare('
-            SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
-                   b.name as branch_name
-            FROM employee e
-            LEFT JOIN branches b ON e.branch = b.id
-            WHERE e."userId" = ? LIMIT 1
-        ');
+        $empStmt = $conn->prepare((
+            "\n            SELECT e.id, e.\"employeeId\", e.\"userId\", e.\"firstName\", "
+            . "e.\"lastName\", e.email, e.department, e.position, e.branch,\n                   b.name "
+            . "as branch_name\n            FROM employee e\n            LEFT JOIN branches b ON e.branch "
+            . "= b.id\n            WHERE e.\"userId\" = ? LIMIT 1\n        "
+        ));
         $empStmt->execute([$userId]);
         $emp = $empStmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$emp) {
-            $response->getBody()->write(json_encode(['error' => 'Employee profile not found']));
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Employee profile not found']);
         }
 
         $userBranch = $emp['branch'] ?? null;
@@ -377,34 +368,26 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         }
 
         // Fetch creators for this branch so the dropdown filter can be populated
-        $creatorsStmt = $conn->prepare("
-            SELECT DISTINCT
-                e.\"userId\" as user_id,
-                e.\"firstName\",
-                e.\"lastName\",
-                e.email,
-                active_creators.has_loans,
-                active_creators.has_sales
-            FROM (
-                SELECT uid,
-                       bool_or(is_loan) as has_loans,
-                       bool_or(is_sale) as has_sales
-                FROM (
-                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL
-                    UNION ALL
-                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL
-                    UNION ALL
-                    SELECT created_by as uid, false as is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS NOT NULL
-                ) combined
-                GROUP BY uid
-            ) active_creators
-            JOIN public.employee e ON active_creators.uid = e.\"userId\"
-            ORDER BY e.\"firstName\" ASC, e.\"lastName\" ASC
-        ");
+        $creatorsStmt = $conn->prepare((
+            "\n            SELECT DISTINCT\n                e.\"userId\" as user_id,\n                "
+            . "e.\"firstName\",\n                e.\"lastName\",\n                e.email,\n             "
+            . "   active_creators.has_loans,\n                active_creators.has_sales\n            "
+            . "FROM (\n                SELECT uid,\n                       bool_or(is_loan) as "
+            . "has_loans,\n                       bool_or(is_sale) as has_sales\n                FROM (\n"
+            . '                    SELECT created_by as uid, true as is_loan, false as is_sale FROM '
+            . "public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL\n                    "
+            . "UNION ALL\n                    SELECT created_by as uid, true as is_loan, false as "
+            . "is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL\n "
+            . "                   UNION ALL\n                    SELECT created_by as uid, false as "
+            . 'is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS '
+            . "NOT NULL\n                ) combined\n                GROUP BY uid\n            ) "
+            . "active_creators\n            JOIN public.employee e ON active_creators.uid = "
+            . "e.\"userId\"\n            ORDER BY e.\"firstName\" ASC, e.\"lastName\" ASC\n        "
+        ));
         $creatorsStmt->execute([':branch' => $userBranch]);
         $creatorsRows = $creatorsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $creators = array_map(function($c) {
+        $creators = array_map(function ($c) {
             $fullName = trim(($c['firstName'] ?? '') . ' ' . ($c['lastName'] ?? ''));
             return [
                 'userId' => (string)$c['user_id'],
@@ -432,14 +415,22 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
 
         // Base leads tables based on pipeline
         if ($selectedPipeline === 'sales') {
-            $leadsTable = "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter)";
+            $leadsTable =
+                "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, "
+                    . "created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE "
+                    . "branch = :branch $empFilter)";
         } elseif ($selectedPipeline === 'loans') {
-            $leadsTable = "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
+            $leadsTable =
+                "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as "
+                    . "is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
         } else {
             $leadsTable = "(
-                SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
+                SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as "
+                    . "is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
                 UNION ALL
-                SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter
+                SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, "
+                    . "created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE "
+                    . "branch = :branch $empFilter
             )";
         }
 
@@ -450,7 +441,8 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
                 COALESCE(SUM(CASE WHEN is_sale = false THEN 1 ELSE 0 END), 0) as count_loans,
                 COALESCE(SUM(CASE WHEN is_sale = true THEN 1 ELSE 0 END), 0) as count_sales,
                 COALESCE(SUM(CASE WHEN status = 'New' THEN 1 ELSE 0 END), 0) as count_new,
-                COALESCE(SUM(CASE WHEN status IN ('Follow Up', 'Contacted', 'Active', 'In Progress') THEN 1 ELSE 0 END), 0) as count_follow_up,
+                COALESCE(SUM(CASE WHEN status IN ('Follow Up', 'Contacted', 'Active', 'In Progress') THEN 1 "
+                    . "ELSE 0 END), 0) as count_follow_up,
                 COALESCE(SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) as count_converted,
                 COALESCE(SUM(CASE WHEN status = 'Not Interested' THEN 1 ELSE 0 END), 0) as count_not_interested
             FROM $leadsTable l
@@ -496,15 +488,18 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
 
         $extraWhere = !empty($whereClauses) ? " WHERE " . implode(" AND ", $whereClauses) : "";
 
-        $paged = array_key_exists('limit',$queryParams);
+        $paged = array_key_exists('limit', $queryParams);
         $total = null;
         $pageSql = '';
         if ($paged) {
-            [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams,25);
-            $totalStmt = $conn->prepare("SELECT COUNT(*) FROM $leadsTable l LEFT JOIN public.employee e ON l.created_by=e.\"userId\" $extraWhere");
+            [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams, 25);
+            $totalStmt = $conn->prepare(
+                "SELECT COUNT(*) FROM $leadsTable l LEFT JOIN public.employee e ON l.created_by=e.\"userId\" "
+                    . "$extraWhere"
+            );
             $totalStmt->execute($queryParamsList);
             $total = (int)$totalStmt->fetchColumn();
-            $pageSql = ' LIMIT '.$limit.' OFFSET '.$offset;
+            $pageSql = ' LIMIT ' . $limit . ' OFFSET ' . $offset;
         }
         $leadsStmt = $conn->prepare("
             SELECT
@@ -526,7 +521,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             ORDER BY l.created_at DESC,l.is_sale,l.id DESC $pageSql
         ");
         $leadsStmt->execute($queryParamsList);
-        $leads = array_map([\App\Utils\PrivacyMask::class,'lead'],$leadsStmt->fetchAll(PDO::FETCH_ASSOC));
+        $leads = array_map([\App\Utils\PrivacyMask::class,'lead'], $leadsStmt->fetchAll(PDO::FETCH_ASSOC));
 
         $response->getBody()->write(json_encode([
             'success' => true,
@@ -537,17 +532,13 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             'creators' => $creators,
             'leads' => $leads,
             'counts' => $counts
-        ] + ($paged ? ['total'=>$total] : [])));
+        ] + ($paged ? ['total' => $total] : [])));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\PDOException $e) {
-        error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'Database error while fetching leads']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        error_log('Request failed: ' . get_class($e));
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while fetching leads']);
     } catch (\Exception $e) {
-        error_log('Request failed: '.get_class($e));
-        $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching leads']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+        error_log('Request failed: ' . get_class($e));
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while fetching leads']);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
-

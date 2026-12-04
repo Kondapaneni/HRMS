@@ -3,18 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
 import ListPagination from '../components/ui/ListPagination';
 import { getSalesLeads } from '../services/salesServices';
-import { 
-  Search, 
-  Phone, 
-  MapPin, 
-  CheckCircle2, 
-  Clock, 
-  Loader2, 
-  Plus, 
-  XCircle, 
-  RefreshCw,
-  Eye
-} from 'lucide-react';
+import { Phone, MapPin, CheckCircle2, Clock, Loader2, Plus, XCircle, RefreshCw, Eye } from 'lucide-react';
 import { format } from 'date-fns';
 import OriginationMobileSaleLeadsList from './OriginationMobileSaleLeadsList';
 import AddLeadSidebar from '../components/AddLeadSidebar';
@@ -32,9 +21,11 @@ const OriginationSaleLeadsList = () => {
 
   // Debounce the search input
   React.useEffect(() => {
+    // An unchanged search must never reset a page (including on initial mount).
+    if (searchTerm === debouncedSearch) return;
     const timer = setTimeout(() => {setDebouncedSearch(searchTerm);setPage(1);}, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   const {data:response,isLoading,isFetching,error,refetch}=useQuery({
     queryKey:['sales','leads','list',debouncedSearch,'page',selectedStatusFilter,page],
@@ -43,7 +34,7 @@ const OriginationSaleLeadsList = () => {
   const filteredLeads=response?.leads||[];
   const total=response?.total??0;
   const statusCounts=response?.stats||{All:0,New:0,'Follow Up':0,Converted:0,'Not Interested':0};
-  React.useEffect(()=>{if(response&&!isFetching&&page>Math.max(1,Math.ceil(total/25)))setPage(Math.max(1,Math.ceil(total/25)));},[response,isFetching,page,total]);
+  if (response && !isFetching && page > Math.max(1, Math.ceil(total / 25))) setPage(Math.max(1, Math.ceil(total / 25)));
   const pagination={page,total,limit:25,setPage,loading:isFetching,error,retry:refetch};
 
   const getStatusBadge = (status) => {

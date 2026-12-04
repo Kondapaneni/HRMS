@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import { formatWallClockTime } from '../utils/calendarDates.js';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { createPortal } from 'react-dom';
 import { Globe, Clock, Edit2, Trash2, AlertTriangle, X, Plus, MapPin } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import api from '../api/axios';
@@ -10,7 +11,7 @@ import toast from 'react-hot-toast';
 import Button from '../components/ui/Button';
 
 const AdminAttendanceConfig = () => {
-  const navigate = useNavigate();
+
   const queryClient = useQueryClient();
 
   const [showGeoModal, setShowGeoModal] = useState(false);
@@ -97,7 +98,7 @@ const AdminAttendanceConfig = () => {
         toast.success('Shift time deleted successfully');
       }
       queryClient.invalidateQueries({ queryKey: ['admin', 'attendance-extras'] });
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete item');
     } finally {
       setItemToDelete(null);
@@ -285,13 +286,13 @@ const AdminAttendanceConfig = () => {
                         </span>
                       </td>
                       <td className="px-3 py-2.5 text-xs text-[var(--text)] font-medium">
-                        {new Date(`2000-01-01T${shift.startTime}`).toLocaleTimeString('en-US', {
+                        {formatWallClockTime(shift.startTime,'en-US', {
                           hour: '2-digit',
                           minute: '2-digit'
                         })}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-[var(--text)] font-medium">
-                        {new Date(`2000-01-01T${shift.endTime}`).toLocaleTimeString('en-US', {
+                        {formatWallClockTime(shift.endTime,'en-US', {
                           hour: '2-digit',
                           minute: '2-digit'
                         })}

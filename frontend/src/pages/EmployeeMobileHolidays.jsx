@@ -1,29 +1,18 @@
+import { formatBusinessDate, businessDateKey, getBusinessCalendarDate } from '../utils/calendarDates.js';
 import PrivateImage from '../components/PrivateImage';
-import React, { useState, useRef } from 'react';
-import { 
-  ArrowLeft,
-  Calendar as CalendarIcon, 
-  CalendarDays, 
-  Sparkles, 
-  AlertCircle, 
-  Clock, 
-  CheckCircle2, 
-  PartyPopper,
-  Flame,
-  Check,
-  Loader2
-} from 'lucide-react';
-import { motion } from 'framer-motion';
+import { useState } from 'react';
+import { Calendar as CalendarIcon, Sparkles, AlertCircle, CheckCircle2, PartyPopper } from 'lucide-react';
+
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+
 import api from '../api/axios';
 import PageLoader from '../components/PageLoader';
 
 const EmployeeMobileHolidays = () => {
-  const navigate = useNavigate();
+
   const [filterMode, setFilterMode] = useState('upcoming'); // 'upcoming' | 'all' | 'past'
 
-  const { data: holidays = [], isLoading: loading, isFetching } = useQuery({
+  const { data: holidays = [], isLoading: loading } = useQuery({
     queryKey: ['employee', 'holidays'],
     queryFn: async () => {
       const response = await api.get('/employee/holidays');
@@ -33,16 +22,16 @@ const EmployeeMobileHolidays = () => {
     staleTime: 5 * 60 * 1000,
   });
 
-  const hasLoadedOnce = useRef(false);
-  if (!loading && holidays) {
-    hasLoadedOnce.current = true;
-  }
 
-  const todayStr = new Date().toLocaleDateString('en-CA');
-  const currentYear = new Date().getFullYear();
+
+
+
+
+  const todayStr = businessDateKey();
+  const currentYear = getBusinessCalendarDate().year;
   
   const thisYearHolidays = holidays
-    .filter(h => new Date(h.holidayDate).getFullYear() === currentYear)
+    .filter(h => Number(h.holidayDate.slice(0, 4)) === currentYear)
     .sort((a, b) => new Date(a.holidayDate) - new Date(b.holidayDate));
 
   const upcomingHolidays = thisYearHolidays.filter(h => h.holidayDate >= todayStr);
@@ -71,7 +60,7 @@ const EmployeeMobileHolidays = () => {
       ? pastHolidays 
       : thisYearHolidays;
 
-  if (!hasLoadedOnce.current && loading && !holidays.length) {
+  if (loading && !holidays.length) {
     return <PageLoader message="Loading Company Holidays..." />;
   }
 
@@ -182,16 +171,16 @@ const EmployeeMobileHolidays = () => {
                 {nextHoliday.holidayName}
               </h3>
               <p className="text-xs text-[var(--muted)]">
-                {new Date(nextHoliday.holidayDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                {formatBusinessDate(new Date(nextHoliday.holidayDate),'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
               </p>
             </div>
 
             <div className="flex flex-col items-center justify-center min-w-[3.25rem] px-2.5 py-1.5 rounded-[12px] bg-[var(--brand-tint)] text-[var(--brand-deep)] border border-[var(--brand)]/20 shadow-2xs shrink-0">
               <span className="text-[10px] font-bold uppercase tracking-wider leading-tight">
-                {new Date(nextHoliday.holidayDate).toLocaleDateString('en-GB', { month: 'short' })}
+                {formatBusinessDate(new Date(nextHoliday.holidayDate),'en-GB', { month: 'short' })}
               </span>
               <span className="text-lg font-bold leading-tight mt-0.5">
-                {new Date(nextHoliday.holidayDate).getDate()}
+                {Number(nextHoliday.holidayDate.slice(8, 10))}
               </span>
             </div>
           </div>
@@ -278,10 +267,10 @@ const EmployeeMobileHolidays = () => {
                           : 'bg-[var(--brand-tint)] text-[var(--brand-deep)] border-[var(--brand)]/20'
                     }`}>
                       <span className="text-[10px] font-bold uppercase tracking-wider leading-tight">
-                        {holidayDate.toLocaleDateString('en-GB', { month: 'short' })}
+                        {formatBusinessDate(holidayDate,'en-GB', { month: 'short' })}
                       </span>
                       <span className="text-lg font-bold leading-tight mt-0.5">
-                        {holidayDate.getDate()}
+                        {holidayDate.getUTCDate()}
                       </span>
                     </div>
 
@@ -298,7 +287,7 @@ const EmployeeMobileHolidays = () => {
                         )}
                       </div>
                       <p className="text-[10px] text-[var(--muted)] font-medium mt-0.5">
-                        {holidayDate.toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric' })}
+                        {formatBusinessDate(holidayDate,'en-GB', { weekday: 'long', year: 'numeric' })}
                       </p>
                     </div>
                   </div>

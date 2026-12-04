@@ -1,43 +1,26 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
-import {
-  Lock,
-  Printer,
-  Loader2,
-  X,
-  ArrowLeft,
-  Briefcase,
-  Building2,
-  User,
-  Phone,
-  Calendar,
-  ShieldCheck,
-  CheckCircle2,
-  Copy,
-  FileEdit,
-  Clock,
-  XCircle
-} from 'lucide-react';
-import { format } from 'date-fns';
+import { Lock, Printer, Loader2, X, ArrowLeft, FileEdit } from 'lucide-react';
+
 import toast from 'react-hot-toast';
 import { getBranchLoanApplications, getBranches } from '../services/loanServices';
 import PrivateLoanImage,{waitForPrivateLoanImages} from '../components/PrivateLoanImage';
 import { LoanDetailView } from '../components/forms';
 import BranchOperationsMobileLoansViewApplication from './BranchOperationsMobileLoansViewApplication';
-import { maskPhoneNumber } from '../utils/phoneUtils';
+import '../utils/phoneUtils';
 
-// Helper: Safe date formatter
-const formatDateSafe = (dateStr, formatPattern = 'MMM d, yyyy') => {
-  if (!dateStr) return '—';
-  try {
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? '—' : format(d, formatPattern);
-  } catch (e) {
-    return '—';
-  }
-};
+
+
+
+
+
+
+
+
+
+
 
 export default function BranchOperationsLoansViewApplication() {
   const location = useLocation();
@@ -78,15 +61,17 @@ export default function BranchOperationsLoansViewApplication() {
   const [currentDocs, setCurrentDocs] = useState(
     formData?.documents || application?.documents || application?.form_data?.documents || {}
   );
-  const [localStatus, setLocalStatus] = useState(
+  const [, setLocalStatus] = useState(
     application?.status || formData?.status || 'Under Review'
   );
   const [localTimeline, setLocalTimeline] = useState(
     formData?.timeline || application?.form_data?.timeline || []
   );
 
-  // Sync state if application is loaded via async query
-  useEffect(() => {
+  // Synchronize local editable state only when the source snapshot changes.
+  const [sourceSnapshot, setSourceSnapshot] = useState({ application, formData });
+  if (sourceSnapshot.application !== application || sourceSnapshot.formData !== formData) {
+    setSourceSnapshot({ application, formData });
     if (application) {
       if (application.status) setLocalStatus(application.status);
       const docs = formData?.documents || application.documents || application.form_data?.documents || {};
@@ -94,7 +79,7 @@ export default function BranchOperationsLoansViewApplication() {
       const timeline = formData?.timeline || application.form_data?.timeline || [];
       setLocalTimeline(timeline);
     }
-  }, [application, formData]);
+  }
 
   useEffect(() => {
     if (previewDoc) {
@@ -108,9 +93,9 @@ export default function BranchOperationsLoansViewApplication() {
   }, [previewDoc]);
 
   const appId = application?.application_id || formData?.application_id || 'LA-DRAFT';
-  const dbId = application?.id || formData?.id;
+
   const loanType = application?.loan_type || formData?.loan_type || 'Personal Loan';
-  const appStatus = String(localStatus);
+
 
   const handlePrint = async () => {
     try {
@@ -140,19 +125,19 @@ export default function BranchOperationsLoansViewApplication() {
       setTimeout(() => {
         document.title = originalTitle;
       }, 1000);
-    } catch (e) {
+    } catch {
       toast.error('Please wait for all private photos and signatures to load before printing.');
     } finally {
       setIsPrinting(false);
     }
   };
 
-  const handleCopyId = () => {
-    if (appId) {
-      navigator.clipboard.writeText(appId);
-      toast.success(`Copied Application ID: ${appId}`);
-    }
-  };
+
+
+
+
+
+
 
   // Fetch all company branches to map branch IDs to human-readable names
   const { data: branches = [] } = useQuery({
@@ -196,8 +181,8 @@ export default function BranchOperationsLoansViewApplication() {
     );
   }
 
-  const applicantName = formData?.applicant_name || application?.applicant_name || 'Unnamed Applicant';
-  const applicantPhone = formData?.phone_number || application?.phone_number || '';
+
+
   
   // Resolve friendly branch name from branches table or application data
   const rawBranch = String(application?.branch || formData?.branch || '').trim();

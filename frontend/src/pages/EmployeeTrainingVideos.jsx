@@ -1,23 +1,10 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import SearchBar from '../components/ui/SearchBar';
-import { 
-  Play, 
-  CheckCircle2, 
-  Circle, 
-  Search, 
-  Clock, 
-  Check, 
-  ChevronRight, 
-  ChevronLeft,
-  LayoutGrid,
-  Tv,
-  Film,
-  BookOpen,
-  RotateCcw
-} from 'lucide-react';
+import { Play, CheckCircle2, Circle, Clock, Check, ChevronRight, ChevronLeft, LayoutGrid, Tv, Film, BookOpen, RotateCcw } from 'lucide-react';
 import api from '../api/axios';
 import PrivateTrainingVideo from '../components/PrivateTrainingVideo';
 import EmployeeMobileTrainingVideos from './EmployeeMobileTrainingVideos';
@@ -85,12 +72,6 @@ const EmployeeTrainingVideos = () => {
     setConfirmingVideo(null);
   };
 
-  // Default to first video if not set
-  useEffect(() => {
-    if (videos.length > 0 && !selectedVideoId) {
-      setSelectedVideoId(videos[0].id);
-    }
-  }, [videos, selectedVideoId]);
 
   const activeVideo = useMemo(() => {
     return videos.find(v => v.id === selectedVideoId) || videos[0] || null;
@@ -285,7 +266,7 @@ const EmployeeTrainingVideos = () => {
                         </h2>
                         <p className="text-xs text-[var(--muted)] flex items-center gap-1.5 pt-0.5">
                           <Clock className="w-3.5 h-3.5 text-[var(--muted)]" />
-                          Uploaded on {new Date(activeVideo.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+                          Uploaded on {formatBusinessDate(new Date(activeVideo.created_at),undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
                         </p>
                       </div>
                     </div>
@@ -574,7 +555,7 @@ const EmployeeTrainingVideos = () => {
                           {video.title}
                         </h3>
                         <p className="text-xs text-[var(--muted)] mt-1">
-                          Added {new Date(video.created_at).toLocaleDateString()}
+                          Added {formatBusinessDate(new Date(video.created_at))}
                         </p>
                       </div>
 

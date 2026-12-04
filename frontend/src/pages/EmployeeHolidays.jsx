@@ -1,19 +1,9 @@
+import { localCalendarDate, businessMonthKey, businessDateKey, getBusinessCalendarDate } from '../utils/calendarDates.js';
 import PrivateImage from '../components/PrivateImage';
-import React, { useState, useRef } from 'react';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  Calendar as CalendarIcon, 
-  Loader2, 
-  CalendarDays,
-  Palmtree,
-  Sparkles,
-  Clock,
-  Building,
-  CheckCircle2
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Loader2, CalendarDays, Palmtree, Sparkles, CheckCircle2 } from 'lucide-react';
+
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, getDay, getDate } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useQuery } from '@tanstack/react-query';
@@ -59,8 +49,8 @@ const StatCard = ({ title, value, subtitle, icon: Icon, colorTheme }) => {
 };
 
 const EmployeeHolidays = () => {
-  const navigate = useNavigate();
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+
+  const [currentMonth, setCurrentMonth] = useState(() => localCalendarDate(businessMonthKey() + '-01'));
 
   const monthStr = format(currentMonth, 'yyyy-MM');
 
@@ -75,14 +65,14 @@ const EmployeeHolidays = () => {
     onError: () => toast.error('Failed to load holidays'),
   });
 
-  const hasLoadedOnce = useRef(false);
-  if (!loading && holidays) {
-    hasLoadedOnce.current = true;
-  }
+
+
+
+
 
   const handlePrevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
   const handleNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
-  const handleMonthChange = (e) => setCurrentMonth(new Date(e.target.value + '-01'));
+  const handleMonthChange = (e) => setCurrentMonth(localCalendarDate(e.target.value + '-01'));
 
   // Calendar rendering logic
   const monthStart = startOfMonth(currentMonth);
@@ -91,13 +81,13 @@ const EmployeeHolidays = () => {
   const daysInMonth = getDate(monthEnd);
 
   const getHolidayForDate = (dateStr) => holidays.find(h => h.holidayDate === dateStr);
-  const todayStr = format(new Date(), 'yyyy-MM-dd');
-  const currentYear = new Date().getFullYear();
-  const upcomingHolidays = holidays.filter(h => h.holidayDate >= todayStr && new Date(h.holidayDate).getFullYear() === currentYear);
+  const todayStr = businessDateKey();
+  const currentYear = getBusinessCalendarDate().year;
+  const upcomingHolidays = holidays.filter(h => h.holidayDate >= todayStr && Number(h.holidayDate.slice(0, 4)) === currentYear);
 
   const nextHoliday = upcomingHolidays[0] || null;
 
-  if (!hasLoadedOnce.current && loading && !holidays.length) {
+  if (loading && !holidays.length) {
     return <PageLoader message="Loading Company Holidays..." />;
   }
 
@@ -173,7 +163,7 @@ const EmployeeHolidays = () => {
           <StatCard 
             title="Next Upcoming Holiday" 
             value={nextHoliday ? nextHoliday.holidayName : 'None Pending'} 
-            subtitle={nextHoliday ? format(new Date(nextHoliday.holidayDate), 'EEEE, dd MMM yyyy') : 'All holidays observed'} 
+            subtitle={nextHoliday ? format(localCalendarDate(nextHoliday.holidayDate), 'EEEE, dd MMM yyyy') : 'All holidays observed'} 
             icon={Sparkles} 
             colorTheme="green" 
           />
@@ -305,7 +295,7 @@ const EmployeeHolidays = () => {
                     <div className="truncate">
                       <p className="text-xs font-bold text-[var(--text)] truncate">{h.holidayName}</p>
                       <p className="text-xs font-semibold text-[var(--brand-deep)] mt-0.5">
-                        {format(new Date(h.holidayDate), 'EEEE, dd MMMM yyyy')}
+                        {format(localCalendarDate(h.holidayDate), 'EEEE, dd MMMM yyyy')}
                       </p>
                       <span className="inline-block mt-1 text-[10px] font-semibold text-[#1F9D55] bg-[#E6F6EC] px-2 py-0.5 rounded-full">
                         Official Holiday

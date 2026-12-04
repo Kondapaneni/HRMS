@@ -1,30 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
-import {
-  FileText,
-  Search,
-  Filter,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  Eye,
-  Activity,
-  User,
-  Monitor,
-  ShieldCheck,
-  Trash2,
-  ShieldAlert,
-  Loader2
-} from 'lucide-react';
+import { FileText, ChevronLeft, ChevronRight, X, Eye, Activity, User, Monitor, Trash2, ShieldAlert, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import StatCard from '../components/ui/StatCard';
 import StatusBadge from '../components/ui/StatusBadge';
-import Button from '../components/ui/Button';
+import '../components/ui/Button';
 
 const AdminAuditLogs = () => {
   const [page, setPage] = useState(1);
@@ -78,9 +63,9 @@ const AdminAuditLogs = () => {
     onError: (error) => toast.error(error.response?.data?.error || 'Failed to fetch audit logs'),
   });
 
-  const logs = logsResponse?.data || [];
+  const logs = useMemo(() => logsResponse?.data || [], [logsResponse?.data]);
   const idMap = logsResponse?.idMap || {};
-  const pagination = logsResponse?.pagination || { page: 1, limit: 15, total: 0, totalPages: 0 };
+  const pagination = useMemo(() => logsResponse?.pagination || { page: 1, limit: 15, total: 0, totalPages: 0 }, [logsResponse?.pagination]);
 
   const clearFilters = () => {
     setSearchTerm('');

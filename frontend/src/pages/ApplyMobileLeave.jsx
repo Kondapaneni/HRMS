@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { localCalendarDate, businessMonthKey, calendarDateKey, formatCalendarMonthYear } from '../utils/calendarDates.js';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
-import { ArrowLeft, Loader2, Calendar as CalendarIcon, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2, Send } from 'lucide-react';
+import { Loader2, ChevronLeft, ChevronRight, AlertCircle, Send } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
@@ -9,13 +10,13 @@ import toast from 'react-hot-toast';
 const ApplyMobileLeave = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [error, setError] = useState('');
+  const [, setError] = useState('');
   
   const [leaveType, setLeaveType] = useState('unpaid');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
-  const [calendarDate, setCalendarDate] = useState(new Date());
+  const [calendarDate, setCalendarDate] = useState(() => localCalendarDate(businessMonthKey() + '-01'));
   
   const { data: leavesData, isLoading: loading } = useQuery({
     queryKey: ['employee', 'leaves'],
@@ -29,17 +30,10 @@ const ApplyMobileLeave = () => {
   const history = leavesData?.history || [];
   const paidRemaining = Math.max(balance.paidTotal - balance.paidUsed, 0);
 
-  useEffect(() => {
-    if (leavesData) {
-      if (paidRemaining > 0) setLeaveType('paid');
-      else setLeaveType('unpaid');
-    }
-  }, [leavesData, paidRemaining]);
+  const [previousLeaveData, setPreviousLeaveData] = useState(null);
 
   const hasPaidLeaveThisMonth = () => {
-    const dateToCheck = startDate ? new Date(startDate) : calendarDate;
-    const checkM = dateToCheck.getMonth();
-    const checkY = dateToCheck.getFullYear();
+    const monthKey = startDate ? calendarDateKey(startDate).slice(0, 7) : `${calendarDate.getFullYear()}-${String(calendarDate.getMonth() + 1).padStart(2, '0')}`;
 
     return history.some(h => {
       const isPaid = h.leaveType?.toLowerCase() === 'paid';
@@ -48,17 +42,17 @@ const ApplyMobileLeave = () => {
 
       if (!isPaid || !isActive) return false;
 
-      const hM = new Date(h.startDate).getMonth();
-      const hY = new Date(h.startDate).getFullYear();
-      return hM === checkM && hY === checkY;
+      return calendarDateKey(h.startDate).slice(0, 7) === monthKey;
     });
   };
 
-  useEffect(() => {
-    if (hasPaidLeaveThisMonth() && leaveType === 'paid') {
-      setLeaveType('unpaid');
-    }
-  }, [startDate, calendarDate, history, leaveType]);
+  const paidEligible = balance.paidTotal > balance.paidUsed && !hasPaidLeaveThisMonth();
+  if (leavesData && previousLeaveData !== leavesData) {
+    setPreviousLeaveData(leavesData);
+    setLeaveType(paidEligible ? 'paid' : 'unpaid');
+  } else if (!paidEligible && leaveType === 'paid') {
+    setLeaveType('unpaid');
+  }
 
   const applyMutation = useMutation({
     mutationFn: async (data) => {
@@ -95,8 +89,7 @@ const ApplyMobileLeave = () => {
     const year = calendarDate.getFullYear();
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = localCalendarDate();
 
     const days = [];
     for (let i = 0; i < firstDay; i++) {
@@ -279,9 +272,7 @@ const ApplyMobileLeave = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    const newDate = new Date(calendarDate);
-                    newDate.setMonth(newDate.getMonth() - 1);
-                    setCalendarDate(newDate);
+                    setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1));
                   }}
                   className="w-8 h-8 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] hover:bg-[var(--surface)] text-[var(--muted)] flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95"
                   title="Previous Month"
@@ -289,14 +280,12 @@ const ApplyMobileLeave = () => {
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <span className="text-sm font-semibold text-[var(--text)] select-none">
-                  {calendarDate.toLocaleString(undefined, { month: 'long', year: 'numeric' })}
+                  {formatCalendarMonthYear(calendarDate.getMonth() + 1, calendarDate.getFullYear())}
                 </span>
                 <button
                   type="button"
                   onClick={() => {
-                    const newDate = new Date(calendarDate);
-                    newDate.setMonth(newDate.getMonth() + 1);
-                    setCalendarDate(newDate);
+                    setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1));
                   }}
                   className="w-8 h-8 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] hover:bg-[var(--surface)] text-[var(--muted)] flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-95"
                   title="Next Month"

@@ -14,6 +14,74 @@ if (getenv('PHASE07_ISOLATED_DATABASE')!=='1' ||
 function requireCheck(bool $ok,string $label): void {
     if (!$ok) throw new RuntimeException('FAIL: '.$label);
 }
+
+// Reconstruct static PDO literal expressions without executing route source.
+function decodeProjectionLiteral(string $literal): string {
+    $quote=$literal[0];
+    $body=substr($literal,1,-1);
+    if ($quote==="'") return strtr($body,["\\\\"=>"\\","\\'"=>"'"]);
+    requireCheck($quote==='"','recognized static SQL string');
+    $result='';
+    $escapes=['n'=>"\n",'r'=>"\r",'t'=>"\t",'v'=>"\v",'e'=>"\x1b",'f'=>"\f",'\\'=>'\\','"'=>'"',chr(36)=>chr(36)];
+    for ($i=0,$length=strlen($body);$i<$length;$i++) {
+        $ch=$body[$i];
+        if ($ch!=='\\'||$i+1===$length) {$result.=$ch;continue;}
+        $next=$body[$i+1];
+        if (isset($escapes[$next])) {$result.=$escapes[$next];$i++;continue;}
+        if ($next==='x'&&preg_match('/\A[0-9a-fA-F]{1,2}/',substr($body,$i+2),$m)) {
+            $result.=chr(hexdec($m[0]));$i+=1+strlen($m[0]);continue;
+        }
+        if (preg_match('/\A[0-7]{1,3}/',substr($body,$i+1),$m)) {
+            $result.=chr(octdec($m[0])&255);$i+=strlen($m[0]);continue;
+        }
+        requireCheck($next!=='u','Unicode literal escapes require explicit decoder support');
+        $result.='\\';
+    }
+    return $result;
+}
+function staticProjectionQueries(string $source): array {
+    $tokens=array_values(array_filter(token_get_all($source),static fn($t)=>
+        !is_array($t)||!in_array($t[0],[T_WHITESPACE,T_COMMENT,T_DOC_COMMENT],true)));
+    $queries=[];
+    for ($i=0,$count=count($tokens);$i+3<$count;$i++) {
+        if (!is_array($tokens[$i])||$tokens[$i][0]!==T_OBJECT_OPERATOR) continue;
+        $method=$tokens[$i+1];
+        if (!is_array($method)||$method[0]!==T_STRING||!in_array(strtolower($method[1]),['query','prepare'],true)||$tokens[$i+2]!=='(') continue;
+        $j=$i+3;$wrappers=0;
+        while (($tokens[$j]??null)==='(') {$j++;$wrappers++;}
+        $parts=[];
+        do {
+            $t=$tokens[$j]??null;
+            if (!is_array($t)||$t[0]!==T_CONSTANT_ENCAPSED_STRING) {$parts=[];break;}
+            $parts[]=$t[1];$j++;
+            if (($tokens[$j]??null)!=='.') break;
+            $j++;
+        } while (true);
+        if (!$parts) continue;
+        while ($wrappers>0&&($tokens[$j]??null)===')') {$j++;$wrappers--;}
+        if ($wrappers!==0||($tokens[$j]??null)!==')') continue;
+        $queries[]=implode('',array_map('decodeProjectionLiteral',$parts));
+    }
+    return $queries;
+}
+function extractProjection(string $source,string $pattern,string $label): string {
+    $matches=[];
+    foreach (staticProjectionQueries($source) as $sql) {
+        if (preg_match($pattern,$sql,$m)===1) $matches[]=$m[1];
+    }
+    requireCheck(count($matches)===1,$label.' (exactly one static PDO query)');
+    return $matches[0];
+}
+// Test the extraction independently of the database. Dynamic fragments must
+// never be evaluated or silently treated as a complete SQL query.
+$projectionProbe=<<<'PHP'
+<?php
+$db->prepare(('SELECT e.id, ' . "e.\"firstName\"" . "\nFROM employee e"));
+$db->prepare('SELECT e.id FROM employee e WHERE ' . $filter);
+$db->query("SELECT $dynamic FROM employee e");
+PHP;
+requireCheck(staticProjectionQueries($projectionProbe)===["SELECT e.id, e.\"firstName\"\nFROM employee e"],'static query reconstruction preserves SQL and rejects dynamic fragments');
+
 function connectIsolated(): LoggingPDO {
     global $dsn;
     $db=new LoggingPDO($dsn.';connect_timeout=5',getenv('PHASE07_TEST_USER'),getenv('PHASE07_TEST_PASSWORD'));
@@ -146,16 +214,14 @@ try {
         SELECT md5('phase08-employee-'||g)::uuid,md5('phase08-user-'||g)::uuid,'P08-'||g,'CI','Fixture',25000,date '2025-01-01',repeat('a',256),jsonb_build_array(jsonb_build_object('note',repeat('x',4096))) FROM generate_series(1,1000) AS g");
     $db->exec('ANALYZE public.employee');
     $payroll=file_get_contents(__DIR__.'/../public/admin_payroll_routes.php');
-    requireCheck(preg_match('/SELECT ([^\r\n]+), b\.name as branch_name FROM employee e LEFT JOIN branches b ON e\.branch = b\.id WHERE e\."userId" = \?/',$payroll,$m)===1,'actual payroll projection extracted');
-    $payrollProjection=$m[1];
+    $payrollProjection=extractProjection($payroll,'/\A\s*SELECT\s+(e\.[\s\S]+?),\s*b\.name as branch_name\s+FROM employee e\s+LEFT JOIN branches b ON e\.branch = b\.id\s+WHERE e\."userId" = \?\s*\z/','actual payroll projection extracted');
     $payrollFrom=' FROM employee e LEFT JOIN branches b ON e.branch=b.id ORDER BY e."userId"';
     $results=[compareProjection($db,'payroll employee projection (batch equivalent)','SELECT e.*, b.name as branch_name'.$payrollFrom,'SELECT '.$payrollProjection.', b.name as branch_name'.$payrollFrom)];
     $join=' FROM employee e LEFT JOIN employee m ON e."managerId"=m.id LEFT JOIN branches b ON b.id=e.branch';
     $labels=', b.name as "branchName", m."firstName" as "managerFirstName", m."lastName" as "managerLastName", m.email as "managerEmail"';
     foreach (['admin','employee'] as $role) {
         $source=file_get_contents(__DIR__.'/../public/'.$role.'_chatbot_routes.php');
-        requireCheck(preg_match('/SELECT (e\.[^\n]+),\s+b\.name as "branchName"/',$source,$m)===1,'actual '.$role.' chatbot projection extracted');
-        $projection=$m[1];
+        $projection=extractProjection($source,'/\A\s*SELECT\s+(e\.[\s\S]+?),\s*b\.name as "branchName",[\s\S]*?\bFROM\s+employee e\b/','actual '.$role.' chatbot projection extracted');
         // Normalize the legacy text-cast join to the UUID schema for the
         // full-column comparator. The historical join itself is not benchmarked.
         $tail=$role==='admin'?$join.' ORDER BY e.id':$join.' WHERE e."userId"=? ORDER BY e.id';

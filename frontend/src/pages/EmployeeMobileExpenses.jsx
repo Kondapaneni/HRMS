@@ -1,34 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
 import PageLoader from '../components/PageLoader';
-import { 
-  Plus, 
-  Upload, 
-  FileText, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  ChevronLeft, 
-  ChevronDown,
-  Receipt,
-  X,
-  Sparkles,
-  AlertCircle, 
-  ExternalLink, 
-  Save,
-  Send, 
-  Loader2,
-  Car,
-  Utensils,
-  Laptop,
-  Package,
-  Trash2
-} from 'lucide-react';
+import { Plus, Upload, FileText, CheckCircle2, XCircle, Clock, ChevronLeft, ChevronDown, Receipt, X, AlertCircle, ExternalLink, Save, Loader2, Car, Utensils, Laptop, Package, Trash2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+
 import api from '../api/axios';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { downloadExpenseReceipt, fetchExpenseReceipt } from '../services/privateMedia';
+import { fetchExpenseReceipt } from '../services/privateMedia';
 
 const CATEGORY_OPTIONS = ['Travel', 'Meals', 'Supplies', 'Software', 'Hardware', 'Other'];
 
@@ -43,7 +23,7 @@ const getCategoryIcon = (category) => {
 
 const EmployeeMobileExpenses = () => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
 
@@ -512,7 +492,7 @@ const EmployeeMobileExpenses = () => {
             {filteredExpenses.map((exp) => {
               const badge = getStatusBadge(exp.status);
               const CategoryIcon = getCategoryIcon(exp.category);
-              const formattedDate = new Date(exp.created_at || exp.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+              const formattedDate = formatBusinessDate(new Date(exp.created_at || exp.date),'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
               return (
                 <div key={exp.id} className="bg-[var(--surface)] p-4 rounded-[20px] border border-[var(--line)] shadow-xs space-y-3">

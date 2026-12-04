@@ -1,17 +1,7 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { Navigate, Link, Outlet, useLocation } from 'react-router-dom';
-import {
-  Users,
-  Clock,
-  Wallet,
-  Briefcase,
-  Package,
-  GraduationCap,
-  ArrowLeft,
-  Monitor,
-  LogOut,
-} from 'lucide-react';
+import { Users, Clock, Wallet, GraduationCap, ArrowLeft, Monitor, LogOut } from 'lucide-react';
 import AppShell from './AppShell';
 import Button from './ui/Button';
 import GlobalSearch from './GlobalSearch';

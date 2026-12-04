@@ -1,23 +1,9 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import { useState, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
-import { 
-  Play, 
-  CheckCircle2, 
-  Circle, 
-  Search, 
-  GraduationCap, 
-  Clock, 
-  Check, 
-  ChevronRight, 
-  ChevronLeft, 
-  Film, 
-  Sparkles, 
-  Award, 
-  RotateCcw, 
-  X 
-} from 'lucide-react';
+import { Play, CheckCircle2, Circle, GraduationCap, Clock, Check, ChevronRight, ChevronLeft, Film, Award, RotateCcw } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '../api/axios';
 import PrivateTrainingVideo from '../components/PrivateTrainingVideo';
@@ -84,12 +70,6 @@ const EmployeeMobileTrainingVideos = () => {
     setConfirmingVideo(null);
   };
 
-  // Default to first video if not set
-  useEffect(() => {
-    if (videos.length > 0 && !selectedVideoId) {
-      setSelectedVideoId(videos[0].id);
-    }
-  }, [videos, selectedVideoId]);
 
   const activeVideo = useMemo(() => {
     return videos.find(v => v.id === selectedVideoId) || videos[0] || null;
@@ -277,7 +257,7 @@ const EmployeeMobileTrainingVideos = () => {
                     </h2>
                     <p className="text-[11px] text-[var(--muted)] mt-1 flex items-center gap-1">
                       <Clock className="w-3 h-3 text-[var(--muted)]" />
-                      Added {new Date(activeVideo.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                      Added {formatBusinessDate(new Date(activeVideo.created_at),undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
                     </p>
                   </div>
                 </div>
@@ -444,7 +424,7 @@ const EmployeeMobileTrainingVideos = () => {
                           {video.title}
                         </h4>
                         <p className="text-[10px] text-[var(--muted)] mt-0.5">
-                          Added {new Date(video.created_at).toLocaleDateString()}
+                          Added {formatBusinessDate(new Date(video.created_at))}
                         </p>
                       </div>
                     </div>

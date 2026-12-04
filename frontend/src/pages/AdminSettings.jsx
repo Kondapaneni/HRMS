@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { 
   Save, 
@@ -48,8 +48,9 @@ const AdminSettings = () => {
     }
   });
 
-  useEffect(() => {
-    if (fetchedSettings && fetchedSettings.session_timeout) {
+  const [previousSettings, setPreviousSettings] = useState(null);
+  if (fetchedSettings !== previousSettings && fetchedSettings?.session_timeout) {
+    setPreviousSettings(fetchedSettings);
       setSettings({
         sessionTimeout: fetchedSettings.session_timeout === 'never' ? '1440' : (fetchedSettings.session_timeout || '30'),
         loginRateLimitAttempts: fetchedSettings.login_rate_limit_attempts || 5,
@@ -62,8 +63,7 @@ const AdminSettings = () => {
         maintenanceMode: fetchedSettings.maintenance_mode === true || fetchedSettings.maintenance_mode === 'true',
         maintenanceMessage: fetchedSettings.maintenance_message || 'The application is currently undergoing maintenance. Please check back later.',
       });
-    }
-  }, [fetchedSettings]);
+  }
 
   const handleChange = (e) => {
     const { name, value, type } = e.target;

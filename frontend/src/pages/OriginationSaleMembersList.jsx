@@ -2,13 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
 import { getSalesLeads } from '../services/salesServices';
-import { 
-  Search, 
-  Loader2, 
-  Eye, 
-  Phone, 
-  MapPin
-} from 'lucide-react';
+import { Loader2, Eye, Phone, MapPin } from 'lucide-react';
 import { format } from 'date-fns';
 import MemberDetailsSidebar from '../components/MemberDetailsSidebar';
 import OriginationMobileSaleMemberList from './OriginationMobileSaleMemberList';

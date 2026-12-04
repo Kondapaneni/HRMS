@@ -1,13 +1,5 @@
-import React from 'react';
-import { 
-  Building2, 
-  Activity, 
-  Briefcase, 
-  ArrowLeft,
-  LayoutDashboard,
-  Users,
-  FileText
-} from 'lucide-react';
+
+import { Activity, ArrowLeft, LayoutDashboard, Users, FileText } from 'lucide-react';
 import { Link, Outlet } from 'react-router-dom';
 import AppShell from './AppShell';
 

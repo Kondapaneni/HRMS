@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { useAuth } from '../contexts/AuthContext';
 import { 
   LayoutGrid, 
@@ -12,9 +12,9 @@ import {
   LogOut,
   GraduationCap
 } from 'lucide-react';
-import { useLocation, Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+
 import GlobalSearch from './GlobalSearch';
 import AdminFeaturesLayout from './AdminFeaturesLayout';
 import AdminChatbot from './AdminChatbot';
@@ -24,7 +24,7 @@ import api from '../api/axios';
 
 const AdminLayout = () => {
   const { profile, signOut } = useAuth();
-  const location = useLocation();
+
 
   const { data: pendingDocsCount = 0 } = useQuery({
     queryKey: ['admin_pending_docs'],

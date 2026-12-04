@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
@@ -12,7 +12,7 @@ import {
   FileEdit,
   Send
 } from 'lucide-react';
-import { format } from 'date-fns';
+
 import toast from 'react-hot-toast';
 import { getLoanApplications, transferLoanApplication, getBranches } from '../services/loanServices';
 import PrivateLoanImage,{waitForPrivateLoanImages} from '../components/PrivateLoanImage';
@@ -71,8 +71,10 @@ export default function OriginationLoanViewApplication() {
     formData?.timeline || application?.form_data?.timeline || []
   );
 
-  // Sync state if application is loaded via async query
-  useEffect(() => {
+  // Synchronize local editable state only when the source snapshot changes.
+  const [sourceSnapshot, setSourceSnapshot] = useState({ application, formData });
+  if (sourceSnapshot.application !== application || sourceSnapshot.formData !== formData) {
+    setSourceSnapshot({ application, formData });
     if (application) {
       if (application.status) setLocalStatus(application.status);
       const docs = formData?.documents || application.documents || application.form_data?.documents || {};
@@ -80,7 +82,7 @@ export default function OriginationLoanViewApplication() {
       const timeline = formData?.timeline || application.form_data?.timeline || [];
       setLocalTimeline(timeline);
     }
-  }, [application, formData]);
+  }
 
   useEffect(() => {
     if (previewDoc) {
@@ -156,7 +158,7 @@ export default function OriginationLoanViewApplication() {
       setTimeout(() => {
         document.title = originalTitle;
       }, 1000);
-    } catch (e) {
+    } catch {
       toast.error('Please wait for all private photos and signatures to load before printing.');
     } finally {
       setIsPrinting(false);

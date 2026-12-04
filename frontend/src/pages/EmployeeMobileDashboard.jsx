@@ -1,27 +1,10 @@
+import { formatBusinessTime, formatBusinessDate, parseAttendanceTimestamp, calendarDateKey } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
-import { 
-  LogIn, 
-  LogOut, 
-  Clock, 
-  Shield, 
-  ChevronRight, 
-  Briefcase, 
-  Play, 
-  Building2, 
-  ShoppingBag,
-  Cake,
-  Search,
-  X,
-  Wallet,
-  Award,
-  Sparkles,
-  MapPin,
-  User
-} from 'lucide-react';
+import { LogIn, LogOut, Clock, Shield, ChevronRight, Briefcase, Building2, ShoppingBag, Cake } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
@@ -38,29 +21,29 @@ const EmployeeMobileDashboard = () => {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [currentTime, setCurrentTime] = useState(new Date());
+  
   const [lockoutSeconds, setLockoutSeconds] = useState(null);
-  const [liveSeconds, setLiveSeconds] = useState(0);
+  const [clockNow, setClockNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
-  const { data: trainingVideos = [] } = useQuery({
+
+
+
+
+  useQuery({
     queryKey: ['employee', 'trainingVideos'],
     queryFn: async () => {
       try {
         const res = await api.get('/employee/training/videos');
         return res.data || [];
-      } catch (e) {
+      } catch {
         return [];
       }
     },
     staleTime: 60000,
   });
 
-  const hasTrainingVideos = Array.isArray(trainingVideos) && trainingVideos.length > 0;
+
 
 
 
@@ -100,7 +83,7 @@ const EmployeeMobileDashboard = () => {
       try {
         const res = await api.get('/employee/maps-rate-limit-status');
         return res.data;
-      } catch (e) {
+      } catch {
         return { locked: false, secondsRemaining: null };
       }
     },
@@ -111,21 +94,20 @@ const EmployeeMobileDashboard = () => {
   const attendance = dashboardData?.attendance || [];
   const leaves = dashboardData?.leaves || null;
   const fullProfile = dashboardData?.fullProfile || profile;
-  const holidays = dashboardData?.holidays || [];
-  const expenses = dashboardData?.expenses || [];
+
+
   const birthdays = dashboardData?.birthdays || [];
-  const latestPayslip = dashboardData?.latestPayslip || null;
+
 
   const upcomingBirthdays = birthdays.slice(0, 3);
 
-  useEffect(() => {
-    const status = rateLimitStatus || dashboardData?.mapsRateLimit;
-    if (status?.locked && status.secondsRemaining > 0) {
-      setLockoutSeconds(status.secondsRemaining);
-    } else if (status && !status.locked) {
-      setLockoutSeconds(null);
-    }
-  }, [rateLimitStatus, dashboardData]);
+  const [previousRateLimit, setPreviousRateLimit] = useState(null);
+  const status = rateLimitStatus || dashboardData?.mapsRateLimit;
+  if (status && previousRateLimit !== status) {
+    setPreviousRateLimit(status);
+    if (status.locked && status.secondsRemaining > 0) setLockoutSeconds(status.secondsRemaining);
+    else if (!status.locked) setLockoutSeconds(null);
+  }
 
   useEffect(() => {
     if (lockoutSeconds !== null && lockoutSeconds > 0) {
@@ -150,12 +132,12 @@ const EmployeeMobileDashboard = () => {
     return `Locked (${m}m ${String(s).padStart(2, '0')}s)`;
   };
 
-  const getGreeting = () => {
-    const hour = currentTime.getHours();
-    if (hour < 12) return 'Good Morning';
-    if (hour < 18) return 'Good Afternoon';
-    return 'Good Evening';
-  };
+
+
+
+
+
+
 
   const todayRecord = findTodayAttendanceRecord(attendance);
   const checkedIn = todayRecord && todayRecord.checkIn && !todayRecord.checkOut;
@@ -172,33 +154,16 @@ const EmployeeMobileDashboard = () => {
     navigate('/employee/attendance/map', { state: { action } });
   };
 
-  // Calculate live seconds
+  // The elapsed duration is derived from the attendance record and a clock.
+  const checkInTime = todayRecord?.checkIn ? parseAttendanceTimestamp(todayRecord.checkIn).getTime() : null;
+  const checkOutTimeMs = todayRecord?.checkOut ? parseAttendanceTimestamp(todayRecord.checkOut).getTime() : null;
   useEffect(() => {
-    if (!todayRecord?.checkIn) {
-      setLiveSeconds(0);
-      return;
-    }
-
-    const inTime = new Date(todayRecord.checkIn).getTime();
-
-    if (todayRecord.checkOut) {
-      const outTime = new Date(todayRecord.checkOut).getTime();
-      setLiveSeconds(Math.max(0, Math.floor((outTime - inTime) / 1000)));
-      return;
-    }
-
-    // Calculate initial value immediately so it doesn't show 00:00:00 for 1 second
-    const now = new Date().getTime();
-    setLiveSeconds(Math.max(0, Math.floor((now - inTime) / 1000)));
-
-    // Live timer
-    const interval = setInterval(() => {
-      const currentNow = new Date().getTime();
-      setLiveSeconds(Math.max(0, Math.floor((currentNow - inTime) / 1000)));
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [todayRecord]);
+    if (checkInTime === null || checkOutTimeMs !== null) return;
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [checkInTime, checkOutTimeMs]);
+  const elapsed = checkInTime === null ? 0 : Math.floor(((checkOutTimeMs ?? clockNow) - checkInTime) / 1000);
+  const liveSeconds = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
 
   const formatTime = (seconds) => {
     const h = Math.floor(seconds / 3600);
@@ -320,14 +285,14 @@ const EmployeeMobileDashboard = () => {
               <span className="text-[10px] font-bold text-[var(--muted)] uppercase tracking-wider mb-1">Check In</span>
               <span className="text-base font-bold text-[var(--text)] flex items-center gap-1.5">
                 <LogIn className="w-4 h-4 text-[var(--status-success-text)]" />
-                {todayRecord?.checkIn ? new Date(todayRecord.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {todayRecord?.checkIn ? formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
               </span>
             </div>
             <div className="flex flex-col items-end">
               <span className="text-[10px] font-bold text-[var(--muted)] uppercase tracking-wider mb-1">Check Out</span>
               <span className="text-base font-bold text-[var(--text)] flex items-center gap-1.5">
                 <LogOut className="w-4 h-4 text-[var(--status-danger-text)]" />
-                {todayRecord?.checkOut ? new Date(todayRecord.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {todayRecord?.checkOut ? formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkOut),[], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
               </span>
             </div>
           </div>
@@ -445,10 +410,10 @@ const EmployeeMobileDashboard = () => {
                     {bdayDate && (
                       <div className="flex flex-col items-center justify-center min-w-[3rem] px-2 py-1.5 rounded-[10px] bg-[var(--accent-pink-tint)] text-[var(--accent-pink-deep)] border border-[var(--accent-pink-deep)]/20 shadow-2xs">
                         <span className="text-[10px] font-bold uppercase tracking-wider leading-none mb-1">
-                          {new Date(bdayDate).toLocaleDateString(undefined, { month: 'short' })}
+                          {formatBusinessDate(new Date(bdayDate),undefined, { month: 'short' })}
                         </span>
                         <span className="text-base font-bold leading-none">
-                          {new Date(bdayDate).getDate()}
+                          {Number(calendarDateKey(bdayDate).slice(8, 10))}
                         </span>
                       </div>
                     )}

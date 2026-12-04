@@ -1,17 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { 
-  Search, 
-  Phone, 
-  MapPin, 
-  CheckCircle2, 
-  Clock, 
-  Loader2, 
-  XCircle, 
-  RefreshCw, 
-  Eye,
-  ChevronDown 
-} from 'lucide-react';
+import { Phone, MapPin, CheckCircle2, Clock, Loader2, XCircle, RefreshCw, Eye, ChevronDown } from 'lucide-react';
 import { format } from 'date-fns';
 import SearchBar from '../components/ui/SearchBar';
 import ListPagination from '../components/ui/ListPagination';
@@ -35,9 +24,11 @@ const BranchOperationsLeads = () => {
 
   // Debounce search
   useEffect(() => {
+    // An unchanged search must never reset a page (including on initial mount).
+    if (searchTerm === debouncedSearch) return;
     const timer = setTimeout(() => {setDebouncedSearch(searchTerm);setPage(1);}, 250);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['branchOperationsLeads', selectedEmployee, selectedPipeline, selectedStatusFilter, debouncedSearch,page],
@@ -46,7 +37,7 @@ const BranchOperationsLeads = () => {
   });
 
   const branch = data?.branch || { name: 'Assigned Branch' };
-  const allCreators = data?.creators || [];
+  const allCreators = useMemo(() => data?.creators || [], [data?.creators]);
   const rawLeads = data?.leads || [];
   const counts = data?.counts || {
     All: rawLeads.length,
@@ -73,14 +64,9 @@ const BranchOperationsLeads = () => {
   }, [allCreators, selectedPipeline]);
 
   // Reset employee filter if not in filtered list
-  useEffect(() => {
-    if (selectedEmployee !== 'all' && filteredCreators.length > 0) {
-      const exists = filteredCreators.some(c => c.userId === selectedEmployee);
-      if (!exists) {
-        setSelectedEmployee('all');
-      }
-    }
-  }, [selectedPipeline, filteredCreators, selectedEmployee]);
+  if (selectedEmployee !== 'all' && filteredCreators.length > 0 && !filteredCreators.some(c => c.userId === selectedEmployee)) {
+    setSelectedEmployee('all');
+  }
 
   const getStatusBadge = (status) => {
     switch (status) {

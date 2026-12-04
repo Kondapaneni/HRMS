@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
@@ -6,7 +6,7 @@ import { SERVICE_MESSAGE, validateAuthResponse } from '../api/authResponse';
 import SplashScreen from '../components/SplashScreen';
 import { warmAuthenticatedRoute } from '../api/routeModules';
 
-const AuthContext = createContext({});
+import { AuthContext } from './authContextValue.js';
 
 export const AuthProvider = ({ children }) => {
   const queryClient = useQueryClient();
@@ -157,6 +157,3 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-export const useAuth = () => {
-  return useContext(AuthContext);
-};

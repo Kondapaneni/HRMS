@@ -1,16 +1,8 @@
-import React from 'react';
+import { formatCalendarDate } from '../utils/calendarDates.js';
+
 import PageLoader from '../components/PageLoader';
-import { 
-  Calendar as CalendarIcon, 
-  Plus, 
-  Clock, 
-  CheckCircle2, 
-  XCircle, 
-  AlertCircle, 
-  CalendarDays,
-  FileText
-} from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Plus, Clock, CheckCircle2, XCircle, AlertCircle, CalendarDays } from 'lucide-react';
+
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
@@ -211,8 +203,8 @@ const EmployeeMobileLeaves = () => {
         ) : (
           <div className="space-y-3">
             {history.slice(0, 15).map((record, index) => {
-              const start = new Date(record.startDate);
-              const end = new Date(record.endDate);
+              const start = record.startDate;
+              const end = record.endDate;
               const badge = getStatusBadge(record.status);
               const isPending = (record.status || '').toLowerCase() === 'pending';
 
@@ -228,8 +220,8 @@ const EmployeeMobileLeaves = () => {
                           {record.leaveType} Leave
                         </h4>
                         <p className="text-[11px] font-medium text-[var(--muted)] mt-0.5">
-                          {start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                          {record.startDate !== record.endDate && ` - ${end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
+                          {formatCalendarDate(start, 'en-GB', { day: 'numeric', month: 'short' })}
+                          {record.startDate !== record.endDate && ` - ${formatCalendarDate(end, 'en-GB', { day: 'numeric', month: 'short' })}`}
                         </p>
                       </div>
                     </div>

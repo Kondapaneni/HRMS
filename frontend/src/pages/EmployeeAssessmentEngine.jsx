@@ -1,12 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  Clock, ChevronLeft, ChevronRight, Send, AlertTriangle,
-  Circle, CheckCircle2, Save, ShieldAlert, Loader2, ArrowLeft,
-  Lock, BookOpen, ShieldCheck, Monitor
-} from 'lucide-react';
+import { Clock, ChevronLeft, ChevronRight, Send, AlertTriangle, CheckCircle2, Save, ShieldAlert, Loader2, ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -89,7 +85,7 @@ const EmployeeAssessmentEngine = () => {
         await api.put(`/employee/assessments/attempts/${currentExamData.attempt_id}/save`, {
           answers: currentAnswers
         });
-      } catch (saveErr) {
+      } catch {
         // Final auto-save failed, proceed with submission.
       }
 
@@ -105,7 +101,7 @@ const EmployeeAssessmentEngine = () => {
       void queryClient.invalidateQueries({ queryKey: ['employeeAssessments'] });
       // Exit fullscreen safely
       if (document.fullscreenElement) {
-        try { await document.exitFullscreen(); } catch (e) { /* ignore */ }
+        try { await document.exitFullscreen(); } catch { /* ignore */ }
       }
 
       // STEP 5: Navigate to result page
@@ -119,7 +115,7 @@ const EmployeeAssessmentEngine = () => {
         },
         replace: true
       });
-    } catch (err) {
+    } catch {
       setSubmitting(false);
       setUploadProgress('');
       submittedRef.current = false;
@@ -322,7 +318,7 @@ const EmployeeAssessmentEngine = () => {
         await api.put(`/employee/assessments/attempts/${examData.attempt_id}/save`, {
           answers: answersRef.current
         });
-      } catch (err) {
+      } catch {
         // ignore periodic save failures, form state remains.
       } finally {
         setAutoSaving(false);
@@ -363,7 +359,7 @@ const EmployeeAssessmentEngine = () => {
           const payload = JSON.stringify({ answers: answersRef.current });
           const url = `${api.defaults.baseURL}/employee/assessments/attempts/${examDataRef.current.attempt_id}/save`;
           fetch(url, { method: 'PUT', body: payload, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-KaryaHR-Request': '1' }, keepalive: true }).catch(() => {});
-        } catch (err) { /* ignore */ }
+        } catch { /* ignore */ }
         e.preventDefault();
         e.returnValue = '';
       }
@@ -582,7 +578,7 @@ const EmployeeAssessmentEngine = () => {
 
       {/* Fullscreen Requirement Modal */}
       <AnimatePresence>
-        {showFullscreenModal && !submitting && !submittedRef.current && (
+        {showFullscreenModal && !submitting && (
           <motion.div 
             initial={{ opacity: 0 }} 
             animate={{ opacity: 1 }} 

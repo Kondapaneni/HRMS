@@ -4,6 +4,8 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Services\PayrollCalculator;
+use App\Utils\SafeError;
 
 // Get all payslips for admin
 /** @var \Slim\App $app */
@@ -11,7 +13,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    
+
     [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = $params['search'] ?? '';
 
@@ -24,25 +26,26 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
         $sqlParams = [$searchTerm, $searchTerm, $searchTerm];
     }
 
-    $query = '
-        SELECT p.id, p."employeeId", p.month, p.year, p."earningsJson", p."deductionsJson", p."detailsJson", p."netSalary", p.status, 
-               e."firstName" as "empFirstName", e."lastName" as "empLastName", e."employeeId" as "empCode"
-        FROM payslips p
-        LEFT JOIN employee e ON p."employeeId" = e."userId"
-        ' . $whereClause . '
+    $query = (
+        "\n        SELECT p.id, p.\"employeeId\", p.month, p.year, p.\"earningsJson\", "
+        . "p.\"deductionsJson\", p.\"detailsJson\", p.\"netSalary\", p.status, \n               "
+        . 'e."firstName" as "empFirstName", e."lastName" as "empLastName", e."employeeId" as '
+        . "\"empCode\"\n        FROM payslips p\n        LEFT JOIN employee e ON p.\"employeeId\" = "
+        . "e.\"userId\"\n        "
+    ) . $whereClause . '
         ORDER BY p.year DESC, p.month DESC, p.id DESC
         LIMIT ? OFFSET ?
     ';
-    
+
     $stmt = $conn->prepare($query);
-    
+
     $paramIndex = 1;
     foreach ($sqlParams as $param) {
         $stmt->bindValue($paramIndex++, $param);
     }
     $stmt->bindValue($paramIndex++, $limit, PDO::PARAM_INT);
     $stmt->bindValue($paramIndex, $offset, PDO::PARAM_INT);
-    
+
     $stmt->execute();
     $payslips = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -71,7 +74,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
         'avgSalary' => $statsData['avgSalary'] ? (float)$statsData['avgSalary'] : 0
     ];
 
-    $formattedPayslips = array_map(function($p) {
+    $formattedPayslips = array_map(function ($p) {
         return [
             'id' => $p['id'],
             'employeeId' => $p['employeeId'],
@@ -92,7 +95,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
         'total' => $totalCount,
         'stats' => $stats
     ]));
-    
+
     return $response->withHeader('Content-Type', 'application/json');
 })->add(new AuthMiddleware(['admin'], 'payroll'));
 
@@ -104,8 +107,7 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     $year = isset($data['year']) ? (int)$data['year'] : null;
 
     if (!$employeeId || !$month || !$year) {
-        $response->getBody()->write(json_encode(['error' => 'Missing required fields']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Missing required fields']);
     }
 
     $db = new Database();
@@ -115,125 +117,74 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     $stmt = $conn->prepare('SELECT id FROM payslips WHERE "employeeId" = ? AND month = ? AND year = ?');
     $stmt->execute([$employeeId, $month, $year]);
     if ($stmt->fetchColumn()) {
-        $response->getBody()->write(json_encode(['error' => 'Payslip already exists for this period']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Payslip already exists for this period']);
     }
 
     // Get employee
-    $stmtEmp = $conn->prepare('SELECT e."userId", e."employeeId", e."firstName", e.salary, e."joinDate", e.position, e."dateOfBirth", e."panNumber", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e."userId" = ?');
+    $stmtEmp = $conn->prepare((
+        'SELECT e."userId", e."employeeId", e."firstName", e.salary, e."joinDate", e.position, '
+        . 'e."dateOfBirth", e."panNumber", b.name as branch_name FROM employee e LEFT JOIN branches b ON '
+        . 'e.branch = b.id WHERE e."userId" = ?'
+    ));
     $stmtEmp->execute([$employeeId]);
     $employee = $stmtEmp->fetch(PDO::FETCH_ASSOC);
 
     if (!$employee) {
-        $response->getBody()->write(json_encode(['error' => 'Employee not found']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+        return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Employee not found']);
     }
 
     $salary = (float)($employee['salary'] ?? 0);
     if ($salary <= 0) {
-        $response->getBody()->write(json_encode(['error' => 'Employee salary must be greater than 0']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Employee salary must be greater than 0']);
     }
 
-    // Default Settings
-    $config = [
-        'basic_percentage' => 40.0,
-        'hra_percentage' => 20.0,
-        'conveyance_allowance' => 1600.00,
-        'pf_percentage' => 0.12,
-        'employee_esi_percentage' => 0.0075,
-        'employer_esi_percentage' => 0.0325,
-        'esi_threshold' => 20000.00
-    ];
-
-    $monthStart = sprintf('%04d-%02d-01', $year, $month);
-    $monthEnd = date('Y-m-t', strtotime($monthStart));
-    $actualPayableDays = (int)date('t', strtotime($monthStart));
+    if (!PayrollCalculator::validPeriod($year, $month)) {
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid payroll period']);
+    }
+    [$monthStart, $monthEnd, $actualPayableDays] = PayrollCalculator::month($year, $month);
 
     $joinDate = !empty($employee['joinDate']) ? $employee['joinDate'] : null;
 
     if ($joinDate && $joinDate > $monthEnd) {
-        $response->getBody()->write(json_encode(['error' => 'Employee joined after this month. Cannot generate payslip.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            400,
+            ['error' => 'Employee joined after this month. Cannot generate payslip.']
+        );
     }
 
-    $effectiveStartDate = $monthStart;
-    if ($joinDate && $joinDate > $monthStart && $joinDate <= $monthEnd) {
-        $effectiveStartDate = $joinDate;
-        $totalWorkingDays = (int)((strtotime($monthEnd) - strtotime($joinDate)) / 86400) + 1;
-    } else {
-        $totalWorkingDays = $actualPayableDays;
-    }
+    [$effectiveStartDate, $totalWorkingDays] = PayrollCalculator::employmentPeriod($monthStart, $monthEnd, $joinDate);
 
     // Get Missing Days starting from effectiveStartDate
-    $stmtMissing = $conn->prepare('SELECT COUNT(*) FROM attendance WHERE "employeeId" = ? AND status = \'missed\' AND date BETWEEN ? AND ?');
+    $stmtMissing = $conn->prepare((
+        'SELECT COUNT(*) FROM attendance WHERE "employeeId" = ? AND status = \'missed\' AND date '
+        . 'BETWEEN ? AND ?'
+    ));
     $stmtMissing->execute([$employeeId, $effectiveStartDate, $monthEnd]);
     $missingDays = (int)$stmtMissing->fetchColumn();
 
     // Get Unpaid Leaves starting from effectiveStartDate
-    $stmtLeaves = $conn->prepare('SELECT SUM(days) FROM leaves WHERE "employeeId" = ? AND LOWER("leaveType") = \'unpaid\' AND status = \'approved\' AND "startDate" <= ? AND "endDate" >= ?');
+    $stmtLeaves = $conn->prepare((
+        'SELECT SUM(days) FROM leaves WHERE "employeeId" = ? AND LOWER("leaveType") = \'unpaid\' AND '
+        . 'status = \'approved\' AND "startDate" <= ? AND "endDate" >= ?'
+    ));
     $stmtLeaves->execute([$employeeId, $monthEnd, $effectiveStartDate]);
     $unpaidLeaveDays = (int)$stmtLeaves->fetchColumn();
 
-    $lossOfPayDays = min($unpaidLeaveDays + $missingDays, $totalWorkingDays);
-    $payableDays = max(0, $totalWorkingDays - $lossOfPayDays);
-
-    $adjustedSalary = 0.0;
-    $conveyance = 0.0;
-
-    if ($actualPayableDays > 0) {
-        $adjustedSalary = round($salary * ($payableDays / $actualPayableDays), 2);
-        $conveyance = round($config['conveyance_allowance'] * ($payableDays / $actualPayableDays), 2);
-    }
-
-    $basicSalary = floor($adjustedSalary * ($config['basic_percentage'] / 100) * 100) / 100;
-    $hra = round($adjustedSalary * ($config['hra_percentage'] / 100), 2);
-    $medical = round($adjustedSalary - ($basicSalary + $hra + $conveyance), 2);
-
-    $pfAmount = (int)round($basicSalary * $config['pf_percentage']);
-    $professionalTax = ($salary <= 20000.0) ? 150 : 200;
-
-    $employeeEsi = ($salary <= $config['esi_threshold']) ? (int)round($adjustedSalary * $config['employee_esi_percentage']) : 0;
-    $employerEsi = ($salary <= $config['esi_threshold']) ? (int)ceil($adjustedSalary * $config['employer_esi_percentage']) : 0;
-    $totalEsi = $employeeEsi + $employerEsi;
-
-    $totalDeductions = $pfAmount + $totalEsi + $professionalTax;
-    $netSalary = (int)floor(max(0, $adjustedSalary - $totalDeductions));
-
-    $earnings = [
-        ['label' => 'Basic Salary', 'value' => $basicSalary],
-        ['label' => 'HRA', 'value' => $hra],
-        ['label' => 'Conveyance', 'value' => $conveyance],
-        ['label' => 'Medical Allowance', 'value' => $medical]
-    ];
-
-    $deductions = [
-        ['label' => 'Provident Fund', 'value' => $pfAmount],
-        ['label' => 'Employee ESI', 'value' => $employeeEsi],
-        ['label' => 'Employer ESI', 'value' => $employerEsi],
-        ['label' => 'Professional Tax', 'value' => $professionalTax]
-    ];
-
-    $details = [
-        'employeeNumber' => $employee['employeeId'],
-        'dateJoined' => !empty($employee['joinDate']) ? date('d M Y', strtotime($employee['joinDate'])) : 'N/A',
-        'designation' => $employee['position'] ?? '',
-        'monthlySalary' => $salary,
-        'actualPayableDays' => $actualPayableDays,
-        'totalWorkingDays' => $totalWorkingDays,
-        'lossOfPayDays' => $lossOfPayDays,
-        'daysPayable' => $payableDays,
-        'dateOfBirth' => !empty($employee['dateOfBirth']) ? date('d M Y', strtotime($employee['dateOfBirth'])) : 'N/A',
-        'panNumber' => !empty($employee['panNumber']) ? $employee['panNumber'] : 'N/A',
-        'location' => !empty($employee['branch_name']) ? $employee['branch_name'] : 'N/A',
-        'paymentMode' => 'Bank Transfer'
-    ];
+    [$earnings, $deductions, $details, $netSalary] = PayrollCalculator::calculate(
+        $employee,
+        $actualPayableDays,
+        $totalWorkingDays,
+        $unpaidLeaveDays,
+        $missingDays
+    );
 
     // Insert into DB
-    $stmtInsert = $conn->prepare('
-        INSERT INTO payslips (id, "employeeId", month, year, "earningsJson", "deductionsJson", "detailsJson", "netSalary", status)
-        VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, \'generated\') RETURNING id
-    ');
+    $stmtInsert = $conn->prepare((
+        "\n        INSERT INTO payslips (id, \"employeeId\", month, year, \"earningsJson\", "
+        . "\"deductionsJson\", \"detailsJson\", \"netSalary\", status)\n        VALUES "
+        . "(gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, 'generated') RETURNING id\n    "
+    ));
 
     $stmtInsert->execute([
         $employeeId,
@@ -245,8 +196,7 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
         $netSalary
     ]);
 
-    $response->getBody()->write(json_encode(['message' => 'Payslip generated successfully']));
-    return $response->withHeader('Content-Type', 'application/json');
+    return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Payslip generated successfully']);
 })->add(new AuthMiddleware(['admin'], 'payroll'));
 
 // Get Pending Employees for Bulk Generate
@@ -254,7 +204,7 @@ $app->get('/api/admin/payroll/pending-employees', function (Request $request, Re
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    
+
     $month = isset($params['month']) ? (int)$params['month'] : date('n');
     $year = isset($params['year']) ? (int)$params['year'] : date('Y');
     $search = trim($params['search'] ?? '');
@@ -272,7 +222,8 @@ $app->get('/api/admin/payroll/pending-employees', function (Request $request, Re
 
     // Get all active employees who do NOT have a payslip for the given month and year
     $query = "
-        SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.\"lastName\", e.position, e.salary, b.name as branch_name 
+        SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.\"lastName\", e.position, e.salary, b.name "
+            . "as branch_name\x20
         FROM employee e 
         LEFT JOIN branches b ON e.branch = b.id
         WHERE e.status = 'active' 
@@ -282,13 +233,12 @@ $app->get('/api/admin/payroll/pending-employees', function (Request $request, Re
         {$whereSearch}
         ORDER BY e.\"firstName\" ASC
     ";
-    
+
     $stmt = $conn->prepare($query);
     $stmt->execute($queryParams);
     $pendingEmployees = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $response->getBody()->write(json_encode(['employees' => $pendingEmployees]));
-    return $response->withHeader('Content-Type', 'application/json');
+    return \App\Utils\ApiResponse::json($response, 200, ['employees' => $pendingEmployees]);
 })->add(new AuthMiddleware(['admin'], 'payroll'));
 
 // Bulk Generate payslips
@@ -299,43 +249,40 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $year = isset($data['year']) ? (int)$data['year'] : null;
 
     if (empty($employeeIds) || !is_array($employeeIds) || !$month || !$year) {
-        $response->getBody()->write(json_encode(['error' => 'Missing required fields']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Missing required fields']);
     }
 
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $successCount = 0;
     $errors = [];
 
-    // Default Settings
-    $config = [
-        'basic_percentage' => 40.0,
-        'hra_percentage' => 20.0,
-        'conveyance_allowance' => 1600.00,
-        'pf_percentage' => 0.12,
-        'employee_esi_percentage' => 0.0075,
-        'employer_esi_percentage' => 0.0325,
-        'esi_threshold' => 20000.00
-    ];
-
-    $monthStart = sprintf('%04d-%02d-01', $year, $month);
-    $monthEnd = date('Y-m-t', strtotime($monthStart));
-    $actualPayableDays = (int)date('t', strtotime($monthStart));
+    if (!PayrollCalculator::validPeriod($year, $month)) {
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid payroll period']);
+    }
+    [$monthStart, $monthEnd, $actualPayableDays] = PayrollCalculator::month($year, $month);
 
     $placeholders = implode(',', array_fill(0, count($employeeIds), '?'));
-    
+
     // 1. Existing Payslips
-    $stmtExist = $conn->prepare("SELECT \"employeeId\" FROM payslips WHERE month = ? AND year = ? AND \"employeeId\" IN ($placeholders)");
+    $stmtExist = $conn->prepare(
+        "SELECT \"employeeId\" FROM payslips WHERE month = ? AND year = ? AND \"employeeId\" IN ($placeholders)"
+    );
     $stmtExist->execute(array_merge([$month, $year], $employeeIds));
     $existingPayslips = array_flip($stmtExist->fetchAll(PDO::FETCH_COLUMN));
 
     // 2. Employees
-    $stmtEmp = $conn->prepare("SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.salary, e.\"joinDate\", e.position, e.\"dateOfBirth\", e.\"panNumber\", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)");
+    $stmtEmp = $conn->prepare(
+        "SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.salary, e.\"joinDate\", e.position, "
+            . "e.\"dateOfBirth\", e.\"panNumber\", b.name as branch_name FROM employee e LEFT JOIN branches b "
+            . "ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)"
+    );
     $stmtEmp->execute($employeeIds);
     $employeesMap = [];
-    foreach ($stmtEmp->fetchAll(PDO::FETCH_ASSOC) as $emp) $employeesMap[$emp['userId']] = $emp;
+    foreach ($stmtEmp->fetchAll(PDO::FETCH_ASSOC) as $emp) {
+        $employeesMap[$emp['userId']] = $emp;
+    }
 
     // 3. Batch Missed Attendance
     $stmtMissing = $conn->prepare("
@@ -353,7 +300,8 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $stmtLeaves = $conn->prepare("
         SELECT \"employeeId\", \"startDate\", \"endDate\", days 
         FROM leaves 
-        WHERE LOWER(\"leaveType\") = 'unpaid' AND status = 'approved' AND \"startDate\" <= ? AND \"endDate\" >= ? AND \"employeeId\" IN ($placeholders)
+        WHERE LOWER(\"leaveType\") = 'unpaid' AND status = 'approved' AND \"startDate\" <= ? AND \"endDate\" "
+            . ">= ? AND \"employeeId\" IN ($placeholders)
     ");
     $stmtLeaves->execute(array_merge([$monthEnd, $monthStart], $employeeIds));
     $unpaidLeavesByEmp = [];
@@ -362,10 +310,11 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     }
 
     // 5. Prepare Payslip Insert Statement
-    $stmtInsert = $conn->prepare('
-        INSERT INTO payslips (id, "employeeId", month, year, "earningsJson", "deductionsJson", "detailsJson", "netSalary", status)
-        VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, \'generated\')
-    ');
+    $stmtInsert = $conn->prepare((
+        "\n        INSERT INTO payslips (id, \"employeeId\", month, year, \"earningsJson\", "
+        . "\"deductionsJson\", \"detailsJson\", \"netSalary\", status)\n        VALUES "
+        . "(gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, 'generated')\n    "
+    ));
 
     foreach ($employeeIds as $employeeId) {
         try {
@@ -374,7 +323,9 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
             }
 
             $employee = $employeesMap[$employeeId] ?? null;
-            if (!$employee) continue;
+            if (!$employee) {
+                continue;
+            }
 
             $salary = (float)($employee['salary'] ?? 0);
             if ($salary <= 0) {
@@ -387,13 +338,11 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
                 continue; // Skip employees who joined after this month
             }
 
-            $effectiveStartDate = $monthStart;
-            if ($joinDate && $joinDate > $monthStart && $joinDate <= $monthEnd) {
-                $effectiveStartDate = $joinDate;
-                $totalWorkingDays = (int)((strtotime($monthEnd) - strtotime($joinDate)) / 86400) + 1;
-            } else {
-                $totalWorkingDays = $actualPayableDays;
-            }
+            [$effectiveStartDate, $totalWorkingDays] = PayrollCalculator::employmentPeriod(
+                $monthStart,
+                $monthEnd,
+                $joinDate
+            );
 
             // Missing Days (from pre-fetched batch)
             $missingDays = 0;
@@ -410,64 +359,18 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
             if (!empty($unpaidLeavesByEmp[$employeeId])) {
                 foreach ($unpaidLeavesByEmp[$employeeId] as $l) {
                     if ($l['startDate'] <= $monthEnd && $l['endDate'] >= $effectiveStartDate) {
-                        $unpaidLeaveDays += (int)$l['days'];
+                        $unpaidLeaveDays += (float)$l['days'];
                     }
                 }
             }
 
-            $lossOfPayDays = min($unpaidLeaveDays + $missingDays, $totalWorkingDays);
-            $payableDays = max(0, $totalWorkingDays - $lossOfPayDays);
-
-            $adjustedSalary = 0.0;
-            $conveyance = 0.0;
-
-            if ($actualPayableDays > 0) {
-                $adjustedSalary = round($salary * ($payableDays / $actualPayableDays), 2);
-                $conveyance = round($config['conveyance_allowance'] * ($payableDays / $actualPayableDays), 2);
-            }
-
-            $basicSalary = floor($adjustedSalary * ($config['basic_percentage'] / 100) * 100) / 100;
-            $hra = round($adjustedSalary * ($config['hra_percentage'] / 100), 2);
-            $medical = round($adjustedSalary - ($basicSalary + $hra + $conveyance), 2);
-
-            $pfAmount = (int)round($basicSalary * $config['pf_percentage']);
-            $professionalTax = ($salary <= 20000.0) ? 150 : 200;
-
-            $employeeEsi = ($salary <= $config['esi_threshold']) ? (int)round($adjustedSalary * $config['employee_esi_percentage']) : 0;
-            $employerEsi = ($salary <= $config['esi_threshold']) ? (int)ceil($adjustedSalary * $config['employer_esi_percentage']) : 0;
-            $totalEsi = $employeeEsi + $employerEsi;
-
-            $totalDeductions = $pfAmount + $totalEsi + $professionalTax;
-            $netSalary = (int)floor(max(0, $adjustedSalary - $totalDeductions));
-
-            $earnings = [
-                ['label' => 'Basic Salary', 'value' => $basicSalary],
-                ['label' => 'HRA', 'value' => $hra],
-                ['label' => 'Conveyance', 'value' => $conveyance],
-                ['label' => 'Medical Allowance', 'value' => $medical]
-            ];
-
-            $deductions = [
-                ['label' => 'Provident Fund', 'value' => $pfAmount],
-                ['label' => 'Employee ESI', 'value' => $employeeEsi],
-                ['label' => 'Employer ESI', 'value' => $employerEsi],
-                ['label' => 'Professional Tax', 'value' => $professionalTax]
-            ];
-
-            $details = [
-                'employeeNumber' => $employee['employeeId'],
-                'dateJoined' => !empty($employee['joinDate']) ? date('d M Y', strtotime($employee['joinDate'])) : 'N/A',
-                'designation' => $employee['position'] ?? '',
-                'monthlySalary' => $salary,
-                'actualPayableDays' => $actualPayableDays,
-                'totalWorkingDays' => $totalWorkingDays,
-                'lossOfPayDays' => $lossOfPayDays,
-                'daysPayable' => $payableDays,
-                'dateOfBirth' => !empty($employee['dateOfBirth']) ? date('d M Y', strtotime($employee['dateOfBirth'])) : 'N/A',
-                'panNumber' => !empty($employee['panNumber']) ? $employee['panNumber'] : 'N/A',
-                'location' => !empty($employee['branch_name']) ? $employee['branch_name'] : 'N/A',
-                'paymentMode' => 'Bank Transfer'
-            ];
+            [$earnings, $deductions, $details, $netSalary] = PayrollCalculator::calculate(
+                $employee,
+                $actualPayableDays,
+                $totalWorkingDays,
+                (int)$unpaidLeaveDays,
+                $missingDays
+            );
 
             // Execute Insert using pre-prepared statement
             $stmtInsert->execute([
@@ -479,11 +382,10 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
                 json_encode($details, JSON_UNESCAPED_UNICODE),
                 $netSalary
             ]);
-            
-            $successCount++;
 
+            $successCount++;
         } catch (Exception $e) {
-            $errors[] = "Error processing {$employeeId}: " . $e->getMessage();
+            $errors[] = "Error processing {$employeeId}: " . SafeError::message($e);
         }
     }
 
@@ -502,7 +404,5 @@ $app->delete('/api/admin/payroll/{id}', function (Request $request, Response $re
     $conn = $db->getConnection();
     $stmt = $conn->prepare('DELETE FROM payslips WHERE id = ?');
     $stmt->execute([$id]);
-    $response->getBody()->write(json_encode(['message' => 'Payslip deleted successfully']));
-    return $response->withHeader('Content-Type', 'application/json');
+    return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Payslip deleted successfully']);
 })->add(new AuthMiddleware(['admin'], 'payroll'));
-

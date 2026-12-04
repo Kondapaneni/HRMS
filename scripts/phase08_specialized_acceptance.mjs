@@ -56,7 +56,15 @@ async function run(spec,viewport){
     assert(await prev.isDisabled());assert(await next.isEnabled());result.push('first page');
     await next.click();await visibleName(limit+1).waitFor({timeout:15000});
     assert(!(await visibleName(1).isVisible()));result.push('next page');
+    // Cross the longest search debounce interval, without changing the search.
+    // A stale mount timer must not navigate back to page one.
+    await page.waitForTimeout(350);
+    assert(await visibleName(limit+1).isVisible(), 'Page two was reset without a search change');
+    assert(await prev.isEnabled(), 'Previous page must remain enabled after debounce interval');
+    assert(requests.some(x=>x.offset===limit&&x.search===''));
+    result.push('page two remains stable after search debounce');
     await prev.click();await visibleName(1).waitFor({timeout:15000});result.push('previous page');
+    await next.click();await visibleName(limit+1).waitFor({timeout:15000});
     const search=page.locator('#main-scroll-container input:visible').first();
     await search.fill(label(63));await visibleName(63).waitFor({timeout:15000});
     assert(requests.some(x=>x.search===label(63)&&x.offset===0));assert(await next.isDisabled());result.push('search beyond original first 50');
@@ -67,6 +75,12 @@ async function run(spec,viewport){
     assert.deepEqual(errors,[]);assert(requests.every(x=>x.actualLimit===limit));
     result.push('clear search restores first page');
     cases.push({path,viewport,result,requests,errors});
+  }catch(error){
+    const failure={path,viewport,result,requests,errors,error:String(error),pagination:await page.locator('[aria-label="List pagination"]:visible').allTextContents()};
+    cases.push(failure);
+    console.error(JSON.stringify({phase09DirectoryFailure:failure}));
+    writeFileSync(process.argv[2],JSON.stringify({phase08SpecializedCases:cases,failure},null,2)+'\n');
+    throw error;
   }finally{await context.close();}
 }
 async function runDashboard(path,endpoint,viewport,limit){

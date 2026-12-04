@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
@@ -38,7 +39,7 @@ const CandidateJobs = () => {
   
   // Application Modal State
   const [selectedJob, setSelectedJob] = useState(null);
-  const [selectedResumeUrl, setSelectedResumeUrl] = useState('');
+  const [preferredResumeId, setSelectedResumeUrl] = useState('');
   const [noticePeriod, setNoticePeriod] = useState('Immediate');
   const [coverNote, setCoverNote] = useState('');
   
@@ -59,9 +60,9 @@ const CandidateJobs = () => {
   const total=Number(pageData?.total)||0;
   const appliedJobs=Object.fromEntries(applications.map(app=>[app.job_id,app]));
   const departments=pageData?.departments||[];
-  React.useEffect(()=>{
+  
     if(pageData&&!isFetching&&page>Math.max(1,Math.ceil(total/limit)))setPage(Math.max(1,Math.ceil(total/limit)));
-  },[pageData,isFetching,page,total]);
+  
   const changeDept=value=>{setFilterDept(value);setPage(1);};
   const changeType=value=>{setFilterType(value);setPage(1);};
   const jobTypes = ['full-time', 'part-time', 'contract', 'internship', 'temporary', 'remote'];
@@ -91,12 +92,9 @@ const CandidateJobs = () => {
 
   const isLoading = isLoadingJobs || isLoadingProfile;
 
-  React.useEffect(() => {
-    if (resumes.length > 0 && !resumes.some(r => r.id === selectedResumeUrl)) {
-      const primary = resumes.find(r => r.isPrimary);
-      setSelectedResumeUrl(primary ? primary.id : resumes[0].id);
-    }
-  }, [resumes, selectedResumeUrl]);
+  const selectedResumeUrl = resumes.some(r => r.id === preferredResumeId)
+    ? preferredResumeId
+    : (resumes.find(r => r.isPrimary)?.id || resumes[0]?.id || '');
 
   const filteredJobs=jobs;
 
@@ -391,7 +389,7 @@ const CandidateJobs = () => {
                         <div className="bg-[var(--surface-alt)] rounded-[12px] p-3 border border-[var(--line)]">
                           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Application Deadline</p>
                           <p className="text-xs font-semibold text-[var(--text)] mt-0.5">
-                            {job.deadline ? new Date(job.deadline).toLocaleDateString() : 'Open until filled'}
+                            {job.deadline ? formatBusinessDate(new Date(job.deadline)) : 'Open until filled'}
                           </p>
                         </div>
                       </div>

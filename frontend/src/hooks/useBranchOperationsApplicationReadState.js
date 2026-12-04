@@ -10,7 +10,7 @@ export const useBranchOperationsApplicationReadState = () => {
   const mutation = useMutation({
     mutationFn: markBranchOperationsApplicationAsSeen,
     onSuccess: (_response, application) => {
-      queryClient.setQueryData(APPLICATIONS_QUERY_KEY, (data) => {
+      queryClient.setQueriesData({ queryKey: APPLICATIONS_QUERY_KEY }, (data) => {
         if (!data?.applications) return data;
 
         return {

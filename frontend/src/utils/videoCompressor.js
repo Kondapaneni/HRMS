@@ -27,7 +27,7 @@ export const compressVideo = async (file, {
   audioBitrate = 128000,  // 128 kbps
   onProgress = () => {}
 } = {}) => {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     // If MediaRecorder or Canvas is not available, return original
     if (typeof MediaRecorder === 'undefined' || typeof document === 'undefined') {
       console.warn('MediaRecorder not supported, using original video file.');

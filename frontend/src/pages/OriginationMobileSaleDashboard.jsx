@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import DashboardTrend from '../components/ui/DashboardTrend';
+import { useState, useEffect } from 'react';
 import { 
   Users, 
   TrendingUp, 
-  CheckCircle2, 
-  ArrowUpRight, 
-  ArrowDownRight,
+  CheckCircle2,
   Award,
   Clock,
   Phone,
@@ -52,11 +52,11 @@ const OriginationMobileSaleDashboard = ({ dashboardData, isDashboardLoading }) =
 
   const stats = dashboardData?.stats || {
     total_leads_month: 0,
-    percent_change_total: 0,
+    percent_change_total: null,
     active_opportunities: 0,
-    percent_change_active: 0,
+    percent_change_active: null,
     converted_leads: 0,
-    percent_change_converted: 0
+    percent_change_converted: null
   };
 
   const dailyData = dashboardData?.dailyData || [];
@@ -129,7 +129,7 @@ const OriginationMobileSaleDashboard = ({ dashboardData, isDashboardLoading }) =
             </button>
           </div>
           <p className="text-xs font-medium text-[var(--muted)] mt-1">
-            {currentTime.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} &bull; Performance &amp; Leads
+            {formatBusinessDate(currentTime,undefined, { weekday: 'short', month: 'short', day: 'numeric' })} &bull; Performance &amp; Leads
           </p>
         </div>
       </section>
@@ -146,14 +146,7 @@ const OriginationMobileSaleDashboard = ({ dashboardData, isDashboardLoading }) =
               <p className="text-2xl font-semibold text-[var(--text)] tracking-tight">
                 {stats.total_leads_month}
               </p>
-              <span className={`inline-flex items-center text-xs font-semibold ${stats.percent_change_total >= 0 ? 'text-[var(--badge-success-text)]' : 'text-[var(--badge-danger-text)]'}`}>
-                {stats.percent_change_total >= 0 ? (
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                ) : (
-                  <ArrowDownRight className="w-3.5 h-3.5" />
-                )}
-                {Math.abs(stats.percent_change_total)}%
-              </span>
+              <DashboardTrend value={stats.percent_change_total} />
             </div>
             <p className="text-xs text-[var(--muted)] font-normal pt-0.5">Vs previous month</p>
           </div>
@@ -172,16 +165,9 @@ const OriginationMobileSaleDashboard = ({ dashboardData, isDashboardLoading }) =
               <p className="text-2xl font-semibold text-[var(--text)] tracking-tight">
                 {stats.active_opportunities}
               </p>
-              <span className={`inline-flex items-center text-xs font-semibold ${stats.percent_change_active >= 0 ? 'text-[var(--badge-success-text)]' : 'text-[var(--badge-danger-text)]'}`}>
-                {stats.percent_change_active >= 0 ? (
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                ) : (
-                  <ArrowDownRight className="w-3.5 h-3.5" />
-                )}
-                {Math.abs(stats.percent_change_active)}%
-              </span>
+              <DashboardTrend value={stats.percent_change_active} cohort />
             </div>
-            <p className="text-xs text-[var(--muted)] font-normal pt-0.5">In active pipeline</p>
+            <p className="text-xs text-[var(--muted)] font-normal pt-0.5">Current active · by creation month</p>
           </div>
           <div className="p-3 rounded-[12px] bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] shrink-0">
             <TrendingUp className="w-5 h-5" />
@@ -198,16 +184,9 @@ const OriginationMobileSaleDashboard = ({ dashboardData, isDashboardLoading }) =
               <p className="text-2xl font-semibold text-[var(--text)] tracking-tight">
                 {stats.converted_leads}
               </p>
-              <span className={`inline-flex items-center text-xs font-semibold ${stats.percent_change_converted >= 0 ? 'text-[var(--badge-success-text)]' : 'text-[var(--badge-danger-text)]'}`}>
-                {stats.percent_change_converted >= 0 ? (
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                ) : (
-                  <ArrowDownRight className="w-3.5 h-3.5" />
-                )}
-                {Math.abs(stats.percent_change_converted)}%
-              </span>
+              <DashboardTrend value={stats.percent_change_converted} cohort />
             </div>
-            <p className="text-xs text-[var(--muted)] font-normal pt-0.5">Closed deals</p>
+            <p className="text-xs text-[var(--muted)] font-normal pt-0.5">Current converted · by creation month</p>
           </div>
           <div className="p-3 rounded-[12px] bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] shrink-0">
             <CheckCircle2 className="w-5 h-5" />

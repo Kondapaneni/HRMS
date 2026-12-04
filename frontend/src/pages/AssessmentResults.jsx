@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { formatBusinessDateTime } from '../utils/calendarDates.js';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -6,25 +7,7 @@ import api from '../api/axios';
 import { fetchCompleteList } from '../api/pagedLists';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
-import {
-  Award, 
-  Search, 
-  ShieldAlert, 
-  CheckCircle2, 
-  XCircle, 
-  Eye, 
-  Trash2,
-  Building2, 
-  FileText, 
-  AlertTriangle, 
-  RefreshCw,
-  Clock, 
-  BarChart2, 
-  X, 
-  Layers,
-  Settings,
-  Loader2
-} from 'lucide-react';
+import { Award, ShieldAlert, CheckCircle2, XCircle, Eye, Trash2, Building2, FileText, AlertTriangle, RefreshCw, Clock, BarChart2, X, Layers, Settings, Loader2 } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
 import ListPagination from '../components/ui/ListPagination';
 import StatCard from '../components/ui/StatCard';
@@ -135,9 +118,9 @@ const AssessmentResults = () => {
   const filteredAttempts = attempts;
   const total = Number(data?.total) || 0;
   const stats = data?.stats || {total:0,passedCount:0,passRate:0,avgScore:0,violationsCount:0};
-  useEffect(()=>{
+  
     if(data && !isFetching && page>Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
-  },[data,isFetching,page,total]);
+  
 
   if (isLoading && !attempts.length && !debouncedSearchTerm) return <PageLoader message="Loading assessment results..." />;
 
@@ -343,7 +326,7 @@ const AssessmentResults = () => {
 
                       {/* Submitted Date */}
                       <td className="px-5 py-4 text-right text-[12px] text-[var(--muted)] whitespace-nowrap">
-                        {att.end_time || att.start_time ? new Date(att.end_time || att.start_time).toLocaleString('en-IN', {
+                        {att.end_time || att.start_time ? formatBusinessDateTime(new Date(att.end_time || att.start_time),'en-IN', {
                           month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'
                         }) : '—'}
                       </td>
