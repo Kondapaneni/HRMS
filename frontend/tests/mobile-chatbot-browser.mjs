@@ -19,8 +19,13 @@ const report = (engine, role, size, scenario, status, error) => {
   result.push(row); console.log(JSON.stringify(row));
 };
 
-async function setup(browser, role, size, reducedMotion='no-preference', mobile=size[0]<=1024) {
+async function setup(browser, role, size, reducedMotion='no-preference', mobile=size[0]<=1024, standalone=false) {
   const context = await browser.newContext({viewport:dimensions(size),hasTouch:true,isMobile:mobile,deviceScaleFactor:1,reducedMotion,serviceWorkers:'block'});
+  if (standalone) await context.addInitScript(() => {
+    // Exercise the installed-app detection path in both engines. This is
+    // not an OS-installed PWA or proof of the device compositor's behavior.
+    Object.defineProperty(navigator, 'standalone', { configurable: true, value: true });
+  });
   const page = await context.newPage();
   let requestCount=0;
   let pending=null;
@@ -93,6 +98,143 @@ async function checkPanel(page,mobile) {
   }),'Input not hit-testable');
   if(mobile) await page.locator('#main-scroll-container').waitFor({state:'hidden'});
 }
+async function checkZoomPolicy(page,standalone){
+  const actual=await page.locator('meta[name="viewport"]').getAttribute('content');
+  assert(actual.includes('width=device-width')&&actual.includes('initial-scale=1.0')&&actual.includes('viewport-fit=cover'));
+  for(const rule of ['minimum-scale=1.0','maximum-scale=1.0','user-scalable=no']){
+    assert.equal(actual.includes(rule),standalone,'Unexpected viewport policy: '+actual);
+  }
+  if(standalone){
+    const probe=await page.evaluate(()=>{
+      const sample=document.createElement('div');
+      sample.innerHTML='<input style="font-size:12px"><textarea style="font-size:12px"></textarea><select style="font-size:12px"><option>Example</option></select><div contenteditable="true" style="font-size:12px">Editor</div>';
+      document.body.append(sample);
+      const sizes=[...sample.children].map(el=>parseFloat(getComputedStyle(el).fontSize));
+      const touch=getComputedStyle(document.body).touchAction;
+      sample.remove();
+      return {sizes,touch};
+    });
+    assert(probe.sizes.every(size=>size>=16),'Small editable control may trigger iOS focus zoom: '+JSON.stringify(probe));
+    assert(probe.touch.includes('pan-x')&&probe.touch.includes('pan-y')&&!probe.touch.includes('pinch-zoom'),'Unexpected touch-action: '+probe.touch);
+  }
+}
+async function standaloneAuthZoom(engine,browser){
+  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block'});
+  await context.addInitScript(()=>Object.defineProperty(navigator,'standalone',{configurable:true,value:true}));
+  const page=await context.newPage();
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==BASE)return route.abort();
+    if(url.pathname.startsWith('/api/'))return route.fulfill({status:401,json:{error:'Not authenticated'}});
+    return route.continue();
+  });
+  try {
+    for(const route of ['/','/login','/forgot-password','/reset-password?token=test-only','/candidate/login']){
+      await page.goto(BASE+route,{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>document.documentElement.hasAttribute('data-standalone-pwa'));
+      await page.locator('.auth-screen').waitFor({state:'visible'});
+      await checkZoomPolicy(page,true);
+      const editable=page.locator('.auth-screen input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):visible').first();
+      if(await editable.count()){
+        assert(await editable.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16),'Auth field smaller than 16px: '+route);
+        await editable.tap();
+        assert(await editable.evaluate(el=>document.activeElement===el),'Auth field not focusable: '+route);
+      }
+      await page.setViewportSize({width:844,height:390});
+      await checkZoomPolicy(page,true);
+      await page.setViewportSize({width:390,height:844});
+      await checkZoomPolicy(page,true);
+      await page.locator('.auth-screen').waitFor({state:'visible'});
+    }
+    report(engine,'pwa-auth','390x844 / 844x390','standalone no-zoom policy across auth pages, focus sizing and rotation','passed');
+  }catch(e){report(engine,'pwa-auth','390x844','standalone auth viewport policy','failed',e);}
+  finally{await context.close();}
+}
+
+async function checkStandalone(page,enabled) {
+  await page.waitForFunction(enabled=>document.documentElement.hasAttribute('data-standalone-pwa')===enabled,enabled);
+  const state=await page.evaluate(()=>{
+    const nav=document.querySelector('[data-mobile-nav]');
+    return {html:getComputedStyle(document.documentElement).position,body:getComputedStyle(document.body).position,nav:nav?getComputedStyle(nav).position:null,blocked:document.documentElement.hasAttribute('data-rotation-blocked'),inert:document.querySelector('.orientation-workspace')?.inert,oldOverlay:document.querySelector('.orientation-warning')!==null};
+  });
+  assert.equal(state.html,enabled?'static':'fixed');
+  assert.equal(state.body,enabled?'static':'fixed');
+  if(enabled && page.viewportSize().width<768 && state.nav)assert.equal(state.nav,'static');
+  assert.equal(state.blocked,false);
+  assert.equal(state.inert,false);
+  assert.equal(state.oldOverlay,false);
+  await checkZoomPolicy(page,enabled);
+}
+async function standaloneLifecycle(engine,browser,size) {
+  const s=await setup(browser,'employee',size,'no-preference',true,true);
+  const {page}=s;
+  const warning=page.locator('.rotate-device-page');
+  const mobile=size[0]<768;
+  try {
+    await page.goto(BASE+'/employee/profile',{waitUntil:'domcontentloaded'});
+    await checkHeader(page,mobile);
+    await checkStandalone(page,true);
+    const url=page.url();
+    const open=mobile?launcher(page):desktop(page);
+    await tap(open);await checkPanel(page,mobile);
+    await input(page).fill('PWA draft');
+    const rotateTo=size[1]<=1024?[size[1],size[0]]:[1024,768];
+    for(let n=0;n<3;n++){
+      await page.setViewportSize(dimensions(rotateTo));
+      await warning.waitFor({state:'visible'});
+      await page.locator('.orientation-workspace[hidden][inert]').waitFor({state:'attached'});
+      await panel(page).waitFor({state:'detached'});
+      assert(await warning.evaluate(el=>el.contains(document.elementFromPoint(innerWidth/2,innerHeight/2))));
+      await page.setViewportSize(dimensions(size));
+      await warning.waitFor({state:'detached'});
+      await checkStandalone(page,true);
+      await page.evaluate(()=>{
+        window.dispatchEvent(new Event('pageshow'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.visualViewport?.dispatchEvent(new Event('resize'));
+        window.dispatchEvent(new Event('orientationchange'));
+      });
+      await checkHeader(page,mobile);
+      assert.equal(page.url(),url);
+      await tap(open);await checkPanel(page,mobile);
+      assert.equal(await input(page).inputValue(),'PWA draft');
+    }
+    await tap(close(page));
+    await panel(page).waitFor({state:'detached'});
+    if(mobile){
+      await tap(page.locator('[data-mobile-nav]').getByRole('link',{name:'Pay',exact:true}));
+      await page.waitForURL('**/employee/payroll');
+      await tap(page.locator('[data-mobile-nav]').getByRole('link',{name:'Profile',exact:true}));
+      await page.waitForURL('**/employee/profile');
+    }
+    await tap(page.getByRole('button',{name:'Change theme appearance'}));
+    await page.getByText('APPEARANCE',{exact:true}).waitFor({state:'visible'});
+    await tap(page.getByRole('button',{name:'Change theme appearance'}));
+    if(size[0]<640){
+      await tap(page.getByRole('button',{name:'Sign out',exact:true}));
+      const dialog=page.getByRole('dialog').filter({hasText:'Sign out of your account?'});
+      await dialog.waitFor({state:'visible'});
+      await page.setViewportSize(dimensions(rotateTo));
+      await warning.waitFor({state:'visible'});
+      await dialog.waitFor({state:'hidden'});
+      await page.setViewportSize(dimensions(size));
+      await warning.waitFor({state:'detached'});
+      await dialog.waitFor({state:'visible'});
+      await tap(dialog.getByRole('button',{name:'Cancel',exact:true}));
+      await dialog.waitFor({state:'detached'});
+    }
+    await checkStandalone(page,true);
+    await checkHeader(page,mobile);
+    await tap(open);await checkPanel(page,mobile);
+    assert.equal(await input(page).inputValue(),'PWA draft');
+    assert.deepEqual(s.errors,[]);
+    report(engine,'employee-pwa',size.join('x'),'emulated standalone root and navigation; repeated rotation; lifecycle signals; hit testing; chatbot draft; navigation and dialog recovery','passed');
+  }catch(e){
+    await page.screenshot({path:out+'/'+engine+'-standalone-'+size.join('x')+'.png'}).catch(()=>{});
+    report(engine,'employee-pwa',size.join('x'),'standalone rotation recovery','failed',e);
+  }finally{await s.context.close();}
+}
+
 async function rotationPage(engine,browser){
   const s=await setup(browser,'employee',[844,390]);
   const {page}=s;
@@ -176,6 +318,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
       try{
         await page.goto(BASE+'/employee/profile',{waitUntil:'domcontentloaded'});
         await checkHeader(page,mobile);
+        await checkStandalone(page,false);
         await tap(mobile?launcher(page):desktop(page));
         await checkPanel(page,mobile);
         await page.waitForTimeout(300);
@@ -237,6 +380,8 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
     }
     await rotationPage(engine,browser);
     await adminRestriction(engine,browser);
+    await standaloneAuthZoom(engine,browser);
+    for(const size of [[320,568],[360,800],[390,844],[430,932],[768,1024],[1024,1366]]) await standaloneLifecycle(engine,browser,size);
   }finally{await browser.close();}
 }
 await writeFile(out+'/results.json',JSON.stringify(result,null,2));

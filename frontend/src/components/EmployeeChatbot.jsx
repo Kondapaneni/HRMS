@@ -7,6 +7,7 @@ import {
 import api from '../api/axios';
 import { useAuth } from '../contexts/AuthContext';
 import toast from 'react-hot-toast';
+import { isRestrictedLandscape, subscribeViewport } from '../hooks/useViewportMode';
 
 const INITIAL_SUGGESTIONS = [
   { label: 'My Identity & ID', query: 'What is my name and employee ID?' },
@@ -94,20 +95,17 @@ const EmployeeChatbot = ({ children }) => {
 
   // Close on restricted landscape; retain all message and draft state.
   useEffect(() => {
-    const warning = window.matchMedia('(orientation: landscape) and (max-width: 1024px)');
     const onRotation = () => {
-      if (warning.matches) {
+      if (isRestrictedLandscape()) {
         inputRef.current?.blur();
         openRef.current = false;
         setIsOpen(false);
         setShowSuggestionsMenu(false);
       }
     };
-    warning.addEventListener('change', onRotation);
-    window.addEventListener('resize', onRotation);
+    const unsubscribe = subscribeViewport(onRotation);
     return () => {
-      warning.removeEventListener('change', onRotation);
-      window.removeEventListener('resize', onRotation);
+      unsubscribe();
       window.clearTimeout(copyTimer.current);
     };
   }, []);

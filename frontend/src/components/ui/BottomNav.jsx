@@ -3,6 +3,7 @@
 // (coloured icon circle + label), the others stay as round dark buttons.
 import { NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useStandaloneMode } from '../../hooks/useViewportMode';
 
 const spring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.8 };
 
@@ -13,7 +14,8 @@ const spring = { type: 'spring', stiffness: 520, damping: 40, mass: 0.8 };
 export default function BottomNav({ items }) {
   const location = useLocation();
   const reduce = useReducedMotion();
-  const t = reduce ? { duration: 0 } : spring;
+  const standalone = useStandaloneMode();
+  const t = reduce || standalone ? { duration: 0 } : spring;
 
   return (
     <nav
@@ -39,7 +41,7 @@ export default function BottomNav({ items }) {
                   const isActive = isItemActive !== undefined ? isItemActive : navActive;
                   return (
                     <motion.span
-                      layout
+                      layout={!standalone}
                       transition={t}
                       style={{ borderRadius: 9999 }}
                       className={`flex h-12 items-center bg-[var(--nav-item)] ${
@@ -47,7 +49,7 @@ export default function BottomNav({ items }) {
                       }`}
                     >
                       <motion.span
-                        layout="position"
+                        layout={standalone ? false : "position"}
                         transition={t}
                         className={`grid place-items-center rounded-full ${
                           isActive
@@ -62,11 +64,11 @@ export default function BottomNav({ items }) {
                         {isActive && (
                           <motion.span
                             key="label"
-                            layout="position"
+                            layout={standalone ? false : "position"}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            exit={{ opacity: 0, transition: { duration: 0.08 } }}
-                            transition={{ duration: 0.18, delay: 0.05 }}
+                            exit={{ opacity: 0, transition: { duration: standalone ? 0 : 0.08 } }}
+                            transition={{ duration: standalone ? 0 : 0.18, delay: standalone ? 0 : 0.05 }}
                             className="whitespace-nowrap text-[13px] font-medium text-white"
                           >
                             {label}

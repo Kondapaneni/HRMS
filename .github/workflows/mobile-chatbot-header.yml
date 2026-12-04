@@ -3,7 +3,11 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'frontend/index.html'
+      - 'frontend/public/pwa-viewport.js'
       - 'frontend/src/App.jsx'
+      - 'frontend/src/hooks/useViewportMode.js'
+      - 'frontend/src/components/ui/BottomNav.jsx'
       - 'frontend/src/pages/RotateDevice.jsx'
       - 'frontend/src/components/OrientationPageGate.jsx'
       - 'frontend/src/components/LandscapeOverlay.jsx'
@@ -14,7 +18,7 @@ on:
       - 'frontend/tests/mobile-chatbot-*'
       - '.github/workflows/mobile-chatbot-header.yml'
   push:
-    branches: ['fix/mobile-chatbot-header', 'fix/rotation-page']
+    branches: ['fix/mobile-chatbot-header', 'fix/rotation-page', 'fix/pwa-rotation-touch']
 permissions:
   contents: read
 jobs:
@@ -35,7 +39,7 @@ jobs:
       - name: Scoped lint and frontend build
         working-directory: frontend
         run: |
-          npx --no-install eslint --max-warnings=0 src/components/EmployeeChatbot.jsx src/components/OrientationPageGate.jsx src/pages/RotateDevice.jsx
+          npx --no-install eslint --max-warnings=0 src/components/EmployeeChatbot.jsx src/components/OrientationPageGate.jsx src/pages/RotateDevice.jsx src/hooks/useViewportMode.js src/components/ui/BottomNav.jsx
           node tests/mobile-chatbot-lint.mjs
           node --test tests/*.test.mjs
           npm run build
