@@ -1,0 +1,66 @@
+name: Isolated Phase 09 residual PHP remediation
+on:
+  push:
+    branches: ['quality-prep/phase09-residual-5c34f7f']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare pinned structural candidate
+        run: |
+          set -euo pipefail
+          cp scripts/phase09_temporary_wrap.php "$RUNNER_TEMP/wrap.php"
+          php -l "$RUNNER_TEMP/wrap.php"
+          git checkout --detach 5c34f7f38f5ae0c3590c9121ea97a4750f4758ec
+          composer --working-dir=backend install --no-dev --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+          mkdir -p "$RUNNER_TEMP/phase09-php-tools"
+          printf '%s\n' '{"name":"karyahr/ci-tools","type":"project","require":{"phpstan/phpstan":"2.1.32","squizlabs/php_codesniffer":"3.13.6"}}' > "$RUNNER_TEMP/phase09-php-tools/composer.json"
+          composer --working-dir="$RUNNER_TEMP/phase09-php-tools" install --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+      - name: Wrap lines and verify residuals
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/phase09-php-tools/vendor/bin"
+          reports="$RUNNER_TEMP/phase09-residual-results"
+          mkdir -p "$reports"
+          # Run the formatter locally in a single isolated job, not repeated workflow retries.
+          for pass in 1 2 3; do
+            php "$RUNNER_TEMP/wrap.php" "$PWD"
+            set +e
+            "$tools/phpcbf" --standard=phpcs.xml.dist > "$reports/phpcbf-$pass.log" 2>&1
+            fixed=$?
+            "$tools/phpcs" --standard=phpcs.xml.dist --report=json --report-file="$reports/phpcs.json"
+            style=$?
+            set -e
+            echo "Pass $pass: phpcbf=$fixed phpcs=$style"
+            php -r '$r=json_decode(file_get_contents($argv[1]),true); echo json_encode($r["totals"]),PHP_EOL;' "$reports/phpcs.json"
+            if [ "$style" -eq 0 ]; then break; fi
+          done
+          find src public bin -name '*.php' -print0 | xargs -0 -n1 php -l > "$reports/syntax.txt"
+          "$tools/phpstan" analyse --configuration=phpstan.neon --autoload-file="$PWD/vendor/autoload.php" --error-format=json --no-progress --memory-limit=1G > "$reports/phpstan.json"
+          php "$GITHUB_WORKSPACE/scripts/phase09_backend_report.php" "$reports"
+          git diff --check
+          git diff --stat
+          git diff -- src public bin > "$reports/residual-changes.patch"
+      - name: Publish reviewed candidate for further inspection
+        run: |
+          set -euo pipefail
+          git add backend/src backend/public backend/bin
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Wrap PHP source lines while preserving literal values"
+            git push origin HEAD:refs/heads/quality-prep/phase09-99b8a9b-candidate
+          fi
+          echo "Candidate SHA: $(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase09-residual-evidence
+          path: ${{ runner.temp }}/phase09-residual-results/
+          if-no-files-found: warn
