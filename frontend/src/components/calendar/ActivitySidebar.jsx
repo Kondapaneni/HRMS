@@ -37,7 +37,7 @@ const ActivitySidebar = ({
   const selectionKey = JSON.stringify(assignableEmployees.map(e => [e.id, Boolean(e.isCurrentUser)]));
   const selectedDayKey = selectedDate ? new Date(selectedDate).getTime() : null;
   const [previousInputs, setPreviousInputs] = useState(null);
-  if (previousInputs?.isOpen !== isOpen || previousInputs?.day !== selectedDayKey || previousInputs?.assignees !== selectionKey) {
+  if (previousInputs?.isOpen !== isOpen || !Object.is(previousInputs?.day, selectedDayKey) || previousInputs?.assignees !== selectionKey) {
     setPreviousInputs({ isOpen, day: selectedDayKey, assignees: selectionKey });
     if (isOpen) {
       const now = new Date();
