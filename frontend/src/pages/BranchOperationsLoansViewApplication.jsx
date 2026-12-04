@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { Lock, Printer, Loader2, X, ArrowLeft, FileEdit } from 'lucide-react';
-import { format } from 'date-fns';
+
 import toast from 'react-hot-toast';
 import { getBranchLoanApplications, getBranches } from '../services/loanServices';
 import PrivateLoanImage,{waitForPrivateLoanImages} from '../components/PrivateLoanImage';
@@ -11,16 +11,16 @@ import { LoanDetailView } from '../components/forms';
 import BranchOperationsMobileLoansViewApplication from './BranchOperationsMobileLoansViewApplication';
 import '../utils/phoneUtils';
 
-// Helper: Safe date formatter
-const formatDateSafe = (dateStr, formatPattern = 'MMM d, yyyy') => {
-  if (!dateStr) return '—';
-  try {
-    const d = new Date(dateStr);
-    return isNaN(d.getTime()) ? '—' : format(d, formatPattern);
-  } catch (e) {
-    return '—';
-  }
-};
+
+
+
+
+
+
+
+
+
+
 
 export default function BranchOperationsLoansViewApplication() {
   const location = useLocation();
@@ -91,9 +91,9 @@ export default function BranchOperationsLoansViewApplication() {
   }, [previewDoc]);
 
   const appId = application?.application_id || formData?.application_id || 'LA-DRAFT';
-  const dbId = application?.id || formData?.id;
+
   const loanType = application?.loan_type || formData?.loan_type || 'Personal Loan';
-  const appStatus = String(localStatus);
+
 
   const handlePrint = async () => {
     try {
@@ -123,19 +123,19 @@ export default function BranchOperationsLoansViewApplication() {
       setTimeout(() => {
         document.title = originalTitle;
       }, 1000);
-    } catch (e) {
+    } catch {
       toast.error('Please wait for all private photos and signatures to load before printing.');
     } finally {
       setIsPrinting(false);
     }
   };
 
-  const handleCopyId = () => {
-    if (appId) {
-      navigator.clipboard.writeText(appId);
-      toast.success(`Copied Application ID: ${appId}`);
-    }
-  };
+
+
+
+
+
+
 
   // Fetch all company branches to map branch IDs to human-readable names
   const { data: branches = [] } = useQuery({
@@ -179,8 +179,8 @@ export default function BranchOperationsLoansViewApplication() {
     );
   }
 
-  const applicantName = formData?.applicant_name || application?.applicant_name || 'Unnamed Applicant';
-  const applicantPhone = formData?.phone_number || application?.phone_number || '';
+
+
   
   // Resolve friendly branch name from branches table or application data
   const rawBranch = String(application?.branch || formData?.branch || '').trim();

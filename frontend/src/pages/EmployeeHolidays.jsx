@@ -2,7 +2,7 @@ import PrivateImage from '../components/PrivateImage';
 import { useState, useRef } from 'react';
 import PageLoader from '../components/PageLoader';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Loader2, CalendarDays, Palmtree, Sparkles, CheckCircle2 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, getDay, getDate } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useQuery } from '@tanstack/react-query';
@@ -48,7 +48,7 @@ const StatCard = ({ title, value, subtitle, icon: Icon, colorTheme }) => {
 };
 
 const EmployeeHolidays = () => {
-  const navigate = useNavigate();
+
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
   const monthStr = format(currentMonth, 'yyyy-MM');

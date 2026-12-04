@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import PageLoader from '../components/PageLoader';
 import { Plus, Upload, FileText, CheckCircle2, XCircle, Clock, ChevronLeft, ChevronDown, Receipt, X, AlertCircle, ExternalLink, Save, Loader2, Car, Utensils, Laptop, Package, Trash2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+
 import api from '../api/axios';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import { fetchExpenseReceipt } from '../services/privateMedia';
@@ -22,7 +22,7 @@ const getCategoryIcon = (category) => {
 
 const EmployeeMobileExpenses = () => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'pending' | 'approved' | 'rejected'
 

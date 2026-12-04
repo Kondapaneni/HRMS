@@ -29,20 +29,20 @@ const EmployeeMobileDashboard = () => {
     return () => clearInterval(timer);
   }, []);
 
-  const { data: trainingVideos = [] } = useQuery({
+  useQuery({
     queryKey: ['employee', 'trainingVideos'],
     queryFn: async () => {
       try {
         const res = await api.get('/employee/training/videos');
         return res.data || [];
-      } catch (e) {
+      } catch {
         return [];
       }
     },
     staleTime: 60000,
   });
 
-  const hasTrainingVideos = Array.isArray(trainingVideos) && trainingVideos.length > 0;
+
 
 
 
@@ -82,7 +82,7 @@ const EmployeeMobileDashboard = () => {
       try {
         const res = await api.get('/employee/maps-rate-limit-status');
         return res.data;
-      } catch (e) {
+      } catch {
         return { locked: false, secondsRemaining: null };
       }
     },
@@ -93,10 +93,10 @@ const EmployeeMobileDashboard = () => {
   const attendance = dashboardData?.attendance || [];
   const leaves = dashboardData?.leaves || null;
   const fullProfile = dashboardData?.fullProfile || profile;
-  const holidays = dashboardData?.holidays || [];
-  const expenses = dashboardData?.expenses || [];
+
+
   const birthdays = dashboardData?.birthdays || [];
-  const latestPayslip = dashboardData?.latestPayslip || null;
+
 
   const upcomingBirthdays = birthdays.slice(0, 3);
 
@@ -132,12 +132,12 @@ const EmployeeMobileDashboard = () => {
     return `Locked (${m}m ${String(s).padStart(2, '0')}s)`;
   };
 
-  const getGreeting = () => {
-    const hour = currentTime.getHours();
-    if (hour < 12) return 'Good Morning';
-    if (hour < 18) return 'Good Afternoon';
-    return 'Good Evening';
-  };
+
+
+
+
+
+
 
   const todayRecord = findTodayAttendanceRecord(attendance);
   const checkedIn = todayRecord && todayRecord.checkIn && !todayRecord.checkOut;

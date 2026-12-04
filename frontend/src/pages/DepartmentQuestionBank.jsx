@@ -135,13 +135,13 @@ const DepartmentQuestionBank = () => {
     setEditingId(item.id);
     let opts = item.options || ['', '', '', ''];
     if (typeof opts === 'string') {
-      try { opts = JSON.parse(opts); } catch (e) { opts = ['', '', '', '']; }
+      try { opts = JSON.parse(opts); } catch { opts = ['', '', '', '']; }
     }
     while (opts.length < 4) opts.push('');
 
     let cOpts = item.correct_options;
     if (typeof cOpts === 'string') {
-      try { cOpts = JSON.parse(cOpts); } catch (e) { cOpts = null; }
+      try { cOpts = JSON.parse(cOpts); } catch { cOpts = null; }
     }
     if (!Array.isArray(cOpts) || cOpts.length === 0) {
       cOpts = [parseInt(item.correct_option) || 0];
@@ -312,11 +312,11 @@ const DepartmentQuestionBank = () => {
                 {questions.map((item, idx) => {
                   let opts = item.options || [];
                   if (typeof opts === 'string') {
-                    try { opts = JSON.parse(opts); } catch (e) { opts = []; }
+                    try { opts = JSON.parse(opts); } catch { opts = []; }
                   }
                   let cOpts = item.correct_options;
                   if (typeof cOpts === 'string') {
-                    try { cOpts = JSON.parse(cOpts); } catch (e) { cOpts = []; }
+                    try { cOpts = JSON.parse(cOpts); } catch { cOpts = []; }
                   }
                   if (!Array.isArray(cOpts) || cOpts.length === 0) {
                     cOpts = [parseInt(item.correct_option) || 0];

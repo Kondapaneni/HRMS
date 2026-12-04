@@ -20,7 +20,7 @@ const BranchOperationsMobileLoansApplicationsList = ({searchTerm,setSearchTerm,s
     try {
       const d = new Date(dateStr);
       return isNaN(d.getTime()) ? '—' : format(d, pattern);
-    } catch (e) {
+    } catch {
       return '—';
     }
   };

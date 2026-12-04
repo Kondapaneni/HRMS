@@ -13,7 +13,7 @@ import {
 import { Link } from 'react-router-dom';
 
 const CandidateMobileApplications = ({ 
-  applications, total, getStatusBadge, setIsTimelineModalOpen, setTimelineApp 
+  applications, total, setIsTimelineModalOpen, setTimelineApp 
 }) => {
   const getBadgeStyle = (status) => {
     switch (status) {
