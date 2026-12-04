@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { useNavigate } from 'react-router-dom';
@@ -15,18 +15,15 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Avatar } from '../components/ui';
+import { formatCalendarMonth, getBusinessCalendarDate } from '../utils/calendarDates.js';
 
-const getMonthName = (monthNum) => {
-  const date = new Date();
-  date.setMonth(monthNum - 1);
-  return date.toLocaleString('default', { month: 'long' });
-};
+const getMonthName = formatCalendarMonth;
 
 const AdminBulkPayroll = () => {
   const navigate = useNavigate();
-  const currentDate = new Date();
-  const [selectedMonth, setSelectedMonth] = useState(currentDate.getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear());
+  const { year: currentYear, month: currentMonth } = getBusinessCalendarDate();
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [selectedYear, setSelectedYear] = useState(currentYear);
 
   const [employees, setEmployees] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,24 +42,28 @@ const AdminBulkPayroll = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  useEffect(() => {
-    fetchPendingEmployees();
-  }, [selectedMonth, selectedYear, debouncedSearchQuery]);
-
-  const fetchPendingEmployees = async () => {
+  const fetchPendingEmployees = useCallback(async (signal) => {
     try {
       setIsLoading(true);
       setMessage(null);
-      const res = await axios.get(`/admin/payroll/pending-employees?month=${selectedMonth}&year=${selectedYear}&search=${encodeURIComponent(debouncedSearchQuery)}`);
+      const res = await axios.get(`/admin/payroll/pending-employees?month=${selectedMonth}&year=${selectedYear}&search=${encodeURIComponent(debouncedSearchQuery)}`, { signal });
+      if (signal?.aborted) return;
       setEmployees(res.data.employees || []);
       setSelectedIds([]);
     } catch (error) {
+      if (signal?.aborted) return;
       console.error("Error fetching pending employees:", error);
       setMessage({ type: 'error', text: 'Failed to fetch pending employees' });
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setIsLoading(false);
     }
-  };
+  }, [selectedMonth, selectedYear, debouncedSearchQuery]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchPendingEmployees(controller.signal);
+    return () => controller.abort();
+  }, [fetchPendingEmployees]);
 
   const filteredEmployees = employees;
 
@@ -164,7 +165,7 @@ const AdminBulkPayroll = () => {
               className="w-full h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] rounded-[12px] text-xs text-[var(--text)] outline-none focus:ring-2 focus:ring-[var(--brand)] transition-all cursor-pointer"
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map(m => {
-                const isFuture = parseInt(selectedYear) > currentDate.getFullYear() || (parseInt(selectedYear) === currentDate.getFullYear() && m > currentDate.getMonth() + 1);
+                const isFuture = parseInt(selectedYear) > currentYear || (parseInt(selectedYear) === currentYear && m > currentMonth);
                 return (
                   <option key={m} value={m} disabled={isFuture}>
                     {getMonthName(m)}
@@ -183,7 +184,7 @@ const AdminBulkPayroll = () => {
               onChange={(e) => setSelectedYear(e.target.value)}
               className="w-full h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] rounded-[12px] text-xs text-[var(--text)] outline-none focus:ring-2 focus:ring-[var(--brand)] transition-all cursor-pointer"
             >
-              {[currentDate.getFullYear() - 2, currentDate.getFullYear() - 1, currentDate.getFullYear()].map(y => (
+              {[currentYear - 2, currentYear - 1, currentYear].map(y => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
