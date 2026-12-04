@@ -1,7 +1,7 @@
 import { matchRoutes } from 'react-router-dom'
 
 // Code-only imports. Never start a private API request or bypass ProtectedRoute.
-export const routeLoaders = {
+const imports = {
   AdminDashboard: () => import('../pages/AdminDashboard'),
   AdminEmployees: () => import('../pages/AdminEmployees'),
   AdminDirectory: () => import('../pages/AdminDirectory'),
@@ -59,6 +59,30 @@ export const routeLoaders = {
   CandidateLayout: () => import('../components/CandidateLayout'),
   ChangePassword: () => import('../pages/ChangePassword')
 }
+/**
+ * React.lazy accepts a promise or thenable. A completed warm-up must be
+ * available synchronously to its first render, otherwise even an already
+ * fulfilled native import promise briefly suspends and may add a fallback frame.
+ * Share a single in-flight import and allow retry if optional warming fails.
+ */
+export function createWarmLoader(importModule) {
+  let pending;
+  let loaded;
+  return function load() {
+    if (loaded) return { then(resolve) { resolve(loaded); } };
+    if (!pending) {
+      pending = Promise.resolve().then(importModule).then(
+        module => { loaded = module; return module; },
+        error => { pending = undefined; throw error; }
+      );
+    }
+    return pending;
+  };
+}
+
+export const routeLoaders = Object.fromEntries(
+  Object.entries(imports).map(([name, importer]) => [name, createWarmLoader(importer)])
+);
 const routes = {
   "admin": {
     "": "AdminDashboard",

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 // Source module contains extensionless dynamic JSX imports; only test pure route selection.
-import { getWarmRouteNames, routeLoaders } from '../src/api/routeModules.js';
+import { getWarmRouteNames, routeLoaders, createWarmLoader } from '../src/api/routeModules.js';
 
 test('warm only code for authenticated destination and its layout',()=>{
   assert.deepEqual(getWarmRouteNames(null,'/admin/audit-logs'),[]);
@@ -16,4 +16,33 @@ test('warm only code for authenticated destination and its layout',()=>{
   assert.deepEqual(getWarmRouteNames({role:'employee'},'/employee/assessments/session'),['EmployeeAssessmentEngine']);
   assert.deepEqual(getWarmRouteNames({role:'employee'},'/employee/loans/origination'),[]);
   assert.equal(typeof routeLoaders.EmployeeProfile,'function');
+});
+
+import React, { Suspense, lazy } from 'react';
+import { renderToString } from 'react-dom/server';
+
+test('prewarmed lazy route renders synchronously without displaying fallback',async()=>{
+  let calls=0;
+  const module={default:()=>React.createElement('p',null,'Route content')};
+  const loader=createWarmLoader(async()=>{calls++;return module;});
+  const pending=loader();
+  assert.equal(loader(),pending,'parallel callers share in-flight import');
+  await pending;
+  const Page=lazy(loader);
+  const html=renderToString(React.createElement(Suspense,{fallback:React.createElement('p',null,'Loading route')},React.createElement(Page)));
+  assert.match(html,/Route content/);
+  assert.doesNotMatch(html,/Loading route/);
+  assert.equal(calls,1);
+});
+
+test('failed optional warming can retry before first lazy render',async()=>{
+  let calls=0;
+  const loader=createWarmLoader(async()=>{
+    if(++calls===1)throw new Error('temporary import failure');
+    return {default:()=>null};
+  });
+  await assert.rejects(loader(),/temporary import failure/);
+  const module=await loader();
+  assert.equal(typeof module.default,'function');
+  assert.equal(calls,2);
 });
