@@ -61,7 +61,7 @@ export default function BranchOperationsLoansViewApplication() {
   const [currentDocs, setCurrentDocs] = useState(
     formData?.documents || application?.documents || application?.form_data?.documents || {}
   );
-  const [localStatus, setLocalStatus] = useState(
+  const [, setLocalStatus] = useState(
     application?.status || formData?.status || 'Under Review'
   );
   const [localTimeline, setLocalTimeline] = useState(

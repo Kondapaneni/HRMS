@@ -1,5 +1,5 @@
 import PrivateImage from '../components/PrivateImage';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Loader2, CalendarDays, Palmtree, Sparkles, CheckCircle2 } from 'lucide-react';
 
@@ -64,10 +64,10 @@ const EmployeeHolidays = () => {
     onError: () => toast.error('Failed to load holidays'),
   });
 
-  const hasLoadedOnce = useRef(false);
-  if (!loading && holidays) {
-    hasLoadedOnce.current = true;
-  }
+
+
+
+
 
   const handlePrevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
   const handleNextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
@@ -86,7 +86,7 @@ const EmployeeHolidays = () => {
 
   const nextHoliday = upcomingHolidays[0] || null;
 
-  if (!hasLoadedOnce.current && loading && !holidays.length) {
+  if (loading && !holidays.length) {
     return <PageLoader message="Loading Company Holidays..." />;
   }
 

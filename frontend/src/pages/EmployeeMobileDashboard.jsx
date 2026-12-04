@@ -20,14 +20,14 @@ const EmployeeMobileDashboard = () => {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [currentTime, setCurrentTime] = useState(new Date());
+  
   const [lockoutSeconds, setLockoutSeconds] = useState(null);
   const [liveSeconds, setLiveSeconds] = useState(0);
 
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+
+
+
+
 
   useQuery({
     queryKey: ['employee', 'trainingVideos'],

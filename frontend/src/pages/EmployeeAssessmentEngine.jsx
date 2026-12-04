@@ -578,7 +578,7 @@ const EmployeeAssessmentEngine = () => {
 
       {/* Fullscreen Requirement Modal */}
       <AnimatePresence>
-        {showFullscreenModal && !submitting && !submittedRef.current && (
+        {showFullscreenModal && !submitting && (
           <motion.div 
             initial={{ opacity: 0 }} 
             animate={{ opacity: 1 }} 
