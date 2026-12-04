@@ -18,3 +18,7 @@ Scope: QUAL-001, QUAL-003, QUAL-004, QUAL-005. Preserve role and branch scope, a
 - Full regression testing and manual/production acceptance remain pending.
 
 Status: candidate changes only; no claim that Phase 09 is complete.
+
+## Dashboard candidate
+
+Replaced fabricated growth percentages in loan, sales and branch dashboards with actual database counts. Existing all-time active and converted counts remain, with branch sales Won and sales proposal/negotiation statuses now aligned with sales semantics. Status comparisons use current status of leads grouped by creation month; these are **not** reconstructed past status snapshots or conversion events. No complete lead transition history has been verified. Undefined percentage for a positive count against zero is shown as a dash; both-zero returns zero. All six responsive dashboards use a shared trend component and explicit creation-month descriptions. PostgreSQL lead timestamps are timestamptz, so use one AT TIME ZONE Asia/Kolkata conversion and IST date boundaries consistently for count and chart queries. Six real-route checks added to the existing disposable database suite. Candidate only, CI required.

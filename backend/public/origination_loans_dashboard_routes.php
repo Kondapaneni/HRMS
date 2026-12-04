@@ -25,32 +25,33 @@ $app->group('/api/leads', function (\Slim\Routing\RouteCollectorProxy $group) {
             // same 4 numbers, 1 round trip instead of 4.
             $stmt = $conn->prepare("
                 SELECT
-                    COALESCE(SUM(CASE WHEN date_trunc('month', created_at) = date_trunc('month', CURRENT_DATE) THEN 1 ELSE 0 END), 0) AS total_leads_month,
-                    COALESCE(SUM(CASE WHEN date_trunc('month', created_at) = date_trunc('month', CURRENT_DATE - INTERVAL '1 month') THEN 1 ELSE 0 END), 0) AS total_leads_last_month,
-                    COALESCE(SUM(CASE WHEN status IN ('New', 'Active', 'In Progress') THEN 1 ELSE 0 END), 0) AS active_opportunities,
-                    COALESCE(SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) AS converted_leads
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')) AS total_leads_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month')) AS total_leads_last_month,
+                    COUNT(*) FILTER (WHERE status IN ('New', 'Active', 'In Progress')) AS active_opportunities,
+                    COUNT(*) FILTER (WHERE status = 'Converted') AS converted_leads,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND (status IN ('New', 'Active', 'In Progress'))) AS active_this_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month') AND (status IN ('New', 'Active', 'In Progress'))) AS active_last_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND (status = 'Converted')) AS converted_this_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month') AND (status = 'Converted')) AS converted_last_month
                 FROM public.loan_leads
                 WHERE created_by = :uid
             ");
             $stmt->execute([':uid' => $user->id]);
             $counts = $stmt->fetch(PDO::FETCH_ASSOC);
 
-            $totalLeadsMonth = $counts['total_leads_month'] ?? 0;
-            $totalLeadsLastMonth = $counts['total_leads_last_month'] ?? 0;
-            $activeOpportunities = $counts['active_opportunities'] ?? 0;
-            $convertedLeads = $counts['converted_leads'] ?? 0;
+            $stats = \App\Utils\DashboardMetrics::fromCounts($counts ?: []);
 
             // Daily Trends (Last 7 Days)
             $stmt = $conn->prepare("
                 WITH last_7_days AS (
-                    SELECT generate_series(CURRENT_DATE - INTERVAL '6 days', CURRENT_DATE, '1 day'::interval)::date AS d
+                    SELECT generate_series((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '6 days', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date, '1 day'::interval)::date AS d
                 )
                 SELECT
                     to_char(d, 'Dy') as name,
                     COALESCE(SUM(CASE WHEN status != 'Converted' THEN 1 ELSE 0 END), 0) as leads,
                     COALESCE(SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) as converted
                 FROM last_7_days
-                LEFT JOIN public.loan_leads ON date(created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') = d AND created_by = :uid
+                LEFT JOIN public.loan_leads ON date(created_at AT TIME ZONE 'Asia/Kolkata') = d AND created_by = :uid
                 GROUP BY d
                 ORDER BY d ASC;
             ");
@@ -60,23 +61,19 @@ $app->group('/api/leads', function (\Slim\Routing\RouteCollectorProxy $group) {
             // Monthly Trends (Last 6 Months)
             $stmt = $conn->prepare("
                 WITH last_6_months AS (
-                    SELECT generate_series(date_trunc('month', CURRENT_DATE) - INTERVAL '5 months', date_trunc('month', CURRENT_DATE), '1 month'::interval)::date AS m
+                    SELECT generate_series(date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date) - INTERVAL '5 months', date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date), '1 month'::interval)::date AS m
                 )
                 SELECT
                     to_char(m, 'Mon') as name,
                     COALESCE(SUM(CASE WHEN status != 'Converted' THEN 1 ELSE 0 END), 0) as leads,
                     COALESCE(SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) as converted
                 FROM last_6_months
-                LEFT JOIN public.loan_leads ON date_trunc('month', created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') = m AND created_by = :uid
+                LEFT JOIN public.loan_leads ON date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = m AND created_by = :uid
                 GROUP BY m
                 ORDER BY m ASC;
             ");
             $stmt->execute([':uid' => $user->id]);
             $monthlyData = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-            $percentChangeTotal = $totalLeadsLastMonth > 0
-                ? round((($totalLeadsMonth - $totalLeadsLastMonth) / $totalLeadsLastMonth) * 100)
-                : ($totalLeadsMonth > 0 ? 100 : 0);
 
             // The two responsive views only render the five newest owner-scoped leads.
             $stmt = $conn->prepare("SELECT id, name, phone, address, status, loan_type, created_at FROM public.loan_leads WHERE created_by = :uid ORDER BY created_at DESC, id DESC LIMIT 5");
@@ -85,14 +82,7 @@ $app->group('/api/leads', function (\Slim\Routing\RouteCollectorProxy $group) {
 
             $response->getBody()->write(json_encode([
                 'recentLeads' => $recentLeads,
-                'stats' => [
-                    'total_leads_month' => (int)$totalLeadsMonth,
-                    'percent_change_total' => $percentChangeTotal,
-                    'active_opportunities' => (int)$activeOpportunities,
-                    'percent_change_active' => 5, // static for now
-                    'converted_leads' => (int)$convertedLeads,
-                    'percent_change_converted' => 12 // static for now
-                ],
+                'stats' => $stats,
                 'dailyData' => array_map(function($row) {
                     return [
                         'name' => $row['name'],

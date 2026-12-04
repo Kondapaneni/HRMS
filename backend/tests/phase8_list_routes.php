@@ -163,6 +163,30 @@ try{
     $dashboard=getRoute('/api/sales/dashboard',[],$admin);
     check($dashboard['stats']['converted_leads']===32&&count($dashboard['monthlyData'])===6,'sales dashboard counts and monthly range');
     check(count($dashboard['recentLeads'])===5,'sales dashboard returns only five recent owner leads');
+    // Phase 09 dashboard accuracy: move existing owner fixtures outside the comparison months,
+    // then insert exact IST-month boundaries into the same disposable transaction.
+    $db->exec("UPDATE public.loan_leads SET created_at=(date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - interval '2 months') AT TIME ZONE 'Asia/Kolkata' WHERE created_by=md5('p8-list-user-0')::uuid");
+    $db->exec("UPDATE public.sale_leads SET created_at=(date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - interval '2 months') AT TIME ZONE 'Asia/Kolkata' WHERE created_by=md5('p8-list-user-0')::uuid");
+    $db->exec("INSERT INTO public.loan_leads(name,status,branch,created_by,created_at)
+      SELECT 'P9 loan metric '||g, CASE WHEN g IN (1,2,3) THEN 'New' ELSE 'Converted' END,
+      md5('p8-branch-a')::uuid::text,md5('p8-list-user-0')::uuid,
+      ((date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - CASE WHEN g IN (1,4,5) THEN interval '1 month' ELSE interval '0 months' END) AT TIME ZONE 'Asia/Kolkata')
+      FROM generate_series(1,6) g");
+    $db->exec("INSERT INTO public.sale_leads(name,status,branch,created_by,created_at)
+      SELECT 'P9 sale metric '||g, CASE WHEN g=1 THEN 'New' ELSE 'Won' END,
+      md5('p8-branch-a')::uuid::text,md5('p8-list-user-0')::uuid,
+      ((date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - CASE WHEN g=1 THEN interval '1 month' ELSE interval '0 months' END) AT TIME ZONE 'Asia/Kolkata')
+      FROM generate_series(1,3) g");
+    $dashboard=getRoute('/api/leads/dashboard',[],$admin);
+    check($dashboard['stats']['total_leads_month']===3 && $dashboard['stats']['percent_change_total']===0,'IST month boundary and equal loan totals');
+    check($dashboard['stats']['percent_change_active']===100 && $dashboard['stats']['percent_change_converted']===-50,'actual loan cohort changes');
+    $dashboard=getRoute('/api/sales/dashboard',[],$admin);
+    check($dashboard['stats']['percent_change_total']===100 && $dashboard['stats']['percent_change_active']===-100 && $dashboard['stats']['percent_change_converted']===null,'sales zero baseline is undefined and Won is converted');
+    $dashboard=getRoute('/api/branch-operations/dashboard',['pipeline'=>'sales'],$admin);
+    check($dashboard['stats']['percent_change_converted']===null && $dashboard['stats']['converted_leads']===34,'branch sales Won agrees with sales origination');
+    $dashboard=getRoute('/api/branch-operations/dashboard',['pipeline'=>'all'],$admin);
+    check($dashboard['stats']['total_leads_month']===5 && $dashboard['stats']['percent_change_total']===25 && $dashboard['stats']['percent_change_active']===0 && $dashboard['stats']['percent_change_converted']===50,'branch all-pipeline cohort comparisons');
+    check(\App\Utils\DashboardMetrics::percentChange(0,0)===0 && \App\Utils\DashboardMetrics::percentChange(1,0)===null,'empty and new baseline policy');
     $catalogue=[];
     for($i=1;$i<=63;$i++)$catalogue[]=['id'=>(string)$i,'status'=>$i%2?'Created':'Under Review','applicant_name'=>'Prospect '.$i,'loan_type'=>'Personal Loan','created_at'=>sprintf('2026-01-%02d',1+$i%28),'is_new'=>$i%3===0,'received_at'=>sprintf('2026-02-%02d',1+$i%28)];
     $p=\App\Utils\LoanApplicationPage::select($catalogue,['limit'=>25,'offset'=>50]);

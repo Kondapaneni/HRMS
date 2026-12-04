@@ -135,30 +135,31 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
 
         // One scoped scan replaces four independent count queries.
         $stmt = $conn->prepare("
-            SELECT COUNT(*) FILTER (WHERE date_trunc('month',created_at)=date_trunc('month',CURRENT_DATE)) AS this_month,
-                   COUNT(*) FILTER (WHERE date_trunc('month',created_at)=date_trunc('month',CURRENT_DATE-INTERVAL '1 month')) AS last_month,
-                   COUNT(*) FILTER (WHERE status IN ('New','Active','In Progress','Follow Up','Contacted')) AS active,
-                   COUNT(*) FILTER (WHERE status='Converted') AS converted
-            FROM $leadsTable l
+            SELECT COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')) AS total_leads_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month')) AS total_leads_last_month,
+                    COUNT(*) FILTER (WHERE (status IN ('New','Active','In Progress','Follow Up','Contacted') OR (is_sale AND status IN ('Proposal Sent','Negotiation')))) AS active_opportunities,
+                    COUNT(*) FILTER (WHERE (status='Converted' OR (is_sale AND status='Won'))) AS converted_leads,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND ((status IN ('New','Active','In Progress','Follow Up','Contacted') OR (is_sale AND status IN ('Proposal Sent','Negotiation'))))) AS active_this_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month') AND ((status IN ('New','Active','In Progress','Follow Up','Contacted') OR (is_sale AND status IN ('Proposal Sent','Negotiation'))))) AS active_last_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND ((status='Converted' OR (is_sale AND status='Won')))) AS converted_this_month,
+                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month') AND ((status='Converted' OR (is_sale AND status='Won')))) AS converted_last_month
+             FROM $leadsTable l
         ");
         $stmt->execute($params);
         $summary=$stmt->fetch(PDO::FETCH_ASSOC);
-        $totalLeadsMonth=(int)$summary['this_month'];
-        $lastMonthTotal=(int)$summary['last_month'];
-        $activeOpportunities=(int)$summary['active'];
-        $convertedLeads=(int)$summary['converted'];
+        $stats = \App\Utils\DashboardMetrics::fromCounts($summary ?: []);
 
         // 4. Daily Trends (Last 7 Days)
         $stmt = $conn->prepare("
             WITH last_7_days AS (
-                SELECT generate_series(CURRENT_DATE - INTERVAL '6 days', CURRENT_DATE, '1 day'::interval)::date AS d
+                SELECT generate_series((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '6 days', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date, '1 day'::interval)::date AS d
             )
             SELECT
                 to_char(d, 'Dy') as name,
-                COALESCE(SUM(CASE WHEN l.status != 'Converted' THEN 1 ELSE 0 END), 0) as leads,
-                COALESCE(SUM(CASE WHEN l.status = 'Converted' THEN 1 ELSE 0 END), 0) as converted
+                COALESCE(SUM(CASE WHEN NOT (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 ELSE 0 END), 0) as leads,
+                COALESCE(SUM(CASE WHEN (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 ELSE 0 END), 0) as converted
             FROM last_7_days
-            LEFT JOIN $leadsTable l ON date(l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') = d
+            LEFT JOIN $leadsTable l ON date(l.created_at AT TIME ZONE 'Asia/Kolkata') = d
             GROUP BY d
             ORDER BY d ASC;
         ");
@@ -168,27 +169,19 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         // 5. Monthly Trends (Last 6 Months)
         $stmt = $conn->prepare("
             WITH last_6_months AS (
-                SELECT generate_series(date_trunc('month', CURRENT_DATE) - INTERVAL '5 months', date_trunc('month', CURRENT_DATE), '1 month'::interval)::date AS m
+                SELECT generate_series(date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date) - INTERVAL '5 months', date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date), '1 month'::interval)::date AS m
             )
             SELECT
                 to_char(m, 'Mon') as name,
-                COALESCE(SUM(CASE WHEN l.status != 'Converted' THEN 1 ELSE 0 END), 0) as leads,
-                COALESCE(SUM(CASE WHEN l.status = 'Converted' THEN 1 ELSE 0 END), 0) as converted
+                COALESCE(SUM(CASE WHEN NOT (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 ELSE 0 END), 0) as leads,
+                COALESCE(SUM(CASE WHEN (l.status = 'Converted' OR (l.is_sale AND l.status = 'Won')) THEN 1 ELSE 0 END), 0) as converted
             FROM last_6_months
-            LEFT JOIN $leadsTable l ON date_trunc('month', l.created_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kolkata') = m
+            LEFT JOIN $leadsTable l ON date_trunc('month', l.created_at AT TIME ZONE 'Asia/Kolkata') = m
             GROUP BY m
             ORDER BY m ASC;
         ");
         $stmt->execute($params);
         $monthlyData = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        // 6. Last Month comparison (included in the aggregate above)
-        $percentChangeTotal = 0;
-        if ($lastMonthTotal > 0) {
-            $percentChangeTotal = round((($totalLeadsMonth - $lastMonthTotal) / $lastMonthTotal) * 100);
-        } elseif ($totalLeadsMonth > 0) {
-            $percentChangeTotal = 100;
-        }
 
         // 7. Recent 10 Leads
         $recentLeadsStmt = $conn->prepare("
@@ -273,14 +266,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
                 'id' => $userBranch,
                 'name' => $userBranchName
             ],
-            'stats' => [
-                'total_leads_month' => (int)$totalLeadsMonth,
-                'percent_change_total' => $percentChangeTotal,
-                'active_opportunities' => (int)$activeOpportunities,
-                'percent_change_active' => 5,
-                'converted_leads' => (int)$convertedLeads,
-                'percent_change_converted' => 12
-            ],
+            'stats' => $stats,
             'creators' => $creators,
             'recentLeads' => $recentLeads,
             'recentApplications' => $recentApps,
