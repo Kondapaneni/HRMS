@@ -11,7 +11,7 @@ import {
   Loader2,
   FileEdit
 } from 'lucide-react';
-import { useNavigate, useLocation, useParams, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import { getLoanApplications, getLeads } from '../services/loanServices';

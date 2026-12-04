@@ -2,18 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
 import { getSalesLeads } from '../services/salesServices';
-import { 
-  Search, 
-  Phone, 
-  MapPin, 
-  Calendar, 
-  CheckCircle2, 
-  Users, 
-  Loader2, 
-  ChevronRight, 
-  X,
-  ShoppingBag
-} from 'lucide-react';
+import { Phone, MapPin, Calendar, CheckCircle2, Users, Loader2, ChevronRight, ShoppingBag } from 'lucide-react';
 import { format } from 'date-fns';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 import { useNavigate } from 'react-router-dom';

@@ -1,5 +1,5 @@
 import DashboardTrend from '../components/ui/DashboardTrend';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Users, 
   TrendingUp, 
