@@ -29,10 +29,10 @@ class Database
             $password = $config['DB_PASSWORD'];
 
             try {
-                $sslMode=(string)($_ENV['DB_SSLMODE'] ?? (getenv('DB_SSLMODE') ?: 'require'));
-                $sslRootCert=(string)($_ENV['DB_SSLROOTCERT'] ?? (getenv('DB_SSLROOTCERT') ?: ''));
-                [$sslMode,$sslRootCert]=DatabaseConnectionPolicy::tlsSettings($host,$sslMode,$sslRootCert);
-                $dsn=DatabaseConnectionPolicy::dsn($host,(string)$port,$db_name,$sslMode,$sslRootCert);
+                $sslMode = (string)($_ENV['DB_SSLMODE'] ?? (getenv('DB_SSLMODE') ?: 'require'));
+                $sslRootCert = (string)($_ENV['DB_SSLROOTCERT'] ?? (getenv('DB_SSLROOTCERT') ?: ''));
+                [$sslMode,$sslRootCert] = DatabaseConnectionPolicy::tlsSettings($host, $sslMode, $sslRootCert);
+                $dsn = DatabaseConnectionPolicy::dsn($host, (string)$port, $db_name, $sslMode, $sslRootCert);
                 self::$conn = new LoggingPDO($dsn, $username, $password);
                 self::$conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
                 self::$conn->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
@@ -42,15 +42,15 @@ class Database
                 // Supabase's backend is server-mediated; restrict the effective DB role.
                 // Require the dedicated runtime login; SET ROLE is not a security boundary.
                 if (DatabaseConnectionPolicy::isSupabase($host)) {
-                    $identity=self::$conn->query('SELECT current_user AS effective_role,session_user AS login_role')->fetch();
-                    if (($identity['login_role'] ?? '')!=='app_runtime' || ($identity['effective_role'] ?? '')!=='app_runtime') {
+                    $identity = self::$conn->query('SELECT current_user AS effective_role,session_user AS login_role')->fetch();
+                    if (($identity['login_role'] ?? '') !== 'app_runtime' || ($identity['effective_role'] ?? '') !== 'app_runtime') {
                         throw new DatabaseUnavailableException();
                     }
                     // The identity query already checked both login and effective role.
                     // One round trip applies all existing session-local safeguards.
                     DatabaseConnectionPolicy::applySessionSettings(self::$conn);
-                    error_log('Database security: restricted runtime role active; TLS mode '.$sslMode.
-                        '; login role '.$identity['login_role']);
+                    error_log('Database security: restricted runtime role active; TLS mode ' . $sslMode .
+                        '; login role ' . $identity['login_role']);
                 }
             } catch (\Throwable $exception) {
                 self::$conn = null;

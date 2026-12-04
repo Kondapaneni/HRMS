@@ -5,17 +5,20 @@ use App\Config\Database;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 
-function logAttendanceAudit($conn, $userId, $action, $entityType, $entityId, $oldValue, $newValue, $description) {
+function logAttendanceAudit($conn, $userId, $action, $entityType, $entityId, $oldValue, $newValue, $description)
+{
     // Audit table does not exist in the database, ignoring to prevent transaction aborts.
     return;
 }
 
-function applyShiftStatusModifiers($baseStatus, $checkIn, $checkOut, $shiftLabel, $shiftTimesMap) {
+function applyShiftStatusModifiers($baseStatus, $checkIn, $checkOut, $shiftLabel, $shiftTimesMap)
+{
     // The status is now stored correctly in the database on punch/regularize.
     return $baseStatus;
 }
 
-function getShiftTimesMap($conn) {
+function getShiftTimesMap($conn)
+{
     $stmtShifts = $conn->query('SELECT id, "shiftLabel", "startTime", "endTime" FROM shift_times');
     $shifts = $stmtShifts->fetchAll(PDO::FETCH_ASSOC);
     $shiftTimesMap = [];
@@ -27,73 +30,78 @@ function getShiftTimesMap($conn) {
 
 require_once __DIR__ . '/attendance_helpers.php';
 
-function getNextLeaveWorkingDate($conn, $employeeId, $dateStr) {
+function getNextLeaveWorkingDate($conn, $employeeId, $dateStr)
+{
     $current = strtotime('+1 day', strtotime($dateStr));
     $weekOffDays = getEmployeeWeekOffDays($conn, $employeeId);
     $holidaysMap = getActiveHolidaysMap($conn);
-    
+
     while (true) {
         $date = date('Y-m-d', $current);
         $dayName = strtolower(date('l', $current));
-        
+
         $isWeekend = in_array($dayName, $weekOffDays);
         if ($isWeekend) {
             $current = strtotime('+1 day', $current);
             continue;
         }
-        
+
         $isHoliday = isset($holidaysMap[$date]);
         if ($isHoliday) {
             $current = strtotime('+1 day', $current);
             continue;
         }
-        
+
         return $date;
     }
 }
 
-function getPreviousLeaveWorkingDate($conn, $employeeId, $dateStr) {
+function getPreviousLeaveWorkingDate($conn, $employeeId, $dateStr)
+{
     $current = strtotime('-1 day', strtotime($dateStr));
     $weekOffDays = getEmployeeWeekOffDays($conn, $employeeId);
     $holidaysMap = getActiveHolidaysMap($conn);
-    
+
     while (true) {
         $date = date('Y-m-d', $current);
         $dayName = strtolower(date('l', $current));
-        
+
         $isWeekend = in_array($dayName, $weekOffDays);
         if ($isWeekend) {
             $current = strtotime('-1 day', $current);
             continue;
         }
-        
+
         $isHoliday = isset($holidaysMap[$date]);
         if ($isHoliday) {
             $current = strtotime('-1 day', $current);
             continue;
         }
-        
+
         return $date;
     }
 }
 
-function calculateWorkingDaysBetween($conn, $employeeId, $startDate, $endDate) {
-    if ($startDate > $endDate) return 0;
-    
+function calculateWorkingDaysBetween($conn, $employeeId, $startDate, $endDate)
+{
+    if ($startDate > $endDate) {
+        return 0;
+    }
+
     $weekOffDays = getEmployeeWeekOffDays($conn, $employeeId);
     $holidaysMap = getActiveHolidaysMap($conn);
-    
+
     $current = strtotime($startDate);
     $end = strtotime($endDate);
     $days = 0;
-    
+
     while ($current <= $end) {
         $date = date('Y-m-d', $current);
         $dayName = strtolower(date('l', $current));
-        
+
         $isWeekend = in_array($dayName, $weekOffDays);
         $isHoliday = isset($holidaysMap[$date]);
-        
+
         if (!$isWeekend && !$isHoliday) {
             $days++;
         }
@@ -102,18 +110,24 @@ function calculateWorkingDaysBetween($conn, $employeeId, $startDate, $endDate) {
     return $days;
 }
 
-function generateUUIDv4() {
+function generateUUIDv4()
+{
     return sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x', mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0x0fff) | 0x4000, mt_rand(0, 0x3fff) | 0x8000, mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff));
 }
 
-function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId) {
+function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId)
+{
     // Check if it's a weekend or holiday, if so, no leave deduction anyway
     $weekOffDays = getEmployeeWeekOffDays($conn, $employeeId);
     $dayName = strtolower(date('l', strtotime($date)));
-    if (in_array($dayName, $weekOffDays)) return true;
-    
+    if (in_array($dayName, $weekOffDays)) {
+        return true;
+    }
+
     $holidaysMap = getActiveHolidaysMap($conn);
-    if (isset($holidaysMap[$date])) return true;
+    if (isset($holidaysMap[$date])) {
+        return true;
+    }
 
     $stmtFindLeave = $conn->prepare('SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, "appliedDate", "approvedBy" FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\'');
     $stmtFindLeave->execute([$employeeId, $date, $date]);
@@ -142,7 +156,7 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId) {
             $newDays = calculateWorkingDaysBetween($conn, $employeeId, $newStart, $leave['endDate']);
             $stmt = $conn->prepare("UPDATE leaves SET \"startDate\" = ?, days = ? WHERE id = ?");
             $stmt->execute([$newStart, $newDays, $leave['id']]);
-            
+
             $newLeave = $leave;
             $newLeave['startDate'] = $newStart;
             $newLeave['days'] = $newDays;
@@ -159,7 +173,7 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId) {
             $newDays = calculateWorkingDaysBetween($conn, $employeeId, $leave['startDate'], $newEnd);
             $stmt = $conn->prepare("UPDATE leaves SET \"endDate\" = ?, days = ? WHERE id = ?");
             $stmt->execute([$newEnd, $newDays, $leave['id']]);
-            
+
             $newLeave = $leave;
             $newLeave['endDate'] = $newEnd;
             $newLeave['days'] = $newDays;
@@ -172,7 +186,7 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId) {
         $firstDays = calculateWorkingDaysBetween($conn, $employeeId, $leave['startDate'], $newEnd);
         $stmt = $conn->prepare("UPDATE leaves SET \"endDate\" = ?, days = ? WHERE id = ?");
         $stmt->execute([$newEnd, $firstDays, $leave['id']]);
-        
+
         $newLeave1 = $leave;
         $newLeave1['endDate'] = $newEnd;
         $newLeave1['days'] = $firstDays;
@@ -184,7 +198,7 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId) {
             $newId = generateUUIDv4();
             $stmt = $conn->prepare("INSERT INTO leaves (id, \"employeeId\", \"leaveType\", \"startDate\", \"endDate\", days, reason, status, \"appliedDate\", \"approvedBy\") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             $stmt->execute([$newId, $employeeId, $leave['leaveType'], $secondStart, $oldEnd, $secondDays, $leave['reason'], $leave['status'], $leave['appliedDate'] ?? date('Y-m-d'), $leave['approvedBy']]);
-            
+
             $stmtNewLeave = $conn->prepare('SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, "appliedDate", "approvedBy" FROM leaves WHERE id = ?');
             $stmtNewLeave->execute([$newId]);
             $newLeave2 = $stmtNewLeave->fetch(PDO::FETCH_ASSOC);
@@ -219,7 +233,7 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
 
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $shiftTimesMap = getShiftTimesMap($conn);
 
     try {
@@ -285,7 +299,9 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
         }
 
         // We use userId because attendance records are tied to the users table id
-        $userIds = array_map(function($e) { return $e['userId'] ?? $e['id']; }, $employees);
+        $userIds = array_map(function ($e) {
+            return $e['userId'] ?? $e['id'];
+        }, $employees);
         $placeholders = implode(',', array_fill(0, count($userIds), '?'));
 
         // Fetch attendance for these employees on the given date
@@ -323,7 +339,7 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
         $rows = [];
         foreach ($employees as $emp) {
             $userId = $emp['userId'] ?? $emp['id']; // Map to userId
-            
+
             $weekOffStr = strtolower($emp['weekOff'] ?? 'sunday');
             $weekOffDays = array_map('trim', explode(',', $weekOffStr));
             $isWeekend = in_array($dayName, $weekOffDays);
@@ -342,9 +358,9 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
                 if ($holiday && $status === 'not-marked') {
                     $status = 'holiday';
                 }
-                
+
                 $status = applyShiftStatusModifiers($status, $rec['checkIn'], $rec['checkOut'], $emp['shiftTime'] ?? null, $shiftTimesMap);
-                
+
                 $row = array_merge($baseRow, [
                     'id' => 'att-' . $rec['attendanceRecordId'],
                     'attendanceRecordId' => $rec['attendanceRecordId'],
@@ -354,12 +370,12 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
                     'status' => $status,
                     'isRegularized' => $rec['isRegularized'] ?? false
                 ]);
-                
+
                 if ($holiday) {
                     $row['holidayName'] = $holiday['holidayName'];
                     $row['holidayImage'] = $holiday['holidayImage'];
                 }
-                
+
                 $rows[] = $row;
             } elseif ($holiday) {
                 $rows[] = array_merge($baseRow, [
@@ -430,7 +446,6 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
             ]
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\Exception $e) {
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
@@ -455,7 +470,7 @@ $app->post('/api/admin/geolocations', function (Request $request, Response $resp
     $data = $request->getParsedBody();
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $name = trim($data['location_name'] ?? '');
     $lat = (float)($data['latitude'] ?? 0);
     $lng = (float)($data['longitude'] ?? 0);
@@ -480,7 +495,7 @@ $app->put('/api/admin/geolocations/{id}', function (Request $request, Response $
     $data = $request->getParsedBody();
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $name = trim($data['location_name'] ?? '');
     $lat = (float)($data['latitude'] ?? 0);
     $lng = (float)($data['longitude'] ?? 0);
@@ -532,7 +547,7 @@ $app->post('/api/admin/shifttimes', function (Request $request, Response $respon
     $data = $request->getParsedBody();
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $start = trim($data['start_time'] ?? '');
     $end = trim($data['end_time'] ?? '');
 
@@ -556,7 +571,7 @@ $app->put('/api/admin/shifttimes/{id}', function (Request $request, Response $re
     $data = $request->getParsedBody();
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $start = trim($data['start_time'] ?? '');
     $end = trim($data['end_time'] ?? '');
 
@@ -593,10 +608,10 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
     $data = $request->getParsedBody();
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $adminUser = $request->getAttribute('user');
     $adminId = $adminUser ? $adminUser->id : null;
-    
+
     $attendanceId = trim($data['attendanceId'] ?? '');
     $employeeId = trim($data['employeeId'] ?? '');
     $date = trim($data['date'] ?? '');
@@ -640,7 +655,7 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
         }
 
         $checkIn = $date . ' ' . $checkInTime . ':00';
-        
+
         if ($checkOutTime) {
             $checkOut = $date . ' ' . $checkOutTime . ':00';
             if (strtotime($checkOut) <= strtotime($checkIn)) {
@@ -650,7 +665,7 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
         } else {
             $hours = 0;
         }
-        
+
         if ($hoursInput !== '') {
             $hours = max(0, round((float)$hoursInput, 2));
         }
@@ -659,7 +674,7 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
         $stmtEmpShift = $conn->prepare('SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ?');
         $stmtEmpShift->execute([$employeeId]);
         $empShift = $stmtEmpShift->fetch(PDO::FETCH_ASSOC);
-        
+
         if ($empShift && !empty($empShift['startTime']) && !empty($empShift['endTime'])) {
             $checkInTimeStr = date('H:i:s', strtotime($checkIn));
             $isLate = ($checkInTimeStr > $empShift['startTime']);
@@ -669,7 +684,7 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
             } else {
                 $checkOutTimeStr = date('H:i:s', strtotime($checkOut));
                 $isEarly = ($checkOutTimeStr < $empShift['endTime']);
-                
+
                 if ($isLate && $isEarly) {
                     $status = 'present (early+late)';
                 } elseif ($isLate) {
@@ -698,21 +713,21 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
             if ($oldAtt) {
                 $stmtUpdate = $conn->prepare('UPDATE attendance SET status = ?, "checkIn" = ?, "checkOut" = ?, hours = ?, "isRegularized" = ? WHERE id = ?');
                 $stmtUpdate->execute([$status, $checkIn, $checkOut, $hours, 'true', $oldAtt['id']]);
-                
+
                 $stmtNewAtt = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE id = ?');
                 $stmtNewAtt->execute([$oldAtt['id']]);
                 $newAtt = $stmtNewAtt->fetch(PDO::FETCH_ASSOC);
-                
+
                 logAttendanceAudit($conn, $adminId, 'update', 'attendance', $oldAtt['id'], $oldAtt, $newAtt, 'Regularized attendance.');
             } else {
                 $stmtInsert = $conn->prepare('INSERT INTO attendance ("employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id');
                 $stmtInsert->execute([$employeeId, $date, $status, $checkIn, $checkOut, $hours, 'true']);
                 $newId = $stmtInsert->fetchColumn();
-                
+
                 $stmtNewAtt = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE id = ?');
                 $stmtNewAtt->execute([$newId]);
                 $newAtt = $stmtNewAtt->fetch(PDO::FETCH_ASSOC);
-                
+
                 logAttendanceAudit($conn, $adminId, 'create', 'attendance', $newId, null, $newAtt, 'Regularized attendance.');
             }
         } elseif ($status === 'not-marked') {
@@ -724,15 +739,15 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
         } elseif ($status === 'leave') {
             // We just need to find the old attendance and update it, no need to delete.
             // But we do need to create the leave record.
-            
+
             $stmtFindLeave = $conn->prepare('SELECT id, "leaveType" FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\'');
             $stmtFindLeave->execute([$employeeId, $date, $date]);
             $existingLeave = $stmtFindLeave->fetch(PDO::FETCH_ASSOC);
-            
+
             if (!$existingLeave) {
                 $monthStart = date('Y-m-01', strtotime($date));
                 $monthEnd = date('Y-m-t', strtotime($date));
-                
+
                 $stmtPaidLeave = $conn->prepare('SELECT COUNT(*) FROM leaves WHERE "employeeId" = ? AND "leaveType" = \'Paid\' AND status ILIKE \'approved\' AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ?');
                 $stmtPaidLeave->execute([$employeeId, $monthEnd, $monthStart]);
                 $hasPaidLeaveThisMonth = $stmtPaidLeave->fetchColumn() > 0;
@@ -746,27 +761,27 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
                         $leaveType = 'Paid';
                     }
                 }
-                
+
                 $stmtInsLeave = $conn->prepare('INSERT INTO leaves ("employeeId", "leaveType", "startDate", "endDate", days, reason, status, "approvedBy") VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id');
                 $stmtInsLeave->execute([$employeeId, $leaveType, $date, $date, 1, 'Regularized to Leave by Admin', 'approved', $adminId]);
                 $newLeaveId = $stmtInsLeave->fetchColumn();
-                
+
                 if ($leaveType === 'Paid') {
                     $conn->prepare('UPDATE leave_balances SET "paidUsed" = "paidUsed" + 1 WHERE "employeeId" = ?')->execute([$employeeId]);
                 } else {
                     $conn->prepare('UPDATE leave_balances SET "unpaidUsed" = "unpaidUsed" + 1 WHERE "employeeId" = ?')->execute([$employeeId]);
                 }
-                
+
                 $stmtNewLeave = $conn->prepare('SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, "appliedDate", "approvedBy" FROM leaves WHERE id = ?');
                 $stmtNewLeave->execute([$newLeaveId]);
                 $newLeave = $stmtNewLeave->fetch(PDO::FETCH_ASSOC);
-                
+
                 logAttendanceAudit($conn, $adminId, 'create', 'leave', $newLeaveId, null, $newLeave, 'Regularized attendance to leave.');
             }
 
             $finalLeaveType = $existingLeave ? $existingLeave['leaveType'] : $leaveType;
             $attendanceStatus = strtolower($finalLeaveType) . ' leave';
-            
+
             // Always ensure an attendance record exists for the leave
             if ($oldAtt) {
                 $stmtAtt = $conn->prepare('
@@ -786,7 +801,6 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
 
         $conn->commit();
         return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Attendance regularized successfully']);
-
     } catch (\Exception $e) {
         $conn->rollBack();
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
@@ -797,7 +811,7 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
 $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $employeeId = $args['id'];
     $queryParams = $request->getQueryParams();
     $month = $queryParams['month'] ?? date('Y-m'); // e.g. 2026-06
@@ -881,18 +895,18 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
         // Generate day-by-day array
         $currentDate = strtotime($startDate);
         $endDateTime = strtotime($endDate);
-        
+
         $todayStr = date('Y-m-d');
-        
+
         $weekOffStr = strtolower($employee['weekOff'] ?? 'sunday');
         $weekOffDays = array_map('trim', explode(',', $weekOffStr));
-        
+
         $days = [];
         while ($currentDate <= $endDateTime) {
             $dateStr = date('Y-m-d', $currentDate);
             $dayName = strtolower(date('l', $currentDate));
             $isWeekend = in_array($dayName, $weekOffDays);
-            
+
             $baseDay = [
                 'date' => $dateStr,
                 'employeeId' => $employeeId,
@@ -984,7 +998,7 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
                     'status' => 'not-marked'
                 ]);
             }
-            
+
             $currentDate = strtotime('+1 day', $currentDate);
         }
 
@@ -993,7 +1007,6 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
             'attendance' => $days
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\Exception $e) {
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
@@ -1004,20 +1017,20 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
     $db = new Database();
     $conn = $db->getConnection();
     $id = $args['id'];
-    
+
     if (strpos($id, 'att-') === 0) {
         $id = substr($id, 4);
     }
-    
+
     try {
         $stmt = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE id = ?');
         $stmt->execute([$id]);
         $record = $stmt->fetch(PDO::FETCH_ASSOC);
-        
+
         if (!$record) {
             return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Attendance record not found']);
         }
-        
+
         $stmt = $conn->prepare('SELECT id, "userId", "employeeId" as "employeeCode", "firstName", "lastName" FROM employee WHERE id = ? OR "userId" = ?');
         $stmt->execute([$record['employeeId'], $record['employeeId']]);
         $employee = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -1028,11 +1041,11 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
         if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $record['employeeId']) && !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employee['id'] ?? null)) {
             return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Access denied. You can only view location details for your direct reporting employees.']);
         }
-        
+
         $stmt = $conn->prepare('SELECT id, "attendanceId", "employeeId", "punchTime", latitude, longitude, address, photo FROM attendance_punches WHERE "attendanceId" = ? ORDER BY "punchTime" ASC');
         $stmt->execute([$id]);
         $punches = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        
+
         $response->getBody()->write(json_encode([
             'record' => $record,
             'employee' => $employee,
@@ -1040,7 +1053,6 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
             'googleMapsApiKey' => \App\Utils\MapsBrowserKey::value()
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-        
     } catch (\Exception $e) {
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }

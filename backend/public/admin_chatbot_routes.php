@@ -46,7 +46,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             ORDER BY e."firstName" ASC, e."lastName" ASC
         ');
         $employees = $empStmt ? $empStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 2. ATTENDANCE: Today\'s stats & recent logs from Admin Attendance page
@@ -83,7 +84,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 15
         ');
         $todayAttendanceLogs = $logsStmt ? $logsStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 3. LEAVES: Requests & status from Admin Leaves page
@@ -118,7 +120,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 10
         ');
         $recentLeaves = $recentLeavesStmt ? $recentLeavesStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 4. EXPENSES: Claims & amounts from Admin Expenses page
@@ -157,7 +160,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 10
         ');
         $recentExpenses = $recentExpStmt ? $recentExpStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 5. ASSETS: Inventory & allocations from Admin Assets page
@@ -192,7 +196,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 20
         ');
         $assetsList = $listAssetStmt ? $listAssetStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 6. PAYROLL: Overview from Admin Payroll page
@@ -227,7 +232,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 10
         ');
         $recentPayslips = $recentPayStmt ? $recentPayStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 7. HOLIDAYS: Upcoming dates from Admin Holidays page
@@ -242,7 +248,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 10
         ');
         $upcomingHolidays = $holStmt ? $holStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 8. RECRUITMENT & CANDIDATES: From Admin Recruitment page
@@ -257,7 +264,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 15
         ");
         $candidates = $candStmt ? $candStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 9. ASSESSMENTS & TRAININGS: From Admin Assessments & Training pages
@@ -271,7 +279,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 10
         ');
         $assessments = $assStmt ? $assStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     $trainingVideos = [];
     try {
@@ -282,7 +291,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 10
         ');
         $trainingVideos = $trainStmt ? $trainStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 10. AUDIT LOGS: Recent admin operations from Admin Audit page
@@ -296,7 +306,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
             LIMIT 8
         ');
         $auditLogs = $auditStmt ? $auditStmt->fetchAll(PDO::FETCH_ASSOC) : [];
-    } catch (\Throwable $t) {}
+    } catch (\Throwable $t) {
+    }
 
     // =========================================================================
     // 11. BUSINESS APPS: Loans & Sales stats
@@ -304,10 +315,15 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
     $businessAppsStats = ['loans' => 0, 'sales' => 0];
     try {
         $loanStmt = $conn->query('SELECT COUNT(*) FROM loan_leads');
-        if ($loanStmt) $businessAppsStats['loans'] = (int)$loanStmt->fetchColumn();
+        if ($loanStmt) {
+            $businessAppsStats['loans'] = (int)$loanStmt->fetchColumn();
+        }
         $saleStmt = $conn->query('SELECT COUNT(*) FROM sales_leads');
-        if ($saleStmt) $businessAppsStats['sales'] = (int)$saleStmt->fetchColumn();
-    } catch (\Throwable $t) {}
+        if ($saleStmt) {
+            $businessAppsStats['sales'] = (int)$saleStmt->fetchColumn();
+        }
+    } catch (\Throwable $t) {
+    }
 
     // Bundle all module data
     $adminData = [
@@ -363,7 +379,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
  * - Assessments & Training
  * - Audit Logs & Activity
  */
-function fallbackAdminLocalRuleEngine($message, array $data) {
+function fallbackAdminLocalRuleEngine($message, array $data)
+{
     $msg = strtolower(trim($message));
     $cleanQuery = preg_replace('/[^a-z0-9\s]/', ' ', $msg);
     $cleanQuery = trim(preg_replace('/\s+/', ' ', $cleanQuery));
@@ -396,9 +413,13 @@ function fallbackAdminLocalRuleEngine($message, array $data) {
     $branchesMap = [];
     foreach ($employees as $e) {
         $d = trim($e['department'] ?? 'General');
-        if (!empty($d)) $departmentsMap[$d] = ($departmentsMap[$d] ?? 0) + 1;
+        if (!empty($d)) {
+            $departmentsMap[$d] = ($departmentsMap[$d] ?? 0) + 1;
+        }
         $b = !empty($e['branchName']) ? $e['branchName'] : ($e['branch'] ?: 'Corporate Office');
-        if (!empty($b)) $branchesMap[$b] = ($branchesMap[$b] ?? 0) + 1;
+        if (!empty($b)) {
+            $branchesMap[$b] = ($branchesMap[$b] ?? 0) + 1;
+        }
     }
 
     // =========================================================================
@@ -438,7 +459,9 @@ function fallbackAdminLocalRuleEngine($message, array $data) {
             $res .= "\n**Recent Expense Submissions:**\n";
             foreach (array_slice($recentExpenses, 0, 5) as $ex) {
                 $eName = trim(($ex['firstName'] ?? '') . ' ' . ($ex['lastName'] ?? ''));
-                if (empty($eName)) $eName = 'Employee';
+                if (empty($eName)) {
+                    $eName = 'Employee';
+                }
                 $statusFormatted = ucfirst($ex['status'] ?: 'Pending');
                 $res .= "* **{$ex['title']}** - ₹" . number_format((float)$ex['amount']) . " | Category: {$ex['category']} | By: **{$eName}** | Status: **{$statusFormatted}**\n";
             }
@@ -488,7 +511,9 @@ function fallbackAdminLocalRuleEngine($message, array $data) {
             $res .= "\n**Recent / Pending Leave Applications:**\n";
             foreach (array_slice($recentLeaves, 0, 5) as $lv) {
                 $applicant = trim(($lv['firstName'] ?? '') . ' ' . ($lv['lastName'] ?? ''));
-                if (empty($applicant)) $applicant = 'Employee';
+                if (empty($applicant)) {
+                    $applicant = 'Employee';
+                }
                 $statusFormatted = ucfirst($lv['status'] ?: 'Pending');
                 $res .= "* **{$applicant}** (`{$lv['employeeId']}`) - {$lv['leaveType']} ({$lv['days']} day(s) from {$lv['startDate']} to {$lv['endDate']}) | Status: **{$statusFormatted}**\n";
             }
@@ -782,7 +807,7 @@ function fallbackAdminLocalRuleEngine($message, array $data) {
     // 4. Token-based matching (handles multi-word first names like "Gowtham Chowdary" when searching "Gowtham")
     if (!$foundEmployee) {
         $queryWords = preg_split('/[\s,\.\?\!\-\_]+/', $cleanQuery);
-        $meaningfulWords = array_values(array_filter($queryWords, function($w) use ($stopWords) {
+        $meaningfulWords = array_values(array_filter($queryWords, function ($w) use ($stopWords) {
             return strlen($w) >= 3 && !in_array($w, $stopWords);
         }));
 
@@ -834,7 +859,9 @@ function fallbackAdminLocalRuleEngine($message, array $data) {
         $fullName = trim(($foundEmployee['firstName'] ?? '') . ' ' . ($foundEmployee['lastName'] ?? ''));
         $branchName = !empty($foundEmployee['branchName']) ? $foundEmployee['branchName'] : ($foundEmployee['branch'] ?: 'Corporate Office');
         $managerName = trim(($foundEmployee['managerFirstName'] ?? '') . ' ' . ($foundEmployee['managerLastName'] ?? ''));
-        if (empty($managerName)) $managerName = 'Not assigned';
+        if (empty($managerName)) {
+            $managerName = 'Not assigned';
+        }
 
         // Check if user asked specifically for Salary
         if (str_contains($msg, 'salary') || str_contains($msg, 'pay') || str_contains($msg, 'compensation') || str_contains($msg, 'package')) {
@@ -959,7 +986,7 @@ function fallbackAdminLocalRuleEngine($message, array $data) {
             str_contains($msg, $deptLower . ' department') ||
             str_contains($msg, 'in ' . $deptLower)
         ) {
-            $deptEmployees = array_filter($employees, function($e) use ($deptName) {
+            $deptEmployees = array_filter($employees, function ($e) use ($deptName) {
                 return strcasecmp($e['department'] ?? '', $deptName) === 0;
             });
             $res = "### **{$deptName} Department** (" . count($deptEmployees) . " Employees)\n";
@@ -983,7 +1010,7 @@ function fallbackAdminLocalRuleEngine($message, array $data) {
             str_contains($msg, $branchLower . ' branch') ||
             str_contains($msg, 'in ' . $branchLower)
         ) {
-            $branchEmployees = array_filter($employees, function($e) use ($branchName) {
+            $branchEmployees = array_filter($employees, function ($e) use ($branchName) {
                 $b = !empty($e['branchName']) ? $e['branchName'] : ($e['branch'] ?: 'Corporate Office');
                 return strcasecmp($b, $branchName) === 0;
             });

@@ -8,15 +8,16 @@ use App\Config\Database;
 /**
  * Generate CSV output from a PDO statement
  */
-function streamCsvOutput(Response $response, $filename, $stmt) {
+function streamCsvOutput(Response $response, $filename, $stmt)
+{
     $response = $response
         ->withHeader('Content-Type', 'text/csv; charset=utf-8')
         ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
-        ->withHeader('Cache-Control','no-store')->withHeader('Pragma', 'no-cache')
+        ->withHeader('Cache-Control', 'no-store')->withHeader('Pragma', 'no-cache')
         ->withHeader('Expires', '0');
 
     $stream = fopen('php://temp', 'r+');
-    
+
     // Fetch first row to get column headers
     $firstRow = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($firstRow) {
@@ -24,7 +25,7 @@ function streamCsvOutput(Response $response, $filename, $stmt) {
         fputcsv($stream, array_keys($firstRow));
         // Write first row data
         fputcsv($stream, array_values($firstRow));
-        
+
         // Write remaining rows
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             fputcsv($stream, array_values($row));
@@ -46,8 +47,10 @@ $app->get('/api/admin/reports/employees', function (Request $request, Response $
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
     $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    $limit = max(1,min(200,$limit));
-    if ($offset < 0) $offset = 0;
+    $limit = max(1, min(200, $limit));
+    if ($offset < 0) {
+        $offset = 0;
+    }
 
     $db = new Database();
     $conn = $db->getConnection();
@@ -81,7 +84,7 @@ $app->get('/api/admin/reports/employees', function (Request $request, Response $
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control','no-store')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);
         }
 
         $stmt = $conn->query('
@@ -102,7 +105,6 @@ $app->get('/api/admin/reports/employees', function (Request $request, Response $
 
         $filename = "employee_directory_" . date('Y-m-d') . ".csv";
         return streamCsvOutput($response, $filename, $stmt);
-
     } catch (Exception $e) {
         $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
@@ -116,8 +118,10 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
     $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    $limit = max(1,min(200,$limit));
-    if ($offset < 0) $offset = 0;
+    $limit = max(1, min(200, $limit));
+    if ($offset < 0) {
+        $offset = 0;
+    }
 
     $startDate = $month . '-01';
     $endDate = date('Y-m-t', strtotime($startDate));
@@ -158,7 +162,7 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control','no-store')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);
         }
 
         $stmt = $conn->prepare('
@@ -180,7 +184,6 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
 
         $filename = "attendance_report_" . $month . ".csv";
         return streamCsvOutput($response, $filename, $stmt);
-
     } catch (Exception $e) {
         $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
@@ -194,8 +197,10 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
     $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    $limit = max(1,min(200,$limit));
-    if ($offset < 0) $offset = 0;
+    $limit = max(1, min(200, $limit));
+    if ($offset < 0) {
+        $offset = 0;
+    }
 
     $db = new Database();
     $conn = $db->getConnection();
@@ -238,7 +243,7 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control','no-store')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);
         }
 
         $stmt = $conn->prepare('
@@ -261,7 +266,6 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
 
         $filename = "payroll_report_" . $month . ".csv";
         return streamCsvOutput($response, $filename, $stmt);
-
     } catch (Exception $e) {
         $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);

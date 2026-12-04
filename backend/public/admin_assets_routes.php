@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -81,7 +82,7 @@ $app->get('/api/admin/assets', function (Request $request, Response $response, $
             ORDER BY a.created_at DESC
             LIMIT ? OFFSET ?
         ";
-        
+
         $stmt = $conn->prepare($query);
         $execParams = array_merge($queryParams, [$limit, $offset]);
         $stmt->execute($execParams);
@@ -142,7 +143,7 @@ $app->post('/api/admin/assets', function (Request $request, Response $response, 
             $data['status'] ?? 'Available',
             $assigned_to
         ]);
-        
+
         $asset = $stmt->fetch(PDO::FETCH_ASSOC);
 
         $response->getBody()->write(json_encode(['message' => 'Asset created successfully', 'data' => $asset]));
@@ -196,7 +197,7 @@ $app->put('/api/admin/assets/{id}', function (Request $request, Response $respon
 
             $fields[] = "assigned_to = ?";
             $values[] = $assigned_to;
-            
+
             // Automatically update status based on assignment if status wasn't explicitly passed
             if (!isset($data['status'])) {
                 $fields[] = "status = ?";
@@ -215,7 +216,7 @@ $app->put('/api/admin/assets/{id}', function (Request $request, Response $respon
         $query = "UPDATE assets SET $setClause WHERE id = ? RETURNING *";
         $stmt = $conn->prepare($query);
         $stmt->execute($values);
-        
+
         if ($stmt->rowCount() === 0) {
             $response->getBody()->write(json_encode(['error' => 'Asset not found']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(404);

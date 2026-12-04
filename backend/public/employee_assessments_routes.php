@@ -8,7 +8,8 @@ use App\Utils\AssessmentConstants;
 
 /** @var \Slim\App $app */
 
-function queueAssessmentResultEmail($conn, $attemptId, $userId, $assessmentId, $totalScore, $maxScore, $percentage, $passed) {
+function queueAssessmentResultEmail($conn, $attemptId, $userId, $assessmentId, $totalScore, $maxScore, $percentage, $passed)
+{
     try {
         $stmtUser = $conn->prepare('SELECT "firstName", "lastName", email FROM users WHERE id = ?');
         $stmtUser->execute([$userId]);
@@ -33,7 +34,9 @@ function queueAssessmentResultEmail($conn, $attemptId, $userId, $assessmentId, $
         $resultLink = !empty($frontendUrl) ? ($frontendUrl . '/employee/assessments/result?attemptId=' . $attemptId) : ('/employee/assessments/result?attemptId=' . $attemptId);
 
         $employeeName = trim(($user['firstName'] ?? '') . ' ' . ($user['lastName'] ?? ''));
-        if (empty($employeeName)) $employeeName = 'Employee';
+        if (empty($employeeName)) {
+            $employeeName = 'Employee';
+        }
 
         $resultOutcome = $passed ? 'Passed' : 'Needs Retake';
 
@@ -52,7 +55,7 @@ function queueAssessmentResultEmail($conn, $attemptId, $userId, $assessmentId, $
         $stmtQueue = $conn->prepare('INSERT INTO email_queue (to_email, subject, body) VALUES (?, ?, ?)');
         $stmtQueue->execute([$user['email'], $subject, $body]);
     } catch (\Exception $e) {
-        error_log('Request failed: '.get_class($e));
+        error_log('Request failed: ' . get_class($e));
     }
 }
 
@@ -113,7 +116,7 @@ $app->get('/api/employee/assessments', function (Request $request, Response $res
             }
 
             // Only employees specifically assigned get access
-            if (!in_array($user->id, $assignedIds,true)) {
+            if (!in_array($user->id, $assignedIds, true)) {
                 continue;
             }
 
@@ -168,10 +171,10 @@ $app->get('/api/employee/assessments/{id}', function (Request $request, Response
             return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Assessment not found or inactive']);
         }
 
-        $assigned=json_decode($assessment['assigned_employee_ids'] ?? '[]',true);
-        if (!is_array($assigned) || !in_array($request->getAttribute('user')->id,$assigned,true)) {
-            $response->getBody()->write(json_encode(['error'=>'Assessment not found or inactive']));
-                return $response->withHeader('Content-Type','application/json')->withStatus(404);
+        $assigned = json_decode($assessment['assigned_employee_ids'] ?? '[]', true);
+        if (!is_array($assigned) || !in_array($request->getAttribute('user')->id, $assigned, true)) {
+            $response->getBody()->write(json_encode(['error' => 'Assessment not found or inactive']));
+                return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
         unset($assessment['assigned_employee_ids']);
         $response->getBody()->write(json_encode($assessment));
@@ -212,7 +215,7 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
                 $assignedIds = $decoded;
             }
         }
-        
+
         if (!in_array($user->id, $assignedIds)) {
             return \App\Utils\ApiResponse::json($response, 403, ['error' => 'You are not assigned to this assessment']);
         }
@@ -274,7 +277,7 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
             }
         }
         $questions = [];
-        
+
         if (!empty($selectedQs)) {
             $placeholders = implode(',', array_fill(0, count($selectedQs), '?'));
             $qStmt = $conn->prepare("
@@ -351,31 +354,37 @@ $app->put('/api/employee/assessments/attempts/{attemptId}/save', function (Reque
     $conn = $db->getConnection();
 
     try {
-        if (!is_array($answers)) return $response->withStatus(400);
+        if (!is_array($answers)) {
+            return $response->withStatus(400);
+        }
         $conn->beginTransaction();
-        $checkStmt=$conn->prepare("SELECT att.start_time,a.duration_minutes,a.assigned_employee_ids,a.status AS assessment_status
+        $checkStmt = $conn->prepare("SELECT att.start_time,a.duration_minutes,a.assigned_employee_ids,a.status AS assessment_status
             FROM assessment_attempts att JOIN assessments a ON a.id=att.assessment_id
             WHERE att.id=? AND att.employee_id=? AND att.status='in_progress' FOR UPDATE OF att");
         $checkStmt->execute([$attemptId,$user->id]);
-        $attempt=$checkStmt->fetch(PDO::FETCH_ASSOC);
-        if (!$attempt || $attempt['assessment_status']!=='Active' ||
-            !\App\Utils\AssessmentDeadline::assigned($attempt['assigned_employee_ids'],(string)$user->id)) {
+        $attempt = $checkStmt->fetch(PDO::FETCH_ASSOC);
+        if (
+            !$attempt || $attempt['assessment_status'] !== 'Active' ||
+            !\App\Utils\AssessmentDeadline::assigned($attempt['assigned_employee_ids'], (string)$user->id)
+        ) {
             $conn->rollBack();
             return $response->withStatus(403);
         }
-        $deadline=\App\Utils\AssessmentDeadline::deadline((string)$attempt['start_time'],(int)$attempt['duration_minutes']);
-        if (!\App\Utils\AssessmentDeadline::onTime($deadline,time())) {
+        $deadline = \App\Utils\AssessmentDeadline::deadline((string)$attempt['start_time'], (int)$attempt['duration_minutes']);
+        if (!\App\Utils\AssessmentDeadline::onTime($deadline, time())) {
             $conn->rollBack();
-            $response->getBody()->write(json_encode(['error'=>'Assessment time has expired. Previously saved answers will be used.']));
-            return $response->withHeader('Content-Type','application/json')->withStatus(409);
+            $response->getBody()->write(json_encode(['error' => 'Assessment time has expired. Previously saved answers will be used.']));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus(409);
         }
-        $stmt=$conn->prepare("UPDATE assessment_attempts SET answers_data=?::jsonb,updated_at=CURRENT_TIMESTAMP WHERE id=? AND employee_id=? AND status='in_progress'");
-        $stmt->execute([json_encode($answers,JSON_THROW_ON_ERROR),$attemptId,$user->id]);
+        $stmt = $conn->prepare("UPDATE assessment_attempts SET answers_data=?::jsonb,updated_at=CURRENT_TIMESTAMP WHERE id=? AND employee_id=? AND status='in_progress'");
+        $stmt->execute([json_encode($answers, JSON_THROW_ON_ERROR),$attemptId,$user->id]);
         $conn->commit();
 
         return \App\Utils\ApiResponse::json($response, 200, ['success' => true, 'timestamp' => time()]);
     } catch (\Throwable $e) {
-        if ($conn->inTransaction()) $conn->rollBack();
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
         return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Unable to save assessment progress.']);
     }
 })->add(new AuthMiddleware(['employee']));
@@ -411,14 +420,16 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
             return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Attempt not found or already submitted']);
         }
 
-        if ($attempt['assessment_status']!=='Active'||!\App\Utils\AssessmentDeadline::assigned($attempt['assigned_employee_ids'],(string)$user->id)) {
+        if ($attempt['assessment_status'] !== 'Active' || !\App\Utils\AssessmentDeadline::assigned($attempt['assigned_employee_ids'], (string)$user->id)) {
             $conn->rollBack();
             return $response->withStatus(403);
         }
-        $deadline=\App\Utils\AssessmentDeadline::deadline((string)$attempt['start_time'],(int)$attempt['duration_minutes']);
-        $saved=json_decode($attempt['answers_data'],true);
-        $answers=\App\Utils\AssessmentDeadline::answers(is_array($saved)?$saved:[],$incomingAnswers,$deadline,time());
-        if (!\App\Utils\AssessmentDeadline::onTime($deadline,time())) $submitReason='timeout';
+        $deadline = \App\Utils\AssessmentDeadline::deadline((string)$attempt['start_time'], (int)$attempt['duration_minutes']);
+        $saved = json_decode($attempt['answers_data'], true);
+        $answers = \App\Utils\AssessmentDeadline::answers(is_array($saved) ? $saved : [], $incomingAnswers, $deadline, time());
+        if (!\App\Utils\AssessmentDeadline::onTime($deadline, time())) {
+            $submitReason = 'timeout';
+        }
 
         $rawQs = json_decode($attempt['selected_questions'], true) ?: [];
         $selectedQs = [];
@@ -553,7 +564,8 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
 })->add(new AuthMiddleware(['employee']));
 
 // Helper function for cleaning array values
-function val($item) {
+function val($item)
+{
     return is_scalar($item) ? strval($item) : '';
 }
 
@@ -598,5 +610,3 @@ $app->get('/api/employee/assessments/attempts/{attemptId}/result', function (Req
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
-
-?>

@@ -13,7 +13,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    
+
     [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = $params['search'] ?? '';
 
@@ -35,16 +35,16 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
         ORDER BY p.year DESC, p.month DESC, p.id DESC
         LIMIT ? OFFSET ?
     ';
-    
+
     $stmt = $conn->prepare($query);
-    
+
     $paramIndex = 1;
     foreach ($sqlParams as $param) {
         $stmt->bindValue($paramIndex++, $param);
     }
     $stmt->bindValue($paramIndex++, $limit, PDO::PARAM_INT);
     $stmt->bindValue($paramIndex, $offset, PDO::PARAM_INT);
-    
+
     $stmt->execute();
     $payslips = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -73,7 +73,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
         'avgSalary' => $statsData['avgSalary'] ? (float)$statsData['avgSalary'] : 0
     ];
 
-    $formattedPayslips = array_map(function($p) {
+    $formattedPayslips = array_map(function ($p) {
         return [
             'id' => $p['id'],
             'employeeId' => $p['employeeId'],
@@ -94,7 +94,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
         'total' => $totalCount,
         'stats' => $stats
     ]));
-    
+
     return $response->withHeader('Content-Type', 'application/json');
 })->add(new AuthMiddleware(['admin'], 'payroll'));
 
@@ -157,7 +157,11 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     $unpaidLeaveDays = (int)$stmtLeaves->fetchColumn();
 
     [$earnings, $deductions, $details, $netSalary] = PayrollCalculator::calculate(
-        $employee, $actualPayableDays, $totalWorkingDays, $unpaidLeaveDays, $missingDays
+        $employee,
+        $actualPayableDays,
+        $totalWorkingDays,
+        $unpaidLeaveDays,
+        $missingDays
     );
 
     // Insert into DB
@@ -184,7 +188,7 @@ $app->get('/api/admin/payroll/pending-employees', function (Request $request, Re
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    
+
     $month = isset($params['month']) ? (int)$params['month'] : date('n');
     $year = isset($params['year']) ? (int)$params['year'] : date('Y');
     $search = trim($params['search'] ?? '');
@@ -212,7 +216,7 @@ $app->get('/api/admin/payroll/pending-employees', function (Request $request, Re
         {$whereSearch}
         ORDER BY e.\"firstName\" ASC
     ";
-    
+
     $stmt = $conn->prepare($query);
     $stmt->execute($queryParams);
     $pendingEmployees = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -233,7 +237,7 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
 
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $successCount = 0;
     $errors = [];
 
@@ -243,7 +247,7 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     [$monthStart, $monthEnd, $actualPayableDays] = PayrollCalculator::month($year, $month);
 
     $placeholders = implode(',', array_fill(0, count($employeeIds), '?'));
-    
+
     // 1. Existing Payslips
     $stmtExist = $conn->prepare("SELECT \"employeeId\" FROM payslips WHERE month = ? AND year = ? AND \"employeeId\" IN ($placeholders)");
     $stmtExist->execute(array_merge([$month, $year], $employeeIds));
@@ -253,7 +257,9 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $stmtEmp = $conn->prepare("SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.salary, e.\"joinDate\", e.position, e.\"dateOfBirth\", e.\"panNumber\", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)");
     $stmtEmp->execute($employeeIds);
     $employeesMap = [];
-    foreach ($stmtEmp->fetchAll(PDO::FETCH_ASSOC) as $emp) $employeesMap[$emp['userId']] = $emp;
+    foreach ($stmtEmp->fetchAll(PDO::FETCH_ASSOC) as $emp) {
+        $employeesMap[$emp['userId']] = $emp;
+    }
 
     // 3. Batch Missed Attendance
     $stmtMissing = $conn->prepare("
@@ -292,7 +298,9 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
             }
 
             $employee = $employeesMap[$employeeId] ?? null;
-            if (!$employee) continue;
+            if (!$employee) {
+                continue;
+            }
 
             $salary = (float)($employee['salary'] ?? 0);
             if ($salary <= 0) {
@@ -328,7 +336,11 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
             }
 
             [$earnings, $deductions, $details, $netSalary] = PayrollCalculator::calculate(
-                $employee, $actualPayableDays, $totalWorkingDays, (int)$unpaidLeaveDays, $missingDays
+                $employee,
+                $actualPayableDays,
+                $totalWorkingDays,
+                (int)$unpaidLeaveDays,
+                $missingDays
             );
 
             // Execute Insert using pre-prepared statement
@@ -341,9 +353,8 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
                 json_encode($details, JSON_UNESCAPED_UNICODE),
                 $netSalary
             ]);
-            
-            $successCount++;
 
+            $successCount++;
         } catch (Exception $e) {
             $errors[] = "Error processing {$employeeId}: " . SafeError::message($e);
         }
@@ -366,4 +377,3 @@ $app->delete('/api/admin/payroll/{id}', function (Request $request, Response $re
     $stmt->execute([$id]);
     return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Payslip deleted successfully']);
 })->add(new AuthMiddleware(['admin'], 'payroll'));
-

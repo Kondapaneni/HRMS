@@ -18,7 +18,7 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
     try {
         $db = new Database();
         $conn = $db->getConnection();
-        
+
         if (!$conn) {
             throw new Exception("Database connection failed");
         }
@@ -37,42 +37,41 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
         $paged = array_key_exists('limit', $queryParams);
         $total = null;
         if ($paged) {
-            [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams,25);
+            [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams, 25);
             $match = " WHERE status='Converted' AND created_by=?";
             $bindings = [$userId];
             if ($search !== '') {
                 $match .= " AND (strpos(lower(coalesce(name,'')),lower(?))>0 OR strpos(lower(coalesce(phone,'')),lower(?))>0 OR strpos(lower(coalesce(address,'')),lower(?))>0)";
-                array_push($bindings,$search,$search,$search);
+                array_push($bindings, $search, $search, $search);
             }
-            $count = $conn->prepare("SELECT COUNT(DISTINCT coalesce(phone,'')) FROM public.loan_leads".$match);
+            $count = $conn->prepare("SELECT COUNT(DISTINCT coalesce(phone,'')) FROM public.loan_leads" . $match);
             $count->execute($bindings);
             $total = (int)$count->fetchColumn();
-            $stmt = $conn->prepare("WITH selected AS (SELECT coalesce(phone,'') AS phone, MAX(created_at) AS latest FROM public.loan_leads".$match." GROUP BY coalesce(phone,'') ORDER BY latest DESC, phone ASC LIMIT ".$limit." OFFSET ".$offset.") SELECT l.id,l.name,l.phone,l.address,l.loan_type,l.status,l.branch,l.created_at,l.created_by FROM public.loan_leads l JOIN selected s ON s.phone=coalesce(l.phone,'') WHERE l.status='Converted' AND l.created_by=? ORDER BY s.latest DESC,s.phone ASC,l.created_at DESC,l.id DESC");
-            $stmt->execute(array_merge($bindings,[$userId]));
+            $stmt = $conn->prepare("WITH selected AS (SELECT coalesce(phone,'') AS phone, MAX(created_at) AS latest FROM public.loan_leads" . $match . " GROUP BY coalesce(phone,'') ORDER BY latest DESC, phone ASC LIMIT " . $limit . " OFFSET " . $offset . ") SELECT l.id,l.name,l.phone,l.address,l.loan_type,l.status,l.branch,l.created_at,l.created_by FROM public.loan_leads l JOIN selected s ON s.phone=coalesce(l.phone,'') WHERE l.status='Converted' AND l.created_by=? ORDER BY s.latest DESC,s.phone ASC,l.created_at DESC,l.id DESC");
+            $stmt->execute(array_merge($bindings, [$userId]));
             $leads = $stmt->fetchAll(PDO::FETCH_ASSOC);
         } else {
-        $sql = "
+            $sql = "
             SELECT id, name, phone, address, loan_type, status, branch, created_at, created_by
             FROM public.loan_leads
             WHERE status = 'Converted'
             AND (created_by = :uid OR :role = 'admin')
         ";
-        $params = [
+            $params = [
             ':uid' => $userId,
             ':role' => $userRole
-        ];
+            ];
 
-        if (!empty($search)) {
-            $sql .= " AND (name ILIKE :search OR phone ILIKE :search OR address ILIKE :search)";
-            $params[':search'] = '%' . $search . '%';
-        }
+            if (!empty($search)) {
+                $sql .= " AND (name ILIKE :search OR phone ILIKE :search OR address ILIKE :search)";
+                $params[':search'] = '%' . $search . '%';
+            }
 
-        $sql .= " ORDER BY created_at DESC";
+            $sql .= " ORDER BY created_at DESC";
 
-        $stmt = $conn->prepare($sql);
-        $stmt->execute($params);
-        $leads = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
+            $stmt = $conn->prepare($sql);
+            $stmt->execute($params);
+            $leads = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
         // Group by phone number into unified member profiles
         $membersMap = [];
@@ -106,11 +105,10 @@ $app->get('/api/members', function (Request $request, Response $response, $args)
         $response->getBody()->write(json_encode([
             'success' => true,
             'members' => $members
-        ] + ($paged ? ['total'=>$total] : [])));
+        ] + ($paged ? ['total' => $total] : [])));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\Exception $e) {
-        error_log('Request failed: '.get_class($e));
+        error_log('Request failed: ' . get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Error fetching members: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
@@ -124,7 +122,7 @@ $app->get('/api/members/{phone}', function (Request $request, Response $response
     try {
         $db = new Database();
         $conn = $db->getConnection();
-        
+
         if (!$conn) {
             throw new Exception("Database connection failed");
         }
@@ -188,7 +186,7 @@ $app->get('/api/members/{phone}', function (Request $request, Response $response
                 WHERE lead_id IN ($placeholders) AND (created_by=? OR ?='admin')
                 ORDER BY created_at DESC
             ");
-            $appStmt->execute(array_merge($leadIds,[$userId,$userRole]));
+            $appStmt->execute(array_merge($leadIds, [$userId,$userRole]));
             $apps = $appStmt->fetchAll(PDO::FETCH_ASSOC);
 
             foreach ($apps as &$app) {
@@ -209,9 +207,8 @@ $app->get('/api/members/{phone}', function (Request $request, Response $response
             'member' => $member
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\Exception $e) {
-        error_log('Request failed: '.get_class($e));
+        error_log('Request failed: ' . get_class($e));
         $response->getBody()->write(json_encode(['error' => 'Error fetching member details: ' . \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }

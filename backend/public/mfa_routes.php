@@ -11,6 +11,7 @@ use Firebase\JWT\JWT;
 /**
  * Public Endpoint: Complete MFA Challenge during Login
  */
+
 $app->post('/api/auth/mfa/verify', function (Request $request, Response $response, $args) {
     $rawBody = (string)$request->getBody();
     $data = json_decode($rawBody, true) ?: $request->getParsedBody() ?: [];
@@ -58,14 +59,14 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
     }
 
-    if (!\App\Utils\SessionSecurity::valid($conn,$decoded,'mfa_pending')) {
-        $response->getBody()->write(json_encode(['error'=>'Invalid or expired MFA challenge.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(401);
+    if (!\App\Utils\SessionSecurity::valid($conn, $decoded, 'mfa_pending')) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid or expired MFA challenge.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
     }
     $userId = $decoded->id;
-    if (!RateLimiter::reserve($conn,$ip,'mfa_account_verify',6,10,$userId)) {
-        $response->getBody()->write(json_encode(['error'=>'Too many MFA attempts. Please try again later.','secondsRemaining'=>600]));
-        return $response->withHeader('Content-Type','application/json')->withStatus(429);
+    if (!RateLimiter::reserve($conn, $ip, 'mfa_account_verify', 6, 10, $userId)) {
+        $response->getBody()->write(json_encode(['error' => 'Too many MFA attempts. Please try again later.','secondsRemaining' => 600]));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
 
     // Fetch user details
@@ -87,11 +88,11 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
     }
 
-    $confirmed=$conn->prepare('SELECT 1 FROM mfa_secrets WHERE user_id=? AND confirmed=true');
+    $confirmed = $conn->prepare('SELECT 1 FROM mfa_secrets WHERE user_id=? AND confirmed=true');
     $confirmed->execute([$userId]);
     if (!$confirmed->fetchColumn()) {
-        $response->getBody()->write(json_encode(['error'=>'MFA configuration changed. Please sign in again.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(401);
+        $response->getBody()->write(json_encode(['error' => 'MFA configuration changed. Please sign in again.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
     }
     $codeVerified = false;
 
@@ -104,10 +105,11 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
         $backupRows = $stmtCodes->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($backupRows as $row) {
-            if (password_verify($code, $row['code_hash']) || 
+            if (
+                password_verify($code, $row['code_hash']) ||
                 password_verify(strtoupper(trim($code)), $row['code_hash']) ||
-                password_verify($cleanInput, $row['code_hash'])) {
-                
+                password_verify($cleanInput, $row['code_hash'])
+            ) {
                 // Mark this backup code as used
                 $markStmt = $conn->prepare('UPDATE mfa_backup_codes SET used = true, used_at = CURRENT_TIMESTAMP WHERE id = ? AND used = false');
                 $markStmt->execute([$row['id']]);
@@ -131,7 +133,7 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
             return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
         }
 
-        if (!\App\Utils\SessionSecurity::consumeTotp($conn,$userId,$totpSecret,$code)) {
+        if (!\App\Utils\SessionSecurity::consumeTotp($conn, $userId, $totpSecret, $code)) {
             $response->getBody()->write(json_encode(['error' => 'Invalid 6-digit verification code. Please check your Authenticator app.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
         }
@@ -146,12 +148,12 @@ $app->post('/api/auth/mfa/verify', function (Request $request, Response $respons
     $settings = $stmtSettings->fetch(PDO::FETCH_ASSOC);
     $sessionTimeout = $settings['session_timeout'] ?? '30';
 
-    if (!\App\Utils\SessionSecurity::valid($conn,$decoded,'mfa_pending',true)) {
-        $response->getBody()->write(json_encode(['error'=>'MFA challenge already used.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(401);
+    if (!\App\Utils\SessionSecurity::valid($conn, $decoded, 'mfa_pending', true)) {
+        $response->getBody()->write(json_encode(['error' => 'MFA challenge already used.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(401);
     }
     $user['auth_version'] = $decoded->ver;
-    $jwt = \App\Utils\SessionSecurity::issue($conn,$user,$sessionTimeout,true);
+    $jwt = \App\Utils\SessionSecurity::issue($conn, $user, $sessionTimeout, true);
     unset($user['auth_version']);
 
     // Attach feature access
@@ -265,8 +267,8 @@ $app->post('/api/mfa/setup', function (Request $request, Response $response, $ar
     ');
     $upsertStmt->execute([$userId, $secret]);
     if ($upsertStmt->rowCount() !== 1) {
-        $response->getBody()->write(json_encode(['error'=>'MFA is already configured.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(409);
+        $response->getBody()->write(json_encode(['error' => 'MFA is already configured.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(409);
     }
 
     $response->getBody()->write(json_encode([
@@ -319,8 +321,10 @@ $app->post('/api/mfa/confirm', function (Request $request, Response $response, $
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
-    if (!RateLimiter::reserve($conn,RateLimiter::getClientIp(),'mfa_confirm',6,10,$userId) ||
-        !\App\Utils\SessionSecurity::consumeTotp($conn,$userId,$secret,$code,false)) {
+    if (
+        !RateLimiter::reserve($conn, RateLimiter::getClientIp(), 'mfa_confirm', 6, 10, $userId) ||
+        !\App\Utils\SessionSecurity::consumeTotp($conn, $userId, $secret, $code, false)
+    ) {
         $response->getBody()->write(json_encode(['error' => 'Invalid verification code. Please check your Authenticator app and try again.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
@@ -330,7 +334,9 @@ $app->post('/api/mfa/confirm', function (Request $request, Response $response, $
         // 1. Mark secret as confirmed
         $updateSecretStmt = $conn->prepare('UPDATE mfa_secrets SET confirmed = true, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND confirmed = false AND secret = ?');
         $updateSecretStmt->execute([$userId,$secret]);
-        if ($updateSecretStmt->rowCount() !== 1) throw new \RuntimeException('MFA setup changed.');
+        if ($updateSecretStmt->rowCount() !== 1) {
+            throw new \RuntimeException('MFA setup changed.');
+        }
 
         // 2. Enable MFA on users table
         $updateUserStmt = $conn->prepare('UPDATE users SET "mfaEnabled" = true WHERE id = ?');
@@ -351,11 +357,11 @@ $app->post('/api/mfa/confirm', function (Request $request, Response $response, $
             $insertCodeStmt->execute([$userId, $hash]);
         }
 
-        $fresh=$conn->prepare('SELECT id,email,role,auth_version FROM users WHERE id=?');
+        $fresh = $conn->prepare('SELECT id,email,role,auth_version FROM users WHERE id=?');
         $fresh->execute([$userId]);
-        $freshUser=$fresh->fetch(PDO::FETCH_ASSOC);
-        $timeout=$conn->query('SELECT session_timeout FROM global_settings ORDER BY id ASC LIMIT 1')->fetchColumn() ?: '30';
-        $newToken=\App\Utils\SessionSecurity::issue($conn,$freshUser,$timeout,true);
+        $freshUser = $fresh->fetch(PDO::FETCH_ASSOC);
+        $timeout = $conn->query('SELECT session_timeout FROM global_settings ORDER BY id ASC LIMIT 1')->fetchColumn() ?: '30';
+        $newToken = \App\Utils\SessionSecurity::issue($conn, $freshUser, $timeout, true);
         $conn->commit();
 
         $response->getBody()->write(json_encode([
@@ -396,7 +402,7 @@ $app->post('/api/mfa/backup-codes/regenerate', function (Request $request, Respo
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
-    if (!RateLimiter::reserve($conn,RateLimiter::getClientIp(),'mfa_recovery_regenerate',6,10,$userId) || !\App\Utils\SessionSecurity::consumeTotp($conn,$userId,$mfaSecret['secret'],$code)) {
+    if (!RateLimiter::reserve($conn, RateLimiter::getClientIp(), 'mfa_recovery_regenerate', 6, 10, $userId) || !\App\Utils\SessionSecurity::consumeTotp($conn, $userId, $mfaSecret['secret'], $code)) {
         $response->getBody()->write(json_encode(['error' => 'Invalid authenticator code. Cannot regenerate backup codes.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
@@ -456,12 +462,14 @@ $app->post('/api/mfa/disable', function (Request $request, Response $response, $
     }
 
     $verified = false;
-    if (RateLimiter::reserve($conn,RateLimiter::getClientIp(),'mfa_disable',5,15,$userId) &&
-        !empty($password) && password_verify($password,$user['password'])) {
-        $stmtSecret=$conn->prepare('SELECT secret FROM mfa_secrets WHERE user_id=? AND confirmed=true');
+    if (
+        RateLimiter::reserve($conn, RateLimiter::getClientIp(), 'mfa_disable', 5, 15, $userId) &&
+        !empty($password) && password_verify($password, $user['password'])
+    ) {
+        $stmtSecret = $conn->prepare('SELECT secret FROM mfa_secrets WHERE user_id=? AND confirmed=true');
         $stmtSecret->execute([$userId]);
-        $totpSecret=$stmtSecret->fetchColumn();
-        $verified=$totpSecret && \App\Utils\SessionSecurity::consumeTotp($conn,$userId,$totpSecret,$code);
+        $totpSecret = $stmtSecret->fetchColumn();
+        $verified = $totpSecret && \App\Utils\SessionSecurity::consumeTotp($conn, $userId, $totpSecret, $code);
     }
 
     if (!$verified) {
@@ -487,4 +495,3 @@ $app->post('/api/mfa/disable', function (Request $request, Response $response, $
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
 })->add(new AuthMiddleware());
-

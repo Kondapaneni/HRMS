@@ -83,14 +83,14 @@ $app->group('/api/leads', function (\Slim\Routing\RouteCollectorProxy $group) {
             $response->getBody()->write(json_encode([
                 'recentLeads' => $recentLeads,
                 'stats' => $stats,
-                'dailyData' => array_map(function($row) {
+                'dailyData' => array_map(function ($row) {
                     return [
                         'name' => $row['name'],
                         'leads' => (int)$row['leads'],
                         'converted' => (int)$row['converted']
                     ];
                 }, $dailyData),
-                'monthlyData' => array_map(function($row) {
+                'monthlyData' => array_map(function ($row) {
                     return [
                         'name' => $row['name'],
                         'leads' => (int)$row['leads'],
@@ -99,16 +99,14 @@ $app->group('/api/leads', function (\Slim\Routing\RouteCollectorProxy $group) {
                 }, $monthlyData)
             ]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
         } catch (\PDOException $e) {
-            error_log('Request failed: '.get_class($e));
+            error_log('Request failed: ' . get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Database error while fetching dashboard data']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         } catch (\Exception $e) {
-            error_log('Request failed: '.get_class($e));
+            error_log('Request failed: ' . get_class($e));
             $response->getBody()->write(json_encode(['error' => 'An error occurred while fetching dashboard data']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
     });
-
 })->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination')); // Use the existing AuthMiddleware for security

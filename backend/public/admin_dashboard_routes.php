@@ -11,7 +11,7 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
     require_once __DIR__ . '/../src/Utils/Cache.php';
     $cacheKey = 'dashboard_stats';
     $cachedData = \App\Utils\Cache::get($cacheKey);
-    
+
     if ($cachedData !== false) {
         $response->getBody()->write($cachedData);
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
@@ -102,15 +102,15 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
             $actor = $act['actor_name'] ?: 'System';
             $entity = ucfirst(strtolower(rtrim($act['entity_type'], 's'))); // e.g. "Asset"
             $action = strtolower($act['action_type']); // 'insert', 'update', 'delete'
-            
+
             $actionText = "";
             if ($action === 'insert') {
                 $actionText = "created a new {$entity}";
-            } else if ($action === 'delete') {
+            } elseif ($action === 'delete') {
                 $actionText = "deleted an {$entity}";
             } else {
                 $actionText = "updated an {$entity}";
-                
+
                 // Specific plain english mapping
                 if ($act['entity_type'] === 'assets') {
                     $changedFields = json_decode($act['changed_fields'], true) ?: [];
@@ -121,16 +121,16 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
                         } else {
                             $actionText = "unassigned an {$entity}";
                         }
-                    } else if (in_array('status', $changedFields)) {
+                    } elseif (in_array('status', $changedFields)) {
                         $newVals = json_decode($act['new_values'], true);
                         $actionText = "marked an {$entity} as " . strtolower($newVals['status'] ?? 'available');
                     }
-                } else if ($act['entity_type'] === 'attendance') {
+                } elseif ($act['entity_type'] === 'attendance') {
                     $changedFields = json_decode($act['changed_fields'], true) ?: [];
                     if (in_array('status', $changedFields)) {
                         $actionText = "regularized attendance";
                     }
-                } else if ($act['entity_type'] === 'leaves') {
+                } elseif ($act['entity_type'] === 'leaves') {
                     $changedFields = json_decode($act['changed_fields'], true) ?: [];
                     if (in_array('status', $changedFields)) {
                         $newVals = json_decode($act['new_values'], true);
@@ -160,7 +160,6 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
 
         $response->getBody()->write($responseData);
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\Exception $e) {
         $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);

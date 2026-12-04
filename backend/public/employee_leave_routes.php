@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -61,7 +62,6 @@ $app->get('/api/employee/leaves', function (Request $request, Response $response
 
         $response->getBody()->write(json_encode($resData));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (Exception $e) {
         return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
@@ -100,10 +100,10 @@ $app->post('/api/employee/leaves/apply', function (Request $request, Response $r
         while ($current <= $end) {
             $dateStr = $current->format('Y-m-d');
             $dayOfWeekName = strtolower($current->format('l'));
-            
+
             $isWeekend = in_array($dayOfWeekName, $weekOffDays);
             $isHoliday = isset($holidaysMap[$dateStr]);
-            
+
             if (!$isWeekend && !$isHoliday) {
                 $days++;
             }
@@ -162,7 +162,6 @@ $app->post('/api/employee/leaves/apply', function (Request $request, Response $r
 
         $conn->commit();
         return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Leave request submitted successfully.']);
-
     } catch (Exception $e) {
         if ($conn->inTransaction()) {
             $conn->rollBack();
@@ -175,7 +174,7 @@ $app->post('/api/employee/leaves/apply', function (Request $request, Response $r
 $app->put('/api/employee/leaves/{id}/cancel', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
     $leaveId = $args['id'];
-    
+
     $db = new Database();
     $conn = $db->getConnection();
 
@@ -196,7 +195,6 @@ $app->put('/api/employee/leaves/{id}/cancel', function (Request $request, Respon
         $stmtUpdate->execute([$leaveId]);
 
         return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Leave cancelled successfully.']);
-
     } catch (Exception $e) {
         return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }

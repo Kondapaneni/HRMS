@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -9,14 +10,18 @@ use App\Config\Database;
 $app->get('/api/admin/audit-logs', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $params = $request->getQueryParams();
-    
+
     // Pagination
     $page = isset($params['page']) ? (int)$params['page'] : 1;
     $limit = isset($params['limit']) ? (int)$params['limit'] : 20;
-    if ($page < 1) $page = 1;
-    if ($limit < 1 || $limit > 100) $limit = 20;
+    if ($page < 1) {
+        $page = 1;
+    }
+    if ($limit < 1 || $limit > 100) {
+        $limit = 20;
+    }
     $offset = ($page - 1) * $limit;
 
     // Filters
@@ -84,7 +89,7 @@ $app->get('/api/admin/audit-logs', function (Request $request, Response $respons
             ORDER BY timestamp DESC
             LIMIT ? OFFSET ?
         ";
-        
+
         // Add limit and offset to query args
         $queryArgs[] = $limit;
         $queryArgs[] = $offset;
@@ -95,10 +100,10 @@ $app->get('/api/admin/audit-logs', function (Request $request, Response $respons
 
         $uuids = [];
         $uuidRegex = '/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/';
-        
-        $extractUuids = function($data) use (&$uuids, $uuidRegex) {
+
+        $extractUuids = function ($data) use (&$uuids, $uuidRegex) {
             if (is_array($data)) {
-                array_walk_recursive($data, function($item) use (&$uuids, $uuidRegex) {
+                array_walk_recursive($data, function ($item) use (&$uuids, $uuidRegex) {
                     if (is_string($item) && preg_match($uuidRegex, $item)) {
                         $uuids[$item] = true;
                     }
@@ -111,7 +116,7 @@ $app->get('/api/admin/audit-logs', function (Request $request, Response $respons
             $log['previous_values'] = $log['previous_values'] ? json_decode($log['previous_values'], true) : null;
             $log['new_values'] = $log['new_values'] ? json_decode($log['new_values'], true) : null;
             $log['changed_fields'] = $log['changed_fields'] ? json_decode($log['changed_fields'], true) : null;
-            
+
             $extractUuids($log['previous_values']);
             $extractUuids($log['new_values']);
             $extractUuids($log['changed_fields']);
@@ -120,17 +125,17 @@ $app->get('/api/admin/audit-logs', function (Request $request, Response $respons
         $idMap = [];
         if (!empty($uuids)) {
             $uuidList = array_keys($uuids);
-            
+
             // To prevent issues with too many placeholders if someone has massive logs, we chunk it
             foreach (array_chunk($uuidList, 100) as $chunk) {
                 $placeholders = implode(',', array_fill(0, count($chunk), '?'));
-                
+
                 $stmtU = $conn->prepare("SELECT id, \"firstName\" || ' ' || \"lastName\" as name FROM users WHERE id IN ($placeholders)");
                 $stmtU->execute($chunk);
                 while ($row = $stmtU->fetch(PDO::FETCH_ASSOC)) {
                     $idMap[$row['id']] = $row['name'];
                 }
-                
+
                 $stmtE = $conn->prepare("SELECT id, \"firstName\" || ' ' || \"lastName\" as name FROM employee WHERE id IN ($placeholders)");
                 $stmtE->execute($chunk);
                 while ($row = $stmtE->fetch(PDO::FETCH_ASSOC)) {
@@ -151,7 +156,6 @@ $app->get('/api/admin/audit-logs', function (Request $request, Response $respons
             ]
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\Exception $e) {
         $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);

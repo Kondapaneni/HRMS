@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -9,12 +10,16 @@ use App\Config\Database;
 $app->get('/api/admin/feature-access', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $params = $request->getQueryParams();
     $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
     $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    if ($limit <= 0) {
+        $limit = 50;
+    }
+    if ($offset < 0) {
+        $offset = 0;
+    }
     $search = trim($params['search'] ?? '');
 
     $where = "WHERE u.role != 'admin'";

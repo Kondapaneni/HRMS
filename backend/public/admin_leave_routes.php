@@ -7,7 +7,8 @@ use App\Config\Database;
 
 require_once __DIR__ . '/attendance_helpers.php';
 
-function queueLeaveEmail($conn, $empId, $leaveType, $startDate, $endDate, $status) {
+function queueLeaveEmail($conn, $empId, $leaveType, $startDate, $endDate, $status)
+{
     $stmtEmp = $conn->prepare('SELECT "firstName", "lastName", email FROM users WHERE id = ?');
     $stmtEmp->execute([$empId]);
     $employee = $stmtEmp->fetch(PDO::FETCH_ASSOC);
@@ -27,7 +28,7 @@ function queueLeaveEmail($conn, $empId, $leaveType, $startDate, $endDate, $statu
             $emailContent = str_replace('{{endDate}}', date('F j, Y', strtotime($endDate)), $emailContent);
             $emailContent = str_replace('{{dashboardLink}}', htmlspecialchars($dashboardLink), $emailContent);
             $emailContent = str_replace('{{currentYear}}', date('Y'), $emailContent);
-            
+
             $subject = "Leave Request " . ucfirst($status);
             $stmtQueue = $conn->prepare('INSERT INTO email_queue (to_email, subject, body) VALUES (?, ?, ?)');
             $stmtQueue->execute([$employee['email'], $subject, $emailContent]);
@@ -36,10 +37,13 @@ function queueLeaveEmail($conn, $empId, $leaveType, $startDate, $endDate, $statu
 }
 
 // Get all leaves for admin
-function insertSandwichLeave($conn, $employeeId, $dateStr, $adminId) {
+function insertSandwichLeave($conn, $employeeId, $dateStr, $adminId)
+{
     $stmtCheck = $conn->prepare('SELECT id FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\'');
     $stmtCheck->execute([$employeeId, $dateStr, $dateStr]);
-    if ($stmtCheck->fetchColumn()) return; 
+    if ($stmtCheck->fetchColumn()) {
+        return;
+    }
 
     $stmtInsert = $conn->prepare('
         INSERT INTO leaves ("employeeId", "leaveType", "startDate", "endDate", days, reason, status, "approvedBy")
@@ -47,7 +51,7 @@ function insertSandwichLeave($conn, $employeeId, $dateStr, $adminId) {
         RETURNING id
     ');
     $stmtInsert->execute([$employeeId, $dateStr, $dateStr, $adminId]);
-    
+
     $conn->prepare('UPDATE leave_balances SET "unpaidUsed" = "unpaidUsed" + 1 WHERE "employeeId" = ?')->execute([$employeeId]);
 
     $stmtAtt = $conn->prepare('
@@ -59,10 +63,11 @@ function insertSandwichLeave($conn, $employeeId, $dateStr, $adminId) {
     $stmtAtt->execute([$employeeId, $dateStr]);
 }
 
-function applySandwichPolicy($conn, $employeeId, $startDate, $endDate, $adminId) {
+function applySandwichPolicy($conn, $employeeId, $startDate, $endDate, $adminId)
+{
     $weekOffDays = getEmployeeWeekOffDays($conn, $employeeId);
     $holidaysMap = getActiveHolidaysMap($conn);
-    
+
     // Prepare stmtLeave once outside loops instead of preparing repeatedly inside loops
     $stmtLeave = $conn->prepare('SELECT COUNT(*) FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\'');
 
@@ -72,10 +77,10 @@ function applySandwichPolicy($conn, $employeeId, $startDate, $endDate, $adminId)
     while (true) {
         $dateStr = date('Y-m-d', $prevDate);
         $dayName = strtolower(date('l', $prevDate));
-        
+
         $isWeekend = in_array($dayName, $weekOffDays);
         $isHoliday = isset($holidaysMap[$dateStr]);
-        
+
         if ($isWeekend || $isHoliday) {
             $sandwichedBefore[] = $dateStr;
             $prevDate = strtotime('-1 day', $prevDate);
@@ -89,17 +94,17 @@ function applySandwichPolicy($conn, $employeeId, $startDate, $endDate, $adminId)
             break;
         }
     }
-    
+
     // Forward check
     $nextDate = strtotime('+1 day', strtotime($endDate));
     $sandwichedAfter = [];
     while (true) {
         $dateStr = date('Y-m-d', $nextDate);
         $dayName = strtolower(date('l', $nextDate));
-        
+
         $isWeekend = in_array($dayName, $weekOffDays);
         $isHoliday = isset($holidaysMap[$dateStr]);
-        
+
         if ($isWeekend || $isHoliday) {
             $sandwichedAfter[] = $dateStr;
             $nextDate = strtotime('+1 day', $nextDate);
@@ -113,17 +118,17 @@ function applySandwichPolicy($conn, $employeeId, $startDate, $endDate, $adminId)
             break;
         }
     }
-    
+
     // Inner check (for blocks spanning over weekends)
     $currentDate = strtotime($startDate);
     $endDateTime = strtotime($endDate);
     while ($currentDate <= $endDateTime) {
         $dateStr = date('Y-m-d', $currentDate);
         $dayName = strtolower(date('l', $currentDate));
-        
+
         $isWeekend = in_array($dayName, $weekOffDays);
         $isHoliday = isset($holidaysMap[$dateStr]);
-        
+
         if ($isWeekend || $isHoliday) {
             insertSandwichLeave($conn, $employeeId, $dateStr, $adminId);
         }
@@ -136,7 +141,7 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    
+
     [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = $params['search'] ?? '';
 
@@ -188,16 +193,16 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
         ORDER BY l."startDate" DESC, l.id DESC
         LIMIT ? OFFSET ?
     ';
-    
+
     $stmt = $conn->prepare($query);
-    
+
     $paramIndex = 1;
     foreach ($sqlParams as $param) {
         $stmt->bindValue($paramIndex++, $param);
     }
     $stmt->bindValue($paramIndex++, $limit, PDO::PARAM_INT);
     $stmt->bindValue($paramIndex, $offset, PDO::PARAM_INT);
-    
+
     $stmt->execute();
     $leaves = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -245,7 +250,7 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
     }
 
     // Format the response properly
-    $formattedLeaves = array_map(function($leave) {
+    $formattedLeaves = array_map(function ($leave) {
         return [
             'id' => $leave['id'],
             'employeeName' => trim(($leave['empFirstName'] ?? '') . ' ' . ($leave['empLastName'] ?? '')),
@@ -265,7 +270,7 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
         'total' => $totalCount,
         'stats' => $stats
     ]));
-    
+
     return $response->withHeader('Content-Type', 'application/json');
 })->add(new AuthMiddleware(['admin'], 'leave'));
 
@@ -273,10 +278,10 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
 $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
     $id = $args['id'];
-    
+
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     // Begin transaction
     $conn->beginTransaction();
     try {
@@ -290,13 +295,13 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
         }
 
         $empId = $leaveToApprove['employeeId'];
-        
+
         // Check reporting hierarchy access restriction
         $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $decodedToken);
         if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $empId)) {
             throw new Exception("Access denied. You can only approve leaves for your direct reporting employees.");
         }
-        
+
         // Check for conflicting attendance records
         $stmtCheckAtt = $conn->prepare('SELECT id FROM attendance WHERE "employeeId" = ? AND date >= ? AND date <= ? AND "checkIn" IS NOT NULL LIMIT 1');
         $stmtCheckAtt->execute([$empId, $leaveToApprove['startDate'], $leaveToApprove['endDate']]);
@@ -305,7 +310,7 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
         }
 
         $isPaid = strtolower($leaveToApprove['leaveType']) === 'paid';
-        
+
         if ($isPaid) {
             // Check if there is already an approved Paid leave in this month
             $monthStart = date('Y-m-01', strtotime($leaveToApprove['startDate']));
@@ -319,7 +324,7 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
                 AND id != ?
             ');
             $stmtCheck->execute([$empId, $monthStart, $monthEnd, $id]);
-            
+
             if ($stmtCheck->fetchColumn() > 0) {
                 // Force to Unpaid
                 $conn->prepare('UPDATE leaves SET "leaveType" = \'unpaid\' WHERE id = ?')->execute([$id]);
@@ -329,22 +334,22 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
 
         $weekOffDays = getEmployeeWeekOffDays($conn, $empId);
         $holidaysMap = getActiveHolidaysMap($conn);
-        
+
         // Find contiguous blocks of working days
         $currentDate = strtotime($leaveToApprove['startDate']);
         $endDate = strtotime($leaveToApprove['endDate']);
-        
+
         $blocks = [];
         $currentBlockStart = null;
         $currentBlockEnd = null;
         $currentBlockDays = 0;
-        
+
         while ($currentDate <= $endDate) {
             $dateStr = date('Y-m-d', $currentDate);
             $dayOfWeekName = strtolower(date('l', $currentDate));
             $isWeekend = in_array($dayOfWeekName, $weekOffDays);
             $isHoliday = isset($holidaysMap[$dateStr]);
-            
+
             if (!$isWeekend && !$isHoliday) {
                 if ($currentBlockStart === null) {
                     $currentBlockStart = $dateStr;
@@ -407,23 +412,23 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
         foreach ($approvedLeaves as $leave) {
             // Delete associated attendance records generated by this leave block
             $conn->prepare('DELETE FROM attendance WHERE "employeeId" = ? AND date >= ? AND date <= ? AND status = \'leave\'')->execute([$leave['employeeId'], $leave['startDate'], $leave['endDate']]);
-            
+
             // 1. Update Leave Balance
             $empId = $leave['employeeId'];
             $days = (int)$leave['days'];
             $isPaid = strtolower($leave['leaveType']) === 'paid';
-            
+
             // Check if balance exists
             $stmtBal = $conn->prepare('SELECT id FROM leave_balances WHERE "employeeId" = ? LIMIT 1');
             $stmtBal->execute([$empId]);
             $balanceId = $stmtBal->fetchColumn();
-            
+
             if (!$balanceId) {
                 // Insert default balance if missing
                 $stmtInsertBal = $conn->prepare('INSERT INTO leave_balances (id, "employeeId", "paidTotal", "paidUsed", "unpaidUsed") VALUES (gen_random_uuid(), ?, 12, 0, 0)');
                 $stmtInsertBal->execute([$empId]);
             }
-            
+
             // Deduct days
             if ($isPaid) {
                 $conn->prepare('UPDATE leave_balances SET "paidUsed" = "paidUsed" + ? WHERE "employeeId" = ?')->execute([$days, $empId]);
@@ -457,11 +462,11 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
 
         // Queue email notification for the original requested date range
         queueLeaveEmail(
-            $conn, 
-            $leaveToApprove['employeeId'], 
-            $leaveToApprove['leaveType'], 
-            $leaveToApprove['startDate'], 
-            $leaveToApprove['endDate'], 
+            $conn,
+            $leaveToApprove['employeeId'],
+            $leaveToApprove['leaveType'],
+            $leaveToApprove['startDate'],
+            $leaveToApprove['endDate'],
             'approved'
         );
 
@@ -478,10 +483,10 @@ $app->post('/api/admin/leaves/{id}/approve', function (Request $request, Respons
 $app->post('/api/admin/leaves/{id}/reject', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
     $id = $args['id'];
-    
+
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     // Fetch leave details before rejecting to send email
     $stmtLeave = $conn->prepare('SELECT "employeeId", "leaveType", "startDate", "endDate" FROM leaves WHERE id = ?');
     $stmtLeave->execute([$id]);
@@ -499,14 +504,14 @@ $app->post('/api/admin/leaves/{id}/reject', function (Request $request, Response
 
     $stmt = $conn->prepare('UPDATE leaves SET status = \'rejected\', "approvedBy" = ? WHERE id = ?');
     $stmt->execute([$decodedToken->id, $id]);
-    
+
     if ($leaveToReject) {
         queueLeaveEmail(
-            $conn, 
-            $leaveToReject['employeeId'], 
-            $leaveToReject['leaveType'], 
-            $leaveToReject['startDate'], 
-            $leaveToReject['endDate'], 
+            $conn,
+            $leaveToReject['employeeId'],
+            $leaveToReject['leaveType'],
+            $leaveToReject['startDate'],
+            $leaveToReject['endDate'],
             'rejected'
         );
     }
@@ -515,4 +520,3 @@ $app->post('/api/admin/leaves/{id}/reject', function (Request $request, Response
 
     return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Leave rejected successfully']);
 })->add(new AuthMiddleware(['admin'], 'leave'));
-

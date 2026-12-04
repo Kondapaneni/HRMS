@@ -25,7 +25,7 @@ $app->get('/api/admin/candidates', function (Request $request, Response $respons
         $searchTerm = '%' . $search . '%';
         $queryParams = [$searchTerm, $searchTerm, $searchTerm];
     }
-    
+
     try {
         $stmt = $conn->prepare("SELECT id, \"firstName\", \"lastName\", email FROM users {$where} ORDER BY \"firstName\" ASC, \"lastName\" ASC, id ASC LIMIT ? OFFSET ?");
         $paramIndex = 1;
@@ -70,7 +70,7 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
         $searchTerm = '%' . $search . '%';
         $queryParams = [$searchTerm, $searchTerm, $searchTerm];
     }
-    
+
     try {
         // We need to fetch jobs along with the count of applications
         $stmt = $conn->prepare("
@@ -121,32 +121,34 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
 // Create a new job
 // Lightweight complete selector, served in bounded pages.
 $app->get('/api/admin/jobs/options', function (Request $request, Response $response) {
-    $conn=(new Database())->getConnection();
-    [$limit,$offset]=\App\Utils\Pagination::bounds($request->getQueryParams());
-    $stmt=$conn->prepare('SELECT id,title FROM jobs ORDER BY title,id LIMIT ? OFFSET ?');
-    $stmt->bindValue(1,$limit,PDO::PARAM_INT);
-    $stmt->bindValue(2,$offset,PDO::PARAM_INT);
+    $conn = (new Database())->getConnection();
+    [$limit,$offset] = \App\Utils\Pagination::bounds($request->getQueryParams());
+    $stmt = $conn->prepare('SELECT id,title FROM jobs ORDER BY title,id LIMIT ? OFFSET ?');
+    $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+    $stmt->bindValue(2, $offset, PDO::PARAM_INT);
     $stmt->execute();
-    $response->getBody()->write(json_encode(['jobs'=>$stmt->fetchAll(PDO::FETCH_ASSOC),'total'=>(int)$conn->query('SELECT COUNT(*) FROM jobs')->fetchColumn()]));
-    return $response->withHeader('Content-Type','application/json');
+    $response->getBody()->write(json_encode(['jobs' => $stmt->fetchAll(PDO::FETCH_ASSOC),'total' => (int)$conn->query('SELECT COUNT(*) FROM jobs')->fetchColumn()]));
+    return $response->withHeader('Content-Type', 'application/json');
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 $app->post('/api/admin/jobs', function (Request $request, Response $response, $args) {
     $data = $request->getParsedBody() ?? [];
     $file = $request->getUploadedFiles()['description_file'] ?? null;
-    if (!is_array($data) || !is_string($data['title'] ?? null) || trim($data['title']) === '' ||
-        !empty($data['description_pdf_url']) || ($file !== null && !$file instanceof \Psr\Http\Message\UploadedFileInterface)) {
-        $response->getBody()->write(json_encode(['error'=>'Provide a title and an optional PDF attachment, not a file URL.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+    if (
+        !is_array($data) || !is_string($data['title'] ?? null) || trim($data['title']) === '' ||
+        !empty($data['description_pdf_url']) || ($file !== null && !$file instanceof \Psr\Http\Message\UploadedFileInterface)
+    ) {
+        $response->getBody()->write(json_encode(['error' => 'Provide a title and an optional PDF attachment, not a file URL.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
     $key = null;
-    
+
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     try {
         if ($file !== null) {
-            $key = PrivateMedia::upload($conn,'job_descriptions',(string)$request->getAttribute('user')->id,$file);
+            $key = PrivateMedia::upload($conn, 'job_descriptions', (string)$request->getAttribute('user')->id, $file);
         }
         $stmtInsert = $conn->prepare('
             INSERT INTO jobs (
@@ -155,7 +157,7 @@ $app->post('/api/admin/jobs', function (Request $request, Response $response, $a
                 deadline, description_pdf_url
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
         ');
-        
+
         // Handle empty strings for numeric/date fields
         $salaryMin = isset($data['salary_min']) && $data['salary_min'] !== '' ? $data['salary_min'] : null;
         $salaryMax = isset($data['salary_max']) && $data['salary_max'] !== '' ? $data['salary_max'] : null;
@@ -178,27 +180,27 @@ $app->post('/api/admin/jobs', function (Request $request, Response $response, $a
             $deadline,
             $key
         ]);
-        
+
         $newJob = $stmtInsert->fetch(PDO::FETCH_ASSOC);
 
-        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Job created', 'job' => JobDescriptionFiles::present($newJob,true)]);
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Job created', 'job' => JobDescriptionFiles::present($newJob, true)]);
     } catch (\InvalidArgumentException $e) {
-        $response->getBody()->write(json_encode(['error'=>'Upload a valid PDF of at most 5 MiB.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+        $response->getBody()->write(json_encode(['error' => 'Upload a valid PDF of at most 5 MiB.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     } catch (\Throwable $e) {
         // An uncertain database write must not delete an attached document. Scoped orphan cleanup handles unused keys.
         error_log('Job creation or private description storage failed');
-        $response->getBody()->write(json_encode(['error'=>'Unable to create job. Please try again.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(503);
+        $response->getBody()->write(json_encode(['error' => 'Unable to create job. Please try again.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(503);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 $app->get('/api/admin/jobs/{id}/description', function (Request $request, Response $response, $args) {
     try {
-        return JobDescriptionFiles::download((new Database())->getConnection(),$response,(string)$args['id'],true);
+        return JobDescriptionFiles::download((new Database())->getConnection(), $response, (string)$args['id'], true);
     } catch (\Throwable $e) {
         error_log('Private job description retrieval failed');
-        return $response->withStatus(503)->withHeader('Cache-Control','no-store');
+        return $response->withStatus(503)->withHeader('Cache-Control', 'no-store');
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
@@ -207,14 +209,14 @@ $app->put('/api/admin/jobs/{id}/status', function (Request $request, Response $r
     $jobId = $args['id'];
     $data = $request->getParsedBody();
     $status = $data['status'] ?? '';
-    
+
     if (!is_string($status) || !in_array($status, ['Draft', 'Published'], true)) {
         return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid job status.']);
     }
 
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     try {
         $stmt = $conn->prepare('UPDATE jobs SET status = ? WHERE id = ?');
         $stmt->execute([$status, $jobId]);
@@ -243,10 +245,10 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
             $queryParams = [$searchTerm, $searchTerm, $searchTerm, $searchTerm];
         }
 
-        foreach (['job_id'=>'a.job_id','status'=>'a.status'] as $param=>$column) {
-            if (isset($params[$param]) && is_string($params[$param]) && $params[$param]!=='') {
-                $where .= ($where?' AND ':'WHERE ').$column.' = ?';
-                $queryParams[]=$params[$param];
+        foreach (['job_id' => 'a.job_id','status' => 'a.status'] as $param => $column) {
+            if (isset($params[$param]) && is_string($params[$param]) && $params[$param] !== '') {
+                $where .= ($where ? ' AND ' : 'WHERE ') . $column . ' = ?';
+                $queryParams[] = $params[$param];
             }
         }
 
@@ -263,7 +265,7 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
             ORDER BY a.applied_date DESC, a.id DESC
             LIMIT ? OFFSET ?
         ";
-        
+
         $stmt = $conn->prepare($sql);
         $paramIndex = 1;
         foreach ($queryParams as $p) {
@@ -287,7 +289,7 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         }
         $stmtCount->execute();
         $totalCount = (int)$stmtCount->fetchColumn();
-        $stats = array_map('intval',$conn->query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status LIKE '%Interview%') AS interviews,
+        $stats = array_map('intval', $conn->query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status LIKE '%Interview%') AS interviews,
             COUNT(*) FILTER (WHERE status IN ('Hired','Selected','Converted to Employee')) AS hired FROM applications")->fetch(PDO::FETCH_ASSOC));
 
         $appIds = array_column($applications, 'id');
@@ -303,17 +305,17 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
 
         foreach ($applications as &$app) {
             $app['application_timeline'] = $timelinesByApp[$app['id']] ?? [];
-            
+
             // Format to match Supabase structure expectations
             $app['jobs'] = [
                 'title' => $app['job_title'],
                 'department' => $app['job_department'],
                 'location' => $app['job_location']
             ];
-            $app['candidate']=['id'=>$app['candidate_id'],'firstName'=>$app['candidate_first_name'],'lastName'=>$app['candidate_last_name'],'email'=>$app['candidate_email']];
-            $app['candidate_profile']=['phone'=>$app['candidate_phone'],'experience'=>$app['candidate_experience']];
-            unset($app['job_title'], $app['job_department'],$app['job_location'],$app['candidate_first_name'],$app['candidate_last_name'],$app['candidate_email'],$app['candidate_phone'],$app['candidate_experience']);
-            $app = ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true);
+            $app['candidate'] = ['id' => $app['candidate_id'],'firstName' => $app['candidate_first_name'],'lastName' => $app['candidate_last_name'],'email' => $app['candidate_email']];
+            $app['candidate_profile'] = ['phone' => $app['candidate_phone'],'experience' => $app['candidate_experience']];
+            unset($app['job_title'], $app['job_department'], $app['job_location'], $app['candidate_first_name'], $app['candidate_last_name'], $app['candidate_email'], $app['candidate_phone'], $app['candidate_experience']);
+            $app = ResumeFiles::presentApplication(OfferLetterFiles::present($app, true), true);
         }
         unset($app);
 
@@ -330,72 +332,94 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
 
 // Generate a private offer and queue the notification only after the application update is committed.
 $app->post('/api/admin/applications/{id}/offer-letter', function (Request $request, Response $response, $args) {
-    $file=$request->getUploadedFiles()['file']??null;
+    $file = $request->getUploadedFiles()['file'] ?? null;
     if (!($file instanceof \Psr\Http\Message\UploadedFileInterface)) {
-        $response->getBody()->write(json_encode(['error'=>'Select a PDF offer letter up to 5 MiB.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+        $response->getBody()->write(json_encode(['error' => 'Select a PDF offer letter up to 5 MiB.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
-    $conn=(new Database())->getConnection();
-    $id=(string)$args['id'];
+    $conn = (new Database())->getConnection();
+    $id = (string)$args['id'];
     try {
-        $stmt=$conn->prepare('SELECT candidate_id,status FROM public.applications WHERE id::text=?');
+        $stmt = $conn->prepare('SELECT candidate_id,status FROM public.applications WHERE id::text=?');
         $stmt->execute([$id]);
-        $record=$stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$record) return $response->withStatus(404);
-        if (!OfferLetterFiles::canIssue((string)$record['status'])) return $response->withStatus(409);
-        $key=PrivateMedia::upload($conn,'offer_letters',(string)$record['candidate_id'],$file);
+        $record = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$record) {
+            return $response->withStatus(404);
+        }
+        if (!OfferLetterFiles::canIssue((string)$record['status'])) {
+            return $response->withStatus(409);
+        }
+        $key = PrivateMedia::upload($conn, 'offer_letters', (string)$record['candidate_id'], $file);
 
         // Upload tickets must be committed before the storage service can consume them.
         // The file remains private; if the record transaction fails the orphan job will remove it.
         $conn->beginTransaction();
-        $locked=$conn->prepare('SELECT a.candidate_id,a.status,u.email,u."firstName",j.title FROM public.applications a JOIN public.users u ON u.id=a.candidate_id JOIN public.jobs j ON j.id=a.job_id WHERE a.id::text=? FOR UPDATE OF a');
+        $locked = $conn->prepare('SELECT a.candidate_id,a.status,u.email,u."firstName",j.title FROM public.applications a JOIN public.users u ON u.id=a.candidate_id JOIN public.jobs j ON j.id=a.job_id WHERE a.id::text=? FOR UPDATE OF a');
         $locked->execute([$id]);
-        $current=$locked->fetch(PDO::FETCH_ASSOC);
-        if (!$current || $current['candidate_id']!==$record['candidate_id'] || $current['status']!==$record['status'] ||
-            !OfferLetterFiles::canIssue((string)$current['status']) || !filter_var($current['email'],FILTER_VALIDATE_EMAIL)) {
+        $current = $locked->fetch(PDO::FETCH_ASSOC);
+        if (
+            !$current || $current['candidate_id'] !== $record['candidate_id'] || $current['status'] !== $record['status'] ||
+            !OfferLetterFiles::canIssue((string)$current['status']) || !filter_var($current['email'], FILTER_VALIDATE_EMAIL)
+        ) {
             $conn->rollBack();
             return $response->withStatus(409);
         }
-        $template=file_get_contents(__DIR__.'/../src/Templates/candidate_offer_email.html');
-        if (!is_string($template)) throw new \RuntimeException('Offer template unavailable');
-        $html=static fn(string $s):string=>htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
-        $body=strtr($template,[
-            '{{firstName}}'=>$html((string)($current['firstName']??'Candidate')),
-            '{{jobTitle}}'=>$html((string)$current['title']),
-            '{{currentYear}}'=>date('Y')
+        $template = file_get_contents(__DIR__ . '/../src/Templates/candidate_offer_email.html');
+        if (!is_string($template)) {
+            throw new \RuntimeException('Offer template unavailable');
+        }
+        $html = static fn(string $s): string=>htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $body = strtr($template, [
+            '{{firstName}}' => $html((string)($current['firstName'] ?? 'Candidate')),
+            '{{jobTitle}}' => $html((string)$current['title']),
+            '{{currentYear}}' => date('Y')
         ]);
-        $subject='Job offer: '.str_replace(["\r","\n"],' ',(string)$current['title']);
-        $update=$conn->prepare("UPDATE public.applications SET offer_letter_key=?,status='Hired',updated_at=now() WHERE id::text=? AND candidate_id=?");
+        $subject = 'Job offer: ' . str_replace(["\r","\n"], ' ', (string)$current['title']);
+        $update = $conn->prepare("UPDATE public.applications SET offer_letter_key=?,status='Hired',updated_at=now() WHERE id::text=? AND candidate_id=?");
         $update->execute([$key,$id,$current['candidate_id']]);
-        if ($update->rowCount()!==1) throw new \RuntimeException('Application changed');
-        $timeline=$conn->prepare("INSERT INTO public.application_timeline (application_id,status_change,notes) VALUES (?,'Hired','Private offer letter issued.')");
+        if ($update->rowCount() !== 1) {
+            throw new \RuntimeException('Application changed');
+        }
+        $timeline = $conn->prepare("INSERT INTO public.application_timeline (application_id,status_change,notes) VALUES (?,'Hired','Private offer letter issued.')");
         $timeline->execute([$id]);
-        $queue=$conn->prepare('INSERT INTO public.email_queue(to_email,subject,body) VALUES (?,?,?)');
+        $queue = $conn->prepare('INSERT INTO public.email_queue(to_email,subject,body) VALUES (?,?,?)');
         $queue->execute([$current['email'],$subject,$body]);
         $conn->commit();
-        $response->getBody()->write(json_encode(['message'=>'Offer letter saved and notification queued.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(201);
+        $response->getBody()->write(json_encode(['message' => 'Offer letter saved and notification queued.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
     } catch (\InvalidArgumentException $e) {
-        if ($conn->inTransaction()) $conn->rollBack();
-        $response->getBody()->write(json_encode(['error'=>'Upload a valid PDF of at most 5 MiB.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(400);
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+        $response->getBody()->write(json_encode(['error' => 'Upload a valid PDF of at most 5 MiB.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     } catch (\Throwable $e) {
-        if ($conn->inTransaction()) $conn->rollBack();
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
         error_log('Private offer issuance failed');
-        $response->getBody()->write(json_encode(['error'=>'Unable to issue offer letter.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(503);
+        $response->getBody()->write(json_encode(['error' => 'Unable to issue offer letter.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(503);
     }
-})->add(new AuthMiddleware(['admin'],'recruitment'));
+})->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 $app->get('/api/admin/applications/{id}/offer-letter', function (Request $request, Response $response, $args) {
-    try { return OfferLetterFiles::download((new Database())->getConnection(),$response,(string)$args['id'],null); }
-    catch (\Throwable $e) { error_log('Private offer download failed'); return $response->withStatus(503)->withHeader('Cache-Control','no-store'); }
-})->add(new AuthMiddleware(['admin'],'recruitment'));
+    try {
+        return OfferLetterFiles::download((new Database())->getConnection(), $response, (string)$args['id'], null);
+    } catch (\Throwable $e) {
+        error_log('Private offer download failed');
+        return $response->withStatus(503)->withHeader('Cache-Control', 'no-store');
+    }
+})->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 $app->get('/api/admin/applications/{id}/resume', function (Request $request, Response $response, $args) {
-    try {return ResumeFiles::downloadApplication((new Database())->getConnection(),$response,(string)$args['id'],null);}
-    catch (\Throwable $e) {error_log('Private resume retrieval failed');return $response->withStatus(503)->withHeader('Cache-Control','no-store');}
-})->add(new AuthMiddleware(['admin'],'recruitment'));
+    try {
+        return ResumeFiles::downloadApplication((new Database())->getConnection(), $response, (string)$args['id'], null);
+    } catch (\Throwable $e) {
+        error_log('Private resume retrieval failed');
+        return $response->withStatus(503)->withHeader('Cache-Control', 'no-store');
+    }
+})->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 // Update application status
 $app->put('/api/admin/applications/{id}/status', function (Request $request, Response $response, $args) {
@@ -403,7 +427,7 @@ $app->put('/api/admin/applications/{id}/status', function (Request $request, Res
     $data = $request->getParsedBody();
     $status = $data['status'] ?? '';
     $notes = $data['notes'] ?? '';
-    
+
     if (!$status) {
         return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Status is required']);
     }
@@ -418,20 +442,27 @@ $app->put('/api/admin/applications/{id}/status', function (Request $request, Res
 
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     try {
         $conn->beginTransaction();
 
-        $current=$conn->prepare('SELECT a.status,u.email,u."firstName",j.title FROM applications a JOIN users u ON u.id=a.candidate_id JOIN jobs j ON j.id=a.job_id WHERE a.id::text=? FOR UPDATE OF a');
+        $current = $conn->prepare('SELECT a.status,u.email,u."firstName",j.title FROM applications a JOIN users u ON u.id=a.candidate_id JOIN jobs j ON j.id=a.job_id WHERE a.id::text=? FOR UPDATE OF a');
         $current->execute([(string)$appId]);
-        $candidate=$current->fetch(PDO::FETCH_ASSOC);
-        if (!$candidate) {$conn->rollBack();return $response->withStatus(404);}
-        if ($candidate['status']===$status) {$conn->commit();$response->getBody()->write(json_encode(['message'=>'Application status unchanged']));return $response->withHeader('Content-Type','application/json');}
+        $candidate = $current->fetch(PDO::FETCH_ASSOC);
+        if (!$candidate) {
+            $conn->rollBack();
+            return $response->withStatus(404);
+        }
+        if ($candidate['status'] === $status) {
+            $conn->commit();
+            $response->getBody()->write(json_encode(['message' => 'Application status unchanged']));
+            return $response->withHeader('Content-Type', 'application/json');
+        }
         $stmt = $conn->prepare('UPDATE applications SET status = ?, updated_at=now() WHERE id = ?');
         $stmt->execute([$status, $appId]);
-        if (filter_var($candidate['email'],FILTER_VALIDATE_EMAIL)) {
-            [$subject,$body]=\App\Utils\RecruitmentNotification::render($status,(string)$candidate['firstName'],(string)$candidate['title'],$notes,rtrim((string)($_ENV['FRONTEND_URL']??'https://karyahr.onrender.com'),'/'));
-            $queue=$conn->prepare('INSERT INTO email_queue(to_email,subject,body) VALUES (?,?,?)');
+        if (filter_var($candidate['email'], FILTER_VALIDATE_EMAIL)) {
+            [$subject,$body] = \App\Utils\RecruitmentNotification::render($status, (string)$candidate['firstName'], (string)$candidate['title'], $notes, rtrim((string)($_ENV['FRONTEND_URL'] ?? 'https://karyahr.onrender.com'), '/'));
+            $queue = $conn->prepare('INSERT INTO email_queue(to_email,subject,body) VALUES (?,?,?)');
             $queue->execute([$candidate['email'],$subject,$body]);
         }
 
@@ -469,7 +500,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
             LEFT JOIN users u ON a.candidate_id = u.id
             WHERE a.id = ?
         ";
-        
+
         $stmt = $conn->prepare($sql);
         $stmt->execute([$appId]);
         $app = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -481,7 +512,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
         $stmtTimeline = $conn->prepare('SELECT id, application_id, status_change, notes, created_at FROM application_timeline WHERE application_id = ? ORDER BY created_at DESC');
         $stmtTimeline->execute([$app['id']]);
         $app['application_timeline'] = $stmtTimeline->fetchAll(PDO::FETCH_ASSOC);
-        
+
         // Format nested objects to match expected shape
         $app['jobs'] = [
             'title' => $app['job_title'] ?? '',
@@ -495,7 +526,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
             'email' => $app['email'] ?? ''
         ];
 
-        return \App\Utils\ApiResponse::json($response, 200, ['application' => ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true)]);
+        return \App\Utils\ApiResponse::json($response, 200, ['application' => ResumeFiles::presentApplication(OfferLetterFiles::present($app, true), true)]);
     } catch (Exception $e) {
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
@@ -507,7 +538,7 @@ $app->get('/api/admin/candidate-profiles', function (Request $request, Response 
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
     [$limit,$offset] = \App\Utils\Pagination::bounds($params);
-    
+
     try {
         $stmt = $conn->prepare('SELECT id, user_id, phone, address, current_title, experience, resume_url, avatar_url, created_at, updated_at FROM candidate_profiles ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?');
         $stmt->bindValue(1, $limit, PDO::PARAM_INT);
@@ -532,8 +563,8 @@ $app->get('/api/admin/recruitment/pending-documents-count', function (Request $r
     $conn = (new Database())->getConnection();
     $stmt = $conn->prepare("SELECT count(*) FROM public.candidate_documents WHERE status = ?");
     $stmt->execute(['pending']);
-    $response->getBody()->write(json_encode(['count'=>(int)$stmt->fetchColumn()]));
-    return $response->withHeader('Content-Type','application/json')->withHeader('Cache-Control','no-store');
+    $response->getBody()->write(json_encode(['count' => (int)$stmt->fetchColumn()]));
+    return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
 })->add(new AuthMiddleware(['admin']));
 
 $app->get('/api/admin/candidate-documents', function (Request $request, Response $response, $args) {
@@ -542,7 +573,7 @@ $app->get('/api/admin/candidate-documents', function (Request $request, Response
     $params = $request->getQueryParams();
     [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $candidateId = $params['candidate_id'] ?? '';
-    
+
     try {
         $where = '';
         $queryParams = [];
@@ -584,14 +615,14 @@ $app->put('/api/admin/candidate-documents/{id}/status', function (Request $reque
     $docId = $args['id'];
     $data = $request->getParsedBody();
     $status = $data['status'] ?? '';
-    
+
     if (!$status) {
         return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Status is required']);
     }
 
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     try {
         $stmt = $conn->prepare('UPDATE candidate_documents SET status = ? WHERE id = ?');
         $stmt->execute([$status, $docId]);
@@ -608,10 +639,10 @@ $app->post('/api/admin/applications/{id}/timeline', function (Request $request, 
     $data = $request->getParsedBody();
     $statusChange = $data['status_change'] ?? '';
     $notes = $data['notes'] ?? '';
-    
+
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     try {
         $stmt = $conn->prepare('INSERT INTO application_timeline (application_id, status_change, notes) VALUES (?, ?, ?)');
         $stmt->execute([$appId, $statusChange, $notes]);
@@ -621,4 +652,3 @@ $app->post('/api/admin/applications/{id}/timeline', function (Request $request, 
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
-

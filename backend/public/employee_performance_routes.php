@@ -11,7 +11,7 @@ require_once __DIR__ . '/performance_helpers.php';
 $app->get('/api/employee/performance', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();
-    
+
     $user = $request->getAttribute('user');
     $userId = $user->id;
 
@@ -46,7 +46,10 @@ $app->get('/api/employee/performance', function (Request $request, Response $res
     // Peer attendance is personal HR data; employees see only their own and reporting-team metrics.
     $peers = [];
     $subordinateTree = getSubordinateTree($conn, $employee['id']);
-    $reporting = array_map(function($row){unset($row['reports']);return $row;},flattenEmployeePerformanceTree($subordinateTree));
+    $reporting = array_map(function ($row) {
+        unset($row['reports']);
+        return $row;
+    }, flattenEmployeePerformanceTree($subordinateTree));
 
     $allEmployeeIds = array_unique(array_merge(
         [$employee['userId']],
@@ -58,7 +61,7 @@ $app->get('/api/employee/performance', function (Request $request, Response $res
 
     if (!empty($allEmployeeIds)) {
         $placeholders = implode(',', array_fill(0, count($allEmployeeIds), '?'));
-        
+
         // Fetch Attendance
         $attendanceSql = "SELECT \"employeeId\", date, status, \"checkIn\", hours FROM attendance WHERE \"employeeId\" IN ({$placeholders}) AND date BETWEEN ? AND ?";
         $attStmt = $conn->prepare($attendanceSql);

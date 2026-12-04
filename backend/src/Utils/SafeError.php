@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Utils;
 
 final class SafeError
@@ -8,10 +9,12 @@ final class SafeError
     public static function message(\Throwable $error): string
     {
         if ($error instanceof \InvalidArgumentException) {
-            $message=$error->getMessage();
-            if (strlen($message)<=240 && !preg_match('/SQLSTATE|stack trace|PDOException|\/var\/www|[a-z]:\\\\|password=|postgres(?:ql)?:\/\//i',$message)) return $message;
+            $message = $error->getMessage();
+            if (strlen($message) <= 240 && !preg_match('/SQLSTATE|stack trace|PDOException|\/var\/www|[a-z]:\\\\|password=|postgres(?:ql)?:\/\//i', $message)) {
+                return $message;
+            }
         }
-        error_log('Request failed: '.get_class($error));
+        error_log('Request failed: ' . get_class($error));
         return 'Unable to complete the request. Please try again.';
     }
 }

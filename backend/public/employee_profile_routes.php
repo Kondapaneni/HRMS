@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -44,11 +45,11 @@ $app->get('/api/employee/profile', function (Request $request, Response $respons
              $stmtMgr->execute([$employee['managerId']]);
              $team['manager'] = $stmtMgr->fetch(PDO::FETCH_ASSOC) ?: null;
 
-             if ($team['manager']) {
-                 $stmtPeers = $conn->prepare('SELECT id, "employeeId", "firstName", "lastName", position, department, email, avatar FROM employee WHERE "managerId" = ? AND id != ?');
-                 $stmtPeers->execute([$team['manager']['id'], $employee['id']]);
-                 $team['peers'] = $stmtPeers->fetchAll(PDO::FETCH_ASSOC) ?: [];
-             }
+            if ($team['manager']) {
+                $stmtPeers = $conn->prepare('SELECT id, "employeeId", "firstName", "lastName", position, department, email, avatar FROM employee WHERE "managerId" = ? AND id != ?');
+                $stmtPeers->execute([$team['manager']['id'], $employee['id']]);
+                $team['peers'] = $stmtPeers->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            }
         }
 
         $stmtSubs = $conn->prepare('SELECT id, "employeeId", "firstName", "lastName", position, department, email, avatar FROM employee WHERE "managerId" = ?');
@@ -76,7 +77,7 @@ $app->get('/api/employee/profile', function (Request $request, Response $respons
 $app->put('/api/employee/profile', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
     $data = $request->getParsedBody();
-    
+
     $firstName = trim($data['firstName'] ?? '');
     $lastName = trim($data['lastName'] ?? '');
     $email = trim($data['email'] ?? '');
@@ -105,8 +106,8 @@ $app->put('/api/employee/profile', function (Request $request, Response $respons
         $registeredEmail = $identity->fetchColumn();
         if (!$registeredEmail || $email !== $registeredEmail) {
             $conn->rollBack();
-            $response->getBody()->write(json_encode(['error'=>'Login email changes require administrator verification.']));
-            return $response->withHeader('Content-Type','application/json')->withStatus(400);
+            $response->getBody()->write(json_encode(['error' => 'Login email changes require administrator verification.']));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
         }
 
         $stmtCheck = $conn->prepare('SELECT "userId" FROM employee WHERE "userId" = ?');
@@ -115,8 +116,8 @@ $app->put('/api/employee/profile', function (Request $request, Response $respons
             throw new Exception("Employee record not found.");
         }
 
-        $themePref = isset($data['themePreference']) && in_array(strtolower(trim($data['themePreference'])), ['light', 'dark', 'system']) 
-            ? strtolower(trim($data['themePreference'])) 
+        $themePref = isset($data['themePreference']) && in_array(strtolower(trim($data['themePreference'])), ['light', 'dark', 'system'])
+            ? strtolower(trim($data['themePreference']))
             : null;
 
         // Update Users Table
@@ -160,7 +161,6 @@ $app->put('/api/employee/profile', function (Request $request, Response $respons
         $conn->commit();
         $response->getBody()->write(json_encode(['message' => 'Profile updated successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (Exception $e) {
         if ($conn->inTransaction()) {
             $conn->rollBack();
@@ -172,21 +172,29 @@ $app->put('/api/employee/profile', function (Request $request, Response $respons
 
 // Update Employee Avatar
 $app->post('/api/employee/profile/avatar', function (Request $request, Response $response, $args) {
-    $file=$request->getUploadedFiles()['avatar_file']??null;
-    if (!$file instanceof \Psr\Http\Message\UploadedFileInterface) return $response->withStatus(400);
+    $file = $request->getUploadedFiles()['avatar_file'] ?? null;
+    if (!$file instanceof \Psr\Http\Message\UploadedFileInterface) {
+        return $response->withStatus(400);
+    }
     try {
-        $conn=(new Database())->getConnection();
-        $owner=\App\Utils\AvatarFiles::employeeOwner($conn,(string)$request->getAttribute('user')->id);
-        if ($owner===null) return $response->withStatus(404);
-        $path=\App\Utils\AvatarFiles::replace($conn,'employee',$owner,$file);
-        if ($path===null) return $response->withStatus(404);
-        $response->getBody()->write(json_encode(['avatar'=>$path,'message'=>'Profile photo updated']));
-        return $response->withHeader('Content-Type','application/json');
+        $conn = (new Database())->getConnection();
+        $owner = \App\Utils\AvatarFiles::employeeOwner($conn, (string)$request->getAttribute('user')->id);
+        if ($owner === null) {
+            return $response->withStatus(404);
+        }
+        $path = \App\Utils\AvatarFiles::replace($conn, 'employee', $owner, $file);
+        if ($path === null) {
+            return $response->withStatus(404);
+        }
+        $response->getBody()->write(json_encode(['avatar' => $path,'message' => 'Profile photo updated']));
+        return $response->withHeader('Content-Type', 'application/json');
     } catch (\InvalidArgumentException $e) {
-        $response->getBody()->write(json_encode(['error'=>'Use a valid JPG, PNG or WebP image up to 5 MiB.']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(400);
-    } catch (\Throwable $e) {error_log('Avatar upload failed');return $response->withStatus(503);}
-
+        $response->getBody()->write(json_encode(['error' => 'Use a valid JPG, PNG or WebP image up to 5 MiB.']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    } catch (\Throwable $e) {
+        error_log('Avatar upload failed');
+        return $response->withStatus(503);
+    }
 })->add(new AuthMiddleware(['employee']));
 
 // Get Upcoming Birthdays
@@ -209,15 +217,15 @@ $app->get('/api/employee/birthdays', function (Request $request, Response $respo
         foreach ($employees as $emp) {
             $dob = new DateTime($emp['dateOfBirth']);
             $bdayThisYear = new DateTime($today->format('Y') . '-' . $dob->format('m-d'));
-            
+
             // If birthday has passed this year, look at next year
             if ($bdayThisYear < new DateTime($today->format('Y-m-d'))) {
                 $bdayThisYear->modify('+1 year');
             }
-            
+
             // Calculate days until birthday
             $daysUntil = $today->diff($bdayThisYear)->days;
-            
+
             // Only include if within next 30 days
             if ($daysUntil <= 30) {
                 $birthdays[] = [
@@ -232,7 +240,7 @@ $app->get('/api/employee/birthdays', function (Request $request, Response $respo
         }
 
         // Sort by closest birthday first
-        usort($birthdays, function($a, $b) {
+        usort($birthdays, function ($a, $b) {
             return $a['daysUntil'] <=> $b['daysUntil'];
         });
 
@@ -243,5 +251,3 @@ $app->get('/api/employee/birthdays', function (Request $request, Response $respo
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 })->add(new AuthMiddleware(['employee']));
-
-

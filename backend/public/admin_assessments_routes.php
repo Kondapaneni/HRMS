@@ -60,7 +60,9 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
             $a['instructions'] = AssessmentConstants::DEFAULT_INSTRUCTIONS;
             if (!empty($a['selected_questions']) && is_string($a['selected_questions'])) {
                 $decoded = json_decode($a['selected_questions'], true);
-                if (is_array($decoded)) $a['selected_questions'] = $decoded;
+                if (is_array($decoded)) {
+                    $a['selected_questions'] = $decoded;
+                }
             }
         }
         unset($a);
@@ -96,12 +98,18 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
 
         $search = trim((string)($queryParams['search'] ?? ''));
         $status = $queryParams['status'] ?? 'all';
-        if ($status === 'passed') $whereSql .= ' AND att.passed IS TRUE';
-        if ($status === 'failed') $whereSql .= ' AND att.passed IS NOT TRUE';
-        if ($status === 'violation') $whereSql .= " AND COALESCE(att.submit_reason,'') NOT IN ('','manual','normal','time_expired')";
+        if ($status === 'passed') {
+            $whereSql .= ' AND att.passed IS TRUE';
+        }
+        if ($status === 'failed') {
+            $whereSql .= ' AND att.passed IS NOT TRUE';
+        }
+        if ($status === 'violation') {
+            $whereSql .= " AND COALESCE(att.submit_reason,'') NOT IN ('','manual','normal','time_expired')";
+        }
         if ($search !== '') {
             $whereSql .= " AND (COALESCE(e.\"firstName\" || ' ' || e.\"lastName\", u.\"firstName\" || ' ' || u.\"lastName\", 'Unknown Employee') ILIKE ? OR COALESCE(e.email,u.email,'') ILIKE ? OR e.\"employeeId\" ILIKE ? OR a.title ILIKE ?)";
-            $params = array_merge($params,array_fill(0,4,'%'.$search.'%'));
+            $params = array_merge($params, array_fill(0, 4, '%' . $search . '%'));
         }
         $from = 'FROM assessment_attempts att JOIN assessments a ON att.assessment_id = a.id LEFT JOIN employee e ON att.employee_id = e."userId" OR att.employee_id = e.id LEFT JOIN users u ON att.employee_id = u.id';
 
@@ -162,7 +170,7 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
                 foreach ($rawData as $key => $val) {
                     if (is_array($val)) {
                         $breakdownArr[] = [
-                            'title' => $val['title'] ?? "Question #".(count($breakdownArr)+1),
+                            'title' => $val['title'] ?? "Question #" . (count($breakdownArr) + 1),
                             'correct' => !empty($val['is_correct']) || !empty($val['correct']),
                             'marks_earned' => $val['marks_awarded'] ?? ($val['marks_earned'] ?? 0),
                             'marks_possible' => $val['max_marks'] ?? ($val['marks_possible'] ?? 1),
@@ -225,12 +233,16 @@ $app->get('/api/admin/assessments/{id}', function (Request $request, Response $r
 
         if (!empty($assessment['selected_questions']) && is_string($assessment['selected_questions'])) {
             $decoded = json_decode($assessment['selected_questions'], true);
-            if (is_array($decoded)) $assessment['selected_questions'] = $decoded;
+            if (is_array($decoded)) {
+                $assessment['selected_questions'] = $decoded;
+            }
         }
 
         if (!empty($assessment['assigned_employee_ids']) && is_string($assessment['assigned_employee_ids'])) {
             $decoded = json_decode($assessment['assigned_employee_ids'], true);
-            if (is_array($decoded)) $assessment['assigned_employee_ids'] = $decoded;
+            if (is_array($decoded)) {
+                $assessment['assigned_employee_ids'] = $decoded;
+            }
         }
         $assessment['instructions'] = AssessmentConstants::DEFAULT_INSTRUCTIONS;
 
@@ -241,7 +253,8 @@ $app->get('/api/admin/assessments/{id}', function (Request $request, Response $r
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
-function queueAssessmentAssignedEmail($conn, $assessmentId, $employeeIds) {
+function queueAssessmentAssignedEmail($conn, $assessmentId, $employeeIds)
+{
     if (empty($employeeIds) || !is_array($employeeIds)) {
         return;
     }
@@ -272,7 +285,9 @@ function queueAssessmentAssignedEmail($conn, $assessmentId, $employeeIds) {
 
         foreach ($users as $u) {
             $employeeName = trim(($u['firstName'] ?? '') . ' ' . ($u['lastName'] ?? ''));
-            if (empty($employeeName)) $employeeName = 'Employee';
+            if (empty($employeeName)) {
+                $employeeName = 'Employee';
+            }
 
             $body = $rawTemplate;
             $body = str_replace('{{employeeName}}', htmlspecialchars($employeeName), $body);
@@ -288,7 +303,7 @@ function queueAssessmentAssignedEmail($conn, $assessmentId, $employeeIds) {
             $stmtQueue->execute([$u['email'], $subject, $body]);
         }
     } catch (\Exception $e) {
-        error_log('Request failed: '.get_class($e));
+        error_log('Request failed: ' . get_class($e));
     }
 }
 
@@ -367,7 +382,9 @@ $app->put('/api/admin/assessments/{id}', function (Request $request, Response $r
         $prevAssigned = [];
         if ($prevData && !empty($prevData['assigned_employee_ids'])) {
             $dec = json_decode($prevData['assigned_employee_ids'], true);
-            if (is_array($dec)) $prevAssigned = $dec;
+            if (is_array($dec)) {
+                $prevAssigned = $dec;
+            }
         }
 
         $sql = 'UPDATE assessments SET title = ?, department = ?, duration_minutes = ?, passing_percentage = ?, max_attempts = ?, marks_per_question = ?, randomize_questions = ?, randomize_options = ?, result_visibility = ?, assessment_date = ?, selected_questions = ?, assigned_employee_ids = ?, status = ?, questions_count = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?';
@@ -404,7 +421,6 @@ $app->delete('/api/admin/assessments/{id}', function (Request $request, Response
         return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Assessment deleted successfully']);
     } catch (\Exception $e) {
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
-
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
 
@@ -505,7 +521,7 @@ $app->post('/api/admin/questions', function (Request $request, Response $respons
     $questionType = $data['question_type'] ?? 'mcq_single';
     $questionText = trim($data['question_text'] ?? '');
     $options = $data['options'] ?? [];
-    
+
     $correctOptions = $data['correct_options'] ?? [];
     if (!is_array($correctOptions) || empty($correctOptions)) {
         $correctOptions = [ (int)($data['correct_option'] ?? 0) ];
@@ -543,7 +559,7 @@ $app->put('/api/admin/questions/{id}', function (Request $request, Response $res
     $questionType = $data['question_type'] ?? 'mcq_single';
     $questionText = trim($data['question_text'] ?? '');
     $options = $data['options'] ?? [];
-    
+
     $correctOptions = $data['correct_options'] ?? [];
     if (!is_array($correctOptions) || empty($correctOptions)) {
         $correctOptions = [ (int)($data['correct_option'] ?? 0) ];
@@ -586,5 +602,3 @@ $app->delete('/api/admin/questions/{id}', function (Request $request, Response $
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['admin'], 'adminAssessments'));
-
-?>

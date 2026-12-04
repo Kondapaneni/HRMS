@@ -21,31 +21,42 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                 throw new Exception("Database connection failed");
             }
 
-            if (array_key_exists('limit',$params)) {
-                [$limit,$offset] = \App\Utils\Pagination::bounds($params,25);
+            if (array_key_exists('limit', $params)) {
+                [$limit,$offset] = \App\Utils\Pagination::bounds($params, 25);
                 $where = ' WHERE created_by=?';
                 $bindings = [$user->id];
                 if ($search !== '') {
                     $where .= " AND (strpos(lower(coalesce(name,'')),lower(?))>0 OR strpos(lower(coalesce(phone,'')),lower(?))>0 OR strpos(lower(coalesce(address,'')),lower(?))>0 OR strpos(lower(coalesce(product_type,'')),lower(?))>0)";
-                    array_push($bindings,$search,$search,$search,$search);
+                    array_push($bindings, $search, $search, $search, $search);
                 }
-                $counts = $conn->prepare('SELECT status,COUNT(*) AS n FROM public.sale_leads'.$where.' GROUP BY status');
+                $counts = $conn->prepare('SELECT status,COUNT(*) AS n FROM public.sale_leads' . $where . ' GROUP BY status');
                 $counts->execute($bindings);
-                $stats = ['All'=>0,'New'=>0,'Follow Up'=>0,'Converted'=>0,'Not Interested'=>0,'Active/In Progress'=>0];
+                $stats = ['All' => 0,'New' => 0,'Follow Up' => 0,'Converted' => 0,'Not Interested' => 0,'Active/In Progress' => 0];
                 $total = 0;
-                foreach($counts->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                    $n=(int)$row['n']; $stats['All']+=$n;
-                    if($row['status']!=='All' && isset($stats[$row['status']])) $stats[$row['status']]+=$n;
-                    if(in_array($row['status'],['Active','In Progress'],true)) $stats['Active/In Progress']+=$n;
-                    if($status==='' || strtolower($status)==='all' || $row['status']===$status || ($status==='Active/In Progress' && in_array($row['status'],['Active','In Progress'],true))) $total+=$n;
+                foreach ($counts->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $n = (int)$row['n'];
+                    $stats['All'] += $n;
+                    if ($row['status'] !== 'All' && isset($stats[$row['status']])) {
+                        $stats[$row['status']] += $n;
+                    }
+                    if (in_array($row['status'], ['Active','In Progress'], true)) {
+                        $stats['Active/In Progress'] += $n;
+                    }
+                    if ($status === '' || strtolower($status) === 'all' || $row['status'] === $status || ($status === 'Active/In Progress' && in_array($row['status'], ['Active','In Progress'], true))) {
+                        $total += $n;
+                    }
                 }
-                if($status==='Active/In Progress') $where.=" AND status IN ('Active','In Progress')";
-                elseif($status!=='' && strtolower($status)!=='all') { $where.=' AND status=?'; $bindings[]=$status; }
-                $stmt=$conn->prepare('SELECT id,name,phone,address,status,product_type,branch,created_at,created_by FROM public.sale_leads'.$where.' ORDER BY created_at DESC,id DESC LIMIT '.$limit.' OFFSET '.$offset);
+                if ($status === 'Active/In Progress') {
+                    $where .= " AND status IN ('Active','In Progress')";
+                } elseif ($status !== '' && strtolower($status) !== 'all') {
+                    $where .= ' AND status=?';
+                    $bindings[] = $status;
+                }
+                $stmt = $conn->prepare('SELECT id,name,phone,address,status,product_type,branch,created_at,created_by FROM public.sale_leads' . $where . ' ORDER BY created_at DESC,id DESC LIMIT ' . $limit . ' OFFSET ' . $offset);
                 $stmt->execute($bindings);
-                $leads=$stmt->fetchAll(PDO::FETCH_ASSOC);
-                $response->getBody()->write(json_encode(['success'=>true,'leads'=>$leads,'total'=>$total,'stats'=>$stats]));
-                return $response->withHeader('Content-Type','application/json')->withStatus(200);
+                $leads = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                $response->getBody()->write(json_encode(['success' => true,'leads' => $leads,'total' => $total,'stats' => $stats]));
+                return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
             }
 
             $sql = "
@@ -77,9 +88,8 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                 'leads' => $leads
             ]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
         } catch (\Exception $e) {
-            error_log('Request failed: '.get_class($e));
+            error_log('Request failed: ' . get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Failed to fetch sales leads']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
@@ -148,9 +158,8 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                 'lead' => $newLead
             ]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
-
         } catch (\Exception $e) {
-            error_log('Request failed: '.get_class($e));
+            error_log('Request failed: ' . get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Failed to create sales lead: ' . \App\Utils\SafeError::message($e)]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
@@ -209,12 +218,10 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                 'lead' => $updatedLead
             ]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
         } catch (\Exception $e) {
-            error_log('Request failed: '.get_class($e));
+            error_log('Request failed: ' . get_class($e));
             $response->getBody()->write(json_encode(['error' => 'Failed to update sales lead status']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
     });
-
 })->add(new \App\Middleware\AuthMiddleware(['admin'], 'salesOrigination'));

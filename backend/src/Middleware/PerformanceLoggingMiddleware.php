@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Middleware;
 
 use Psr\Http\Message\ResponseInterface as Response;
@@ -10,7 +11,7 @@ class PerformanceLoggingMiddleware
     public function __invoke(Request $request, RequestHandler $handler): Response
     {
         $isDevelopment = ($_ENV['APP_ENV'] ?? 'production') === 'development';
-        
+
         if (!$isDevelopment) {
             return $handler->handle($request);
         }
@@ -29,13 +30,13 @@ class PerformanceLoggingMiddleware
 
         $executionTimeMs = round(($endTime - $startTime) * 1000, 2);
         $memoryUsedKb = round(($endMemory - $startMemory) / 1024, 2);
-        
+
         $method = $request->getMethod();
         $uri = $request->getUri()->getPath();
-        
+
         $queryCount = \App\Config\LoggingPDO::$queryCount;
         $queryTimeMs = round(\App\Config\LoggingPDO::$queryTimeMs, 2);
-        
+
         $logMessage = sprintf(
             "[%s] %s %s - Time: %sms | DB Queries: %s (%sms) | Memory: %sKB\n",
             date('Y-m-d H:i:s'),
@@ -51,7 +52,7 @@ class PerformanceLoggingMiddleware
         if (!is_dir(dirname($logFile))) {
             mkdir(dirname($logFile), 0777, true);
         }
-        
+
         file_put_contents($logFile, $logMessage, FILE_APPEND);
 
         return $response;

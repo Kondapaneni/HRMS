@@ -10,6 +10,7 @@ use App\Services\LoanDocuments;
  * Branch Operations Dashboard Routes
  * Scoped strictly to the logged-in employee's branch stored on leads & applications
  */
+
 $app->get('/api/branch-operations/dashboard', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
 
@@ -95,7 +96,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         $creatorsStmt->execute([':branch' => $userBranch]);
         $creatorsRows = $creatorsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $creators = array_map(function($c) {
+        $creators = array_map(function ($c) {
             $fullName = trim(($c['firstName'] ?? '') . ' ' . ($c['lastName'] ?? ''));
             return [
                 'userId' => (string)$c['user_id'],
@@ -145,7 +146,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
              FROM $leadsTable l
         ");
         $stmt->execute($params);
-        $summary=$stmt->fetch(PDO::FETCH_ASSOC);
+        $summary = $stmt->fetch(PDO::FETCH_ASSOC);
         $stats = \App\Utils\DashboardMetrics::fromCounts($summary ?: []);
 
         // 4. Daily Trends (Last 7 Days)
@@ -202,7 +203,7 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             LIMIT 10
         ");
         $recentLeadsStmt->execute($params);
-        $recentLeads = array_map([\App\Utils\PrivacyMask::class,'lead'],$recentLeadsStmt->fetchAll(PDO::FETCH_ASSOC));
+        $recentLeads = array_map([\App\Utils\PrivacyMask::class,'lead'], $recentLeadsStmt->fetchAll(PDO::FETCH_ASSOC));
 
         // 8. Recent 10 Loan Applications (or empty if sales-only)
         if ($selectedPipeline === 'sales') {
@@ -252,14 +253,14 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             'creators' => $creators,
             'recentLeads' => $recentLeads,
             'recentApplications' => $recentApps,
-            'dailyData' => array_map(function($row) {
+            'dailyData' => array_map(function ($row) {
                 return [
                     'name' => $row['name'],
                     'leads' => (int)$row['leads'],
                     'converted' => (int)$row['converted']
                 ];
             }, $dailyData),
-            'monthlyData' => array_map(function($row) {
+            'monthlyData' => array_map(function ($row) {
                 return [
                     'name' => $row['name'],
                     'leads' => (int)$row['leads'],
@@ -268,12 +269,11 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             }, $monthlyData)
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\PDOException $e) {
-        error_log('Request failed: '.get_class($e));
+        error_log('Request failed: ' . get_class($e));
         return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while fetching branch dashboard data']);
     } catch (\Exception $e) {
-        error_log('Request failed: '.get_class($e));
+        error_log('Request failed: ' . get_class($e));
         return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while fetching branch dashboard data']);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
@@ -368,7 +368,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         $creatorsStmt->execute([':branch' => $userBranch]);
         $creatorsRows = $creatorsStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $creators = array_map(function($c) {
+        $creators = array_map(function ($c) {
             $fullName = trim(($c['firstName'] ?? '') . ' ' . ($c['lastName'] ?? ''));
             return [
                 'userId' => (string)$c['user_id'],
@@ -460,15 +460,15 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
 
         $extraWhere = !empty($whereClauses) ? " WHERE " . implode(" AND ", $whereClauses) : "";
 
-        $paged = array_key_exists('limit',$queryParams);
+        $paged = array_key_exists('limit', $queryParams);
         $total = null;
         $pageSql = '';
         if ($paged) {
-            [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams,25);
+            [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams, 25);
             $totalStmt = $conn->prepare("SELECT COUNT(*) FROM $leadsTable l LEFT JOIN public.employee e ON l.created_by=e.\"userId\" $extraWhere");
             $totalStmt->execute($queryParamsList);
             $total = (int)$totalStmt->fetchColumn();
-            $pageSql = ' LIMIT '.$limit.' OFFSET '.$offset;
+            $pageSql = ' LIMIT ' . $limit . ' OFFSET ' . $offset;
         }
         $leadsStmt = $conn->prepare("
             SELECT
@@ -490,7 +490,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             ORDER BY l.created_at DESC,l.is_sale,l.id DESC $pageSql
         ");
         $leadsStmt->execute($queryParamsList);
-        $leads = array_map([\App\Utils\PrivacyMask::class,'lead'],$leadsStmt->fetchAll(PDO::FETCH_ASSOC));
+        $leads = array_map([\App\Utils\PrivacyMask::class,'lead'], $leadsStmt->fetchAll(PDO::FETCH_ASSOC));
 
         $response->getBody()->write(json_encode([
             'success' => true,
@@ -501,15 +501,13 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
             'creators' => $creators,
             'leads' => $leads,
             'counts' => $counts
-        ] + ($paged ? ['total'=>$total] : [])));
+        ] + ($paged ? ['total' => $total] : [])));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (\PDOException $e) {
-        error_log('Request failed: '.get_class($e));
+        error_log('Request failed: ' . get_class($e));
         return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while fetching leads']);
     } catch (\Exception $e) {
-        error_log('Request failed: '.get_class($e));
+        error_log('Request failed: ' . get_class($e));
         return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while fetching leads']);
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
-
