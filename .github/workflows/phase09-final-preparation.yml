@@ -1,0 +1,64 @@
+name: Phase 09B isolated final verification
+on:
+  push:
+    branches: ['quality-prep/phase09-final-b1d883c']
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify pinned candidate
+        run: |
+          git checkout --detach b1d883c4bd29ed7f65d9439944538cf0f20c239f
+          git diff --check 99b8a9b12e413ad8c9b69a22e99cb44040bba7ee HEAD
+          git diff --stat 99b8a9b12e413ad8c9b69a22e99cb44040bba7ee HEAD
+      - name: Install locked application and pinned analysis tools
+        run: |
+          composer --working-dir=backend install --no-dev --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+          mkdir -p "$RUNNER_TEMP/phase09-php-tools"
+          printf '%s\n' '{"name":"karyahr/ci-tools","type":"project","require":{"phpstan/phpstan":"2.1.32","squizlabs/php_codesniffer":"3.13.6"}}' > "$RUNNER_TEMP/phase09-php-tools/composer.json"
+          composer --working-dir="$RUNNER_TEMP/phase09-php-tools" install --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+      - name: Verify production syntax and unchanged quality gates
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          reports="$RUNNER_TEMP/final-quality"
+          mkdir -p "$reports"
+          find src public bin tests -name '*.php' -print0 | xargs -0 -n1 php -l > "$reports/syntax.txt"
+          tools="$RUNNER_TEMP/phase09-php-tools/vendor/bin"
+          set +e
+          "$tools/phpstan" analyse --configuration=phpstan.neon --autoload-file="$PWD/vendor/autoload.php" --error-format=json --no-progress --memory-limit=1G > "$reports/phpstan.json"
+          stan=$?
+          "$tools/phpcs" --standard=phpcs.xml.dist --report=json --report-file="$reports/phpcs.json"
+          style=$?
+          set -e
+          php "$GITHUB_WORKSPACE/scripts/phase09_backend_report.php" "$reports"
+          test "$stan" -eq 0 && test "$style" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-quality
+          path: ${{ runner.temp }}/final-quality/
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify pinned candidate
+        run: git checkout --detach b1d883c4bd29ed7f65d9439944538cf0f20c239f
+      - name: Build and run existing regression suites
+        run: |
+          test ! -e backend/.env
+          printf 'PHASE5_BUILD_CONTEXT_PROBE=not-a-secret\n' > backend/.env
+          trap 'rm -f backend/.env' EXIT
+          docker build --tag hrms-validation .
+          docker run --rm --entrypoint sh hrms-validation -c 'test ! -e /var/www/html/.env && test ! -e /var/www/html/composer.phar'
