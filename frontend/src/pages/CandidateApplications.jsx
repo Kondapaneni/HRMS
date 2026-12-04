@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
 import ListPagination from '../components/ui/ListPagination';
@@ -52,9 +52,9 @@ const CandidateApplications = () => {
 
   const applications=data?.applications||[];
   const total=data?.total||0;
-  React.useEffect(()=>{
+  
     if(data&&!isFetching&&page>Math.max(1,Math.ceil(total/limit)))setPage(Math.max(1,Math.ceil(total/limit)));
-  },[data,isFetching,page,total]);
+  
 
   const getStatusBadge = (status) => {
     switch (status) {

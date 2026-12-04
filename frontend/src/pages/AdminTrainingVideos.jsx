@@ -68,9 +68,9 @@ const AdminTrainingVideos = () => {
   const filteredVideos = videos;
   const total = Number(data?.total)||0;
   const stats = data?.stats || {total:0,assignedCourses:0,enrolledStaff:0};
-  useEffect(()=>{
+  
     if(data && !isFetching && page>Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
-  },[data,isFetching,page,total]);
+  
 
   const addVideoMutation = useMutation({
     mutationFn: async (videoData) => {

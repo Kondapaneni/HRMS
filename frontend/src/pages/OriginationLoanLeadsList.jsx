@@ -32,12 +32,12 @@ const OriginationLoanLeadsList = () => {
   const filteredLeads = response?.leads || [];
   const total = response?.total ?? 0;
   const statusCounts = response?.stats || { All: 0, New: 0, 'Follow Up': 0, Converted: 0, 'Not Interested': 0 };
-  React.useEffect(() => {
+  
     if (response && !isFetching) {
       const last = Math.max(1, Math.ceil(total / 25));
       if (page > last) setPage(last);
     }
-  }, [response, isFetching, total, page]);
+  
   const pagination = {page, total, limit:25, setPage, loading:isFetching, error, retry:refetch};
 
   const getStatusBadge = (status) => {

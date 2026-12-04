@@ -37,9 +37,9 @@ const AdminEmployees = () => {
   const employees = data?.employees || [];
   const total = Number(data?.total) || 0;
   const totalPages = Math.max(1, Math.ceil(total / limit));
-  useEffect(() => {
+  
     if (data && !isFetching && page > totalPages) setPage(totalPages);
-  }, [data, isFetching, page, totalPages]);
+  
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

@@ -27,7 +27,7 @@ const OriginationLoanMembersList = () => {
   });
   const members=response?.members||[];
   const total=response?.total??0;
-  React.useEffect(()=>{if(response&&!isFetching&&page>Math.max(1,Math.ceil(total/25)))setPage(Math.max(1,Math.ceil(total/25)));},[response,isFetching,page,total]);
+  if (response && !isFetching && page > Math.max(1, Math.ceil(total / 25))) setPage(Math.max(1, Math.ceil(total / 25)));
   const pagination={page,total,limit:25,setPage,loading:isFetching,error,retry:refetch};
 
   const formatLoanTypes = (loans) => {

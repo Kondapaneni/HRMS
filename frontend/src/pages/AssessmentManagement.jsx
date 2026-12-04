@@ -62,9 +62,9 @@ const AssessmentManagement = () => {
   const assessments = data?.data || [];
   const total = Number(data?.total) || 0;
   const stats = data?.stats || {total:0,active:0,depts:0,totalQuestions:0,avgPass:70};
-  useEffect(() => {
+  
     if (data && !isFetching && page > Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
-  }, [data,isFetching,page,total]);
+  
 
 
   // Delete mutation

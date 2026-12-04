@@ -59,9 +59,9 @@ const CandidateJobs = () => {
   const total=Number(pageData?.total)||0;
   const appliedJobs=Object.fromEntries(applications.map(app=>[app.job_id,app]));
   const departments=pageData?.departments||[];
-  React.useEffect(()=>{
+  
     if(pageData&&!isFetching&&page>Math.max(1,Math.ceil(total/limit)))setPage(Math.max(1,Math.ceil(total/limit)));
-  },[pageData,isFetching,page,total]);
+  
   const changeDept=value=>{setFilterDept(value);setPage(1);};
   const changeType=value=>{setFilterType(value);setPage(1);};
   const jobTypes = ['full-time', 'part-time', 'contract', 'internship', 'temporary', 'remote'];

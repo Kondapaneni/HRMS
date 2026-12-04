@@ -60,12 +60,12 @@ const AdminRecruitment = () => {
     queryFn:({signal})=>fetchCompleteList(api,'/admin/jobs/options','jobs',{signal}),
     enabled:activeTab==='applications',
   });
-  useEffect(()=>{
+  
     if(jobData&&!jobsFetching&&jobPage>Math.max(1,Math.ceil(jobTotal/limit)))setJobPage(Math.max(1,Math.ceil(jobTotal/limit)));
-  },[jobData,jobsFetching,jobPage,jobTotal]);
-  useEffect(()=>{
+  
+  
     if(appData&&!appsFetching&&appPage>Math.max(1,Math.ceil(appTotal/limit)))setAppPage(Math.max(1,Math.ceil(appTotal/limit)));
-  },[appData,appsFetching,appPage,appTotal]);
+  
 
   const { data: branches = [] } = useQuery({
     queryKey: ['admin', 'branches'],

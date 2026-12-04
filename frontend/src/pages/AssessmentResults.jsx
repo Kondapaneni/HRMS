@@ -117,9 +117,9 @@ const AssessmentResults = () => {
   const filteredAttempts = attempts;
   const total = Number(data?.total) || 0;
   const stats = data?.stats || {total:0,passedCount:0,passRate:0,avgScore:0,violationsCount:0};
-  useEffect(()=>{
+  
     if(data && !isFetching && page>Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
-  },[data,isFetching,page,total]);
+  
 
   if (isLoading && !attempts.length && !debouncedSearchTerm) return <PageLoader message="Loading assessment results..." />;
 
