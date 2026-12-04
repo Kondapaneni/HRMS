@@ -1,3 +1,4 @@
+import { formatBusinessDate, formatBusinessTime } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { ChevronLeft, ChevronRight, Calendar, MapPin, Loader2, Clock, CalendarCheck } from 'lucide-react';
@@ -109,14 +110,14 @@ const AdminAttendance = () => {
     if (!timeStr) return '-';
     const parsed = new Date(timeStr.replace(' ', 'T'));
     if (isNaN(parsed.getTime())) return '-';
-    return parsed.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    return formatBusinessTime(parsed, 'en-US', { hour: '2-digit', minute: '2-digit' });
   };
 
   if (initialLoading && !attendanceRows.length && !debouncedSearch) {
     return <PageLoader message="Loading attendance records..." />;
   }
 
-  const formattedDate = new Date(date).toLocaleDateString('en-US', {
+  const formattedDate = formatBusinessDate(new Date(date), 'en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -253,7 +254,7 @@ const AdminAttendance = () => {
                         {row.employeeCode}
                       </td>
                       <td className="px-4 py-3 align-middle text-xs text-[var(--muted)]">
-                        {new Date(row.date).toLocaleDateString('en-GB')}
+                        {formatBusinessDate(new Date(row.date), 'en-GB')}
                       </td>
                       <td className="px-4 py-3 align-middle text-xs text-[var(--text)] font-medium">
                         {formatTime(row.checkIn)}

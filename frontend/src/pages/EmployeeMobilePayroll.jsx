@@ -1,3 +1,4 @@
+import { formatCalendarMonthYear } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
@@ -61,8 +62,7 @@ const EmployeeMobilePayroll = ({ profile }) => {
   };
 
   const getMonthYearString = (month, year) => {
-    const date = new Date(year, month - 1, 1);
-    return date.toLocaleString('default', { month: 'short', year: 'numeric' });
+    return formatCalendarMonthYear(month, year, 'default', 'short');
   };
 
   const handleDownload = async (e, payslip) => {

@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 
 import PageLoader from '../components/PageLoader';
 import { Plus, Clock, CheckCircle2, XCircle, AlertCircle, CalendarDays } from 'lucide-react';
@@ -219,8 +220,8 @@ const EmployeeMobileLeaves = () => {
                           {record.leaveType} Leave
                         </h4>
                         <p className="text-[11px] font-medium text-[var(--muted)] mt-0.5">
-                          {start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                          {record.startDate !== record.endDate && ` - ${end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
+                          {formatBusinessDate(start, 'en-GB', { day: 'numeric', month: 'short' })}
+                          {record.startDate !== record.endDate && ` - ${formatBusinessDate(end, 'en-GB', { day: 'numeric', month: 'short' })}`}
                         </p>
                       </div>
                     </div>

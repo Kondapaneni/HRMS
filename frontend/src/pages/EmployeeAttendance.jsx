@@ -1,3 +1,4 @@
+import { formatBusinessDate, formatBusinessTime } from '../utils/calendarDates.js';
 import { useEffect, useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { 
@@ -177,7 +178,7 @@ const EmployeeAttendance = () => {
   const formatDateStr = (dateString) => {
     if (!dateString) return '';
     const d = new Date(dateString);
-    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    return formatBusinessDate(d, 'en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   const filteredHistory = history.filter(record => {
@@ -266,10 +267,10 @@ const EmployeeAttendance = () => {
             <Clock className="w-4 h-4 text-[var(--brand-deep)]" />
             <div className="text-right">
               <p className="text-[13px] font-medium text-[var(--text)] leading-tight">
-                {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {formatBusinessTime(currentTime, [], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </p>
               <p className="text-[11px] text-[var(--muted)] leading-tight">
-                {currentTime.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                {formatBusinessDate(currentTime, undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
               </p>
             </div>
           </div>
@@ -291,7 +292,7 @@ const EmployeeAttendance = () => {
               </div>
               <div>
                 <h2 className="text-[15px] font-medium text-[var(--text)]">Today's biometric punch terminal</h2>
-                <p className="text-[12px] text-[var(--muted)]">{currentTime.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
+                <p className="text-[12px] text-[var(--muted)]">{formatBusinessDate(currentTime, undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
               </div>
             </div>
 
@@ -310,14 +311,14 @@ const EmployeeAttendance = () => {
                   <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                     <span className="text-[var(--muted)] whitespace-nowrap">Check-in time:</span>
                     <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                      {new Date(todayRecord.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      {formatBusinessTime(new Date(todayRecord.checkIn), [], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </span>
                   </div>
                   {todayRecord?.checkOut && (
                     <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                       <span className="text-[var(--muted)] whitespace-nowrap">Check-out time:</span>
                       <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                        {new Date(todayRecord.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                        {formatBusinessTime(new Date(todayRecord.checkOut), [], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                       </span>
                     </div>
                   )}
@@ -473,10 +474,10 @@ const EmployeeAttendance = () => {
                           {formatDateStr(record.date)}
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
-                          {record.checkIn ? new Date(record.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                          {record.checkIn ? formatBusinessTime(new Date(record.checkIn), [], { hour: '2-digit', minute: '2-digit' }) : '—'}
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
-                          {record.checkOut ? new Date(record.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                          {record.checkOut ? formatBusinessTime(new Date(record.checkOut), [], { hour: '2-digit', minute: '2-digit' }) : '—'}
                         </td>
                         <td className="p-3.5 text-[var(--muted)]">
                           {record.hours ? `${record.hours} hrs` : '—'}

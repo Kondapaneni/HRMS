@@ -1,3 +1,4 @@
+import { formatBusinessDate, formatBusinessDateTime } from '../utils/calendarDates.js';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
@@ -341,10 +342,10 @@ const EmployeeLeaves = () => {
                           </span>
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
-                          {new Date(leave.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {formatBusinessDate(new Date(leave.startDate), 'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
-                          {new Date(leave.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {formatBusinessDate(new Date(leave.endDate), 'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
                           {leave.days} {leave.days === 1 ? 'Day' : 'Days'}
@@ -482,7 +483,7 @@ const EmployeeLeaves = () => {
                         <ChevronLeft className="w-4 h-4" />
                       </button>
                       <div className="text-[13px] font-medium text-[var(--text)]">
-                        {calendarDate.toLocaleString(undefined, { month: 'long', year: 'numeric' })}
+                        {formatBusinessDateTime(calendarDate, undefined, { month: 'long', year: 'numeric' })}
                       </div>
                       <button
                         type="button"

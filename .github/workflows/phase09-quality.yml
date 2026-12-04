@@ -26,6 +26,9 @@ jobs:
         run: |
           TZ=America/Los_Angeles node --test tests/calendar-dates.test.mjs
           TZ=Pacific/Auckland node --test tests/calendar-dates.test.mjs
+      - name: Inventory remaining date formatting callsites
+        working-directory: .
+        run: node scripts/phase09_date_inventory.mjs frontend/phase09-date-inventory.json
       - name: Verify legacy PWA lifecycle
         run: node --test tests/pwa-lifecycle.test.mjs
       - name: Verify JSX lint detection
@@ -48,6 +51,7 @@ jobs:
           path: |
             frontend/phase09-eslint.json
             frontend/phase09-eslint-summary.txt
+            frontend/phase09-date-inventory.json
           if-no-files-found: warn
 
   directory-regression:
