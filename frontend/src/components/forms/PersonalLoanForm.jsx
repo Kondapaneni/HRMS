@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
@@ -14,7 +14,7 @@ import {
 } from './index';
 import { validatePersonalLoanForm, capitalizeWords, capitalizeText } from '../../utils/loanValidations';
 import { submitLoanApplication, getLoanApplications, deleteLoanApplication, updateLoanApplicationDetails } from '../../services/loanServices';
-import { Send, Save, Loader2, Download, CheckCircle2, Lock, ArrowLeft, Trash2 } from 'lucide-react';
+import { Send, Save, Loader2, CheckCircle2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function PersonalLoanForm({ isEditMode: propEditMode, application: propApplication, onSaved }) {

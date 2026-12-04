@@ -1,5 +1,5 @@
 import SafeEmailPreview from './SafeEmailPreview';
-import React from 'react';
+
 import templateHtml from '../../../../backend/src/Templates/candidate_activate_email.html?raw';
 
 const CandidateActivateEmailTemplate = () => {

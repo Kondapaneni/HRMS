@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 
 // Display only inert email markup in a sandbox with no scripts, forms, network or parent access.
 export default function SafeEmailPreview({ html }) {
