@@ -79,7 +79,7 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
         $stmt = $conn->prepare("
             SELECT j.id, j.title, j.department, j.location, j.type, j.status, j.description, j.experience, "
                 . "j.salary_min, j.salary_max, j.vacancy, j.skills, j.qualification, j.deadline, "
-                . "j.description_pdf_url, j.created_at, j.updated_at, 
+                . "j.description_pdf_url, j.created_at, j.updated_at,\x20
                    (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id) as applications_count
             FROM jobs j
             {$where}

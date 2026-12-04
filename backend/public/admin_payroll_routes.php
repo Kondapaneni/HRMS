@@ -223,7 +223,7 @@ $app->get('/api/admin/payroll/pending-employees', function (Request $request, Re
     // Get all active employees who do NOT have a payslip for the given month and year
     $query = "
         SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.\"lastName\", e.position, e.salary, b.name "
-            . "as branch_name 
+            . "as branch_name\x20
         FROM employee e 
         LEFT JOIN branches b ON e.branch = b.id
         WHERE e.status = 'active' 

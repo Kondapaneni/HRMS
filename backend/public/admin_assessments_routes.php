@@ -137,7 +137,7 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
         $sql = "
             SELECT att.id, att.assessment_id, att.employee_id, att.attempt_number, att.start_time, "
                 . "att.end_time, att.status, att.answers_data, att.score, att.total_marks, att.percentage, "
-                . "att.passed, att.submit_reason, att.created_at, att.updated_at, 
+                . "att.passed, att.submit_reason, att.created_at, att.updated_at,\x20
                    att.score as total_score,
                    att.total_marks as max_score,
                    a.title as assessment_title, 

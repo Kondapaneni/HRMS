@@ -39,7 +39,7 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
     try {
         $sql = "
             SELECT tv.id, tv.title, tv.video_url, tv.created_by, tv.assigned_employee_ids, tv.created_at, "
-                . "tv.updated_at, u.\"firstName\", u.\"lastName\" 
+                . "tv.updated_at, u.\"firstName\", u.\"lastName\"\x20
             FROM training_videos tv
             LEFT JOIN users u ON tv.created_by = u.id
             {$where}
