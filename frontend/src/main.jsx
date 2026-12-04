@@ -2,13 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
-// Unregister any existing service workers from previous PWA setup
+import { retireLegacyWorkers } from './utils/pwaLifecycle.js'
+// Preserve the existing no-caching policy without touching unrelated registrations.
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then((registrations) => {
-    for (const registration of registrations) {
-      registration.unregister();
-    }
-  });
+  void retireLegacyWorkers(navigator.serviceWorker, window.location.origin);
 }
 
 // Force IST timezone for all Date formatting

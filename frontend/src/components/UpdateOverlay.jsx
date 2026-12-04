@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../contexts/AuthContext';
+import { clearLegacyPwaCaches } from '../utils/pwaLifecycle.js';
 
 const PUBLIC_ROUTES = [
   '/',
@@ -111,16 +112,15 @@ export default function UpdateOverlay() {
     };
   }, [newsData, isAssessmentActive, isAuthenticated, isPublicRoute, profile?.role]);
 
-  const handleUpdate = () => {
+  const handleUpdate = async () => {
     setIsUpdating(true);
-    if ('caches' in window) {
-      caches.keys().then((names) => {
-        names.forEach(name => caches.delete(name));
-      });
-    }
-    setTimeout(() => {
-      window.location.reload();
-    }, 800);
+    // Let scoped legacy cleanup finish, but never wait indefinitely on storage.
+    const cleanup = 'caches' in window
+      ? clearLegacyPwaCaches(window.caches, window.location.origin)
+      : Promise.resolve();
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    await Promise.all([delay(800), Promise.race([cleanup, delay(2000)])]);
+    window.location.reload();
   };
 
   const shouldShowUpdate = isAuthenticated && !isPublicRoute &&

@@ -6,6 +6,10 @@ on:
       - 'frontend/index.html'
       - 'frontend/public/pwa-viewport.js'
       - 'frontend/src/App.jsx'
+      - 'frontend/src/main.jsx'
+      - 'frontend/src/utils/pwaLifecycle.js'
+      - 'frontend/src/components/UpdateOverlay.jsx'
+      - 'frontend/tests/pwa-lifecycle.test.mjs'
       - 'frontend/src/hooks/useViewportMode.js'
       - 'frontend/src/components/ui/BottomNav.jsx'
       - 'frontend/src/pages/RotateDevice.jsx'
@@ -18,7 +22,7 @@ on:
       - 'frontend/tests/mobile-chatbot-*'
       - '.github/workflows/mobile-chatbot-header.yml'
   push:
-    branches: ['fix/mobile-chatbot-header', 'fix/rotation-page', 'fix/pwa-rotation-touch', 'fix/pwa-original-logo', 'fix/pwa-dock-clipping', 'fix/ios-pwa-native-viewport', 'fix/ios-pwa-dock-spacing']
+    branches: ['fix/phase09-quality', 'fix/mobile-chatbot-header', 'fix/rotation-page', 'fix/pwa-rotation-touch', 'fix/pwa-original-logo', 'fix/pwa-dock-clipping', 'fix/ios-pwa-native-viewport', 'fix/ios-pwa-dock-spacing']
 permissions:
   contents: read
 jobs:
