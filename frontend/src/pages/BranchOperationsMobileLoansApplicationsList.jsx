@@ -1,22 +1,8 @@
-import React from 'react';
+
 import { useNavigate } from 'react-router-dom';
 import SearchBar from '../components/ui/SearchBar';
 import ListPagination from '../components/ui/ListPagination';
-import { 
-  Search, 
-  CheckCircle2, 
-  Clock, 
-  Phone, 
-  Briefcase, 
-  Loader2, 
-  ChevronRight, 
-  XCircle,
-  FileText,
-  X,
-  Calendar,
-  Building2,
-  ChevronDown
-} from 'lucide-react';
+import { CheckCircle2, Clock, Phone, Briefcase, Loader2, ChevronRight, XCircle, FileText, Calendar, Building2, ChevronDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 import {

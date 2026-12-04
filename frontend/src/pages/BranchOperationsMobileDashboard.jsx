@@ -1,24 +1,9 @@
 import DashboardTrend from '../components/ui/DashboardTrend';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+
 import PageLoader from '../components/PageLoader';
-import { 
-  Users, 
-  TrendingUp, 
-  CheckCircle2, 
-  Clock,
-  Briefcase, 
-  Building2, 
-  ChevronDown,
-  Calendar,
-  Layers,
-  Award,
-  Phone,
-  ChevronRight,
-  UserCheck,
-  FileText
-} from 'lucide-react';
+import { Users, TrendingUp, CheckCircle2, Clock, Building2, ChevronDown, Calendar, Layers, Award, Phone, ChevronRight, UserCheck } from 'lucide-react';
 import {
   BarChart,
   Bar,

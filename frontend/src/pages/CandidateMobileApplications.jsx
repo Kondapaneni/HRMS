@@ -1,6 +1,6 @@
 import { downloadOfferLetter } from '../utils/offerLetterFiles';
 import { downloadResume } from '../utils/resumeFiles';
-import React from 'react';
+
 import { 
   FileText, 
   ChevronRight, 

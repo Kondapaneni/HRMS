@@ -1,29 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
-import {
-  HelpCircle, 
-  Plus, 
-  Edit2, 
-  Trash2, 
-  RefreshCw, 
-  X, 
-  Building2, 
-  CheckCircle2, 
-  CheckSquare, 
-  Disc,
-  Search,
-  Sparkles,
-  Loader2
-} from 'lucide-react';
+import { HelpCircle, Plus, Edit2, Trash2, RefreshCw, X, Building2, CheckCircle2, CheckSquare, Disc, Sparkles, Loader2 } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
 import ListPagination from '../components/ui/ListPagination';
 import StatCard from '../components/ui/StatCard';
-import StatusBadge from '../components/ui/StatusBadge';
+import '../components/ui/StatusBadge';
 import Button from '../components/ui/Button';
 
 const DEPARTMENTS = [

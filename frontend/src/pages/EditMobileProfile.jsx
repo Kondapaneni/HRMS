@@ -1,22 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
-import { 
-  ArrowLeft, 
-  Loader2, 
-  Save, 
-  User, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Heart, 
-  HeartHandshake, 
-  Globe, 
-  CalendarDays, 
-  Shield,
-  ChevronLeft,
-  ChevronDown
-} from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Loader2, Save, ChevronLeft, ChevronDown } from 'lucide-react';
+
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';

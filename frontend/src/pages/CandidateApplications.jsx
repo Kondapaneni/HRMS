@@ -2,16 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
 import ListPagination from '../components/ui/ListPagination';
-import { 
-  FileText, 
-  ChevronRight, 
-  X, 
-  Clock, 
-  Calendar, 
-  ArrowRight,
-  TrendingUp,
-  Folder
-} from 'lucide-react';
+import { FileText, ChevronRight, X, Clock, Calendar, ArrowRight, Folder } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import { downloadOfferLetter } from '../utils/offerLetterFiles';
