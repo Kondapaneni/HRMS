@@ -18,7 +18,7 @@ on:
       - 'frontend/tests/mobile-chatbot-*'
       - '.github/workflows/mobile-chatbot-header.yml'
   push:
-    branches: ['fix/mobile-chatbot-header', 'fix/rotation-page', 'fix/pwa-rotation-touch']
+    branches: ['fix/mobile-chatbot-header', 'fix/rotation-page', 'fix/pwa-rotation-touch', 'fix/pwa-original-logo']
 permissions:
   contents: read
 jobs:

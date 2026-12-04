@@ -165,6 +165,72 @@ async function checkStandalone(page,enabled) {
   assert.equal(state.oldOverlay,false);
   await checkZoomPolicy(page,enabled);
 }
+async function checkViewportBounds(page) {
+  await page.waitForFunction(()=>{
+    const root=document.getElementById('root'),shell=document.querySelector('[data-app-shell]'),vv=window.visualViewport;
+    if(!root||!shell||!vv)return false;
+    const r=root.getBoundingClientRect(),s=shell.getBoundingClientRect(),h=shell.querySelector('header').getBoundingClientRect();
+    const nav=shell.querySelector('[data-mobile-nav]');
+    const n=nav?.getBoundingClientRect();
+    const safeTop=parseFloat(getComputedStyle(shell).paddingTop)||0;
+    const safeBottom=parseFloat(getComputedStyle(shell).paddingBottom)||0;
+    const visibleTop=vv.pageTop-window.scrollY;
+    return Math.abs(r.height-Math.floor(vv.height))<=2
+      && Math.abs(r.top-visibleTop)<=2
+      && Math.abs(s.height-r.height)<=2
+      && h.top>=r.top+safeTop-1
+      && (!n||n.height===0||Math.abs(n.bottom-(r.bottom-safeBottom))<=2);
+  },null,{timeout:5000});
+}
+async function standaloneViewportGeometry(engine,browser){
+  const s=await setup(browser,'employee',[390,844],'no-preference',true,true);
+  const {page}=s;
+  try {
+    await page.goto(BASE+'/employee/profile',{waitUntil:'domcontentloaded'});
+    await checkHeader(page,true);
+    await checkViewportBounds(page);
+    await page.evaluate(()=>{
+      const root=document.documentElement;
+      root.style.setProperty('--pwa-safe-top','47px');
+      root.style.setProperty('--pwa-safe-bottom','34px');
+    });
+    await checkViewportBounds(page);
+    await page.setViewportSize({width:844,height:390});
+    await page.locator('.rotate-device-page').waitFor({state:'visible'});
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('.rotate-device-page').waitFor({state:'detached'});
+    // Simulate delayed native visual viewport geometry: the layout viewport
+    // is portrait, but its visible origin/height arrive in a later event.
+    await page.evaluate(()=>{
+      const vv=window.visualViewport;
+      Object.defineProperty(vv,'height',{configurable:true,get:()=>720});
+      Object.defineProperty(vv,'pageTop',{configurable:true,get:()=>48});
+      vv.dispatchEvent(new Event('resize'));
+      vv.dispatchEvent(new Event('scroll'));
+    });
+    await checkViewportBounds(page);
+    await page.evaluate(()=>{
+      delete window.visualViewport.height;
+      delete window.visualViewport.pageTop;
+      window.visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await checkViewportBounds(page);
+    await checkHeader(page,true);
+    await tap(page.locator('[data-mobile-nav]').getByRole('link',{name:'Pay',exact:true}));
+    await page.waitForURL('**/employee/payroll');
+    await checkViewportBounds(page);
+    await tap(page.locator('[data-mobile-nav]').getByRole('link',{name:'Profile',exact:true}));
+    await page.waitForURL('**/employee/profile');
+    await tap(launcher(page));
+    await checkPanel(page,true);
+    assert.deepEqual(s.errors,[]);
+    report(engine,'employee-pwa','390x844 / 844x390','safe-area header and bottom dock; late viewport height and origin; restored geometry and real taps','passed');
+  }catch(e){
+    await page.screenshot({path:out+'/'+engine+'-pwa-geometry.png'}).catch(()=>{});
+    report(engine,'employee-pwa','390x844','standalone viewport geometry','failed',e);
+  }finally{await s.context.close();}
+}
+
 async function standaloneLifecycle(engine,browser,size) {
   const s=await setup(browser,'employee',size,'no-preference',true,true);
   const {page}=s;
@@ -188,6 +254,7 @@ async function standaloneLifecycle(engine,browser,size) {
       await page.setViewportSize(dimensions(size));
       await warning.waitFor({state:'detached'});
       await checkStandalone(page,true);
+      await checkViewportBounds(page);
       await page.evaluate(()=>{
         window.dispatchEvent(new Event('pageshow'));
         document.dispatchEvent(new Event('visibilitychange'));
@@ -381,6 +448,7 @@ for(const [engine,browserType] of [['chromium',chromium],['webkit',webkit]]){
     await rotationPage(engine,browser);
     await adminRestriction(engine,browser);
     await standaloneAuthZoom(engine,browser);
+    await standaloneViewportGeometry(engine,browser);
     for(const size of [[320,568],[360,800],[390,844],[430,932],[768,1024],[1024,1366]]) await standaloneLifecycle(engine,browser,size);
   }finally{await browser.close();}
 }
