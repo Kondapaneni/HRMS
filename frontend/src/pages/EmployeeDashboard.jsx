@@ -1,5 +1,5 @@
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useAuth } from '../contexts/AuthContext';
 import { 

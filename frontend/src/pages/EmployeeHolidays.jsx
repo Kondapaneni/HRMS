@@ -1,18 +1,7 @@
 import PrivateImage from '../components/PrivateImage';
-import React, { useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import PageLoader from '../components/PageLoader';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  Calendar as CalendarIcon, 
-  Loader2, 
-  CalendarDays,
-  Palmtree,
-  Sparkles,
-  Clock,
-  Building,
-  CheckCircle2
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Loader2, CalendarDays, Palmtree, Sparkles, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, getDay, getDate } from 'date-fns';
 import toast from 'react-hot-toast';

@@ -1,35 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import PageLoader from '../components/PageLoader';
-import { 
-  Plus, 
-  Upload, 
-  FileText, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  ChevronLeft, 
-  ChevronDown,
-  Receipt,
-  X,
-  Sparkles,
-  AlertCircle, 
-  ExternalLink, 
-  Save,
-  Send, 
-  Loader2,
-  Car,
-  Utensils,
-  Laptop,
-  Package,
-  Trash2
-} from 'lucide-react';
+import { Plus, Upload, FileText, CheckCircle2, XCircle, Clock, ChevronLeft, ChevronDown, Receipt, X, AlertCircle, ExternalLink, Save, Loader2, Car, Utensils, Laptop, Package, Trash2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { downloadExpenseReceipt, fetchExpenseReceipt } from '../services/privateMedia';
+import { fetchExpenseReceipt } from '../services/privateMedia';
 
 const CATEGORY_OPTIONS = ['Travel', 'Meals', 'Supplies', 'Software', 'Hardware', 'Other'];
 

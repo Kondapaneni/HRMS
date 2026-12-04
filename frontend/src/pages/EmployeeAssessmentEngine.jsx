@@ -1,12 +1,8 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  Clock, ChevronLeft, ChevronRight, Send, AlertTriangle,
-  Circle, CheckCircle2, Save, ShieldAlert, Loader2, ArrowLeft,
-  Lock, BookOpen, ShieldCheck, Monitor
-} from 'lucide-react';
+import { Clock, ChevronLeft, ChevronRight, Send, AlertTriangle, CheckCircle2, Save, ShieldAlert, Loader2, ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
 import { motion, AnimatePresence } from 'framer-motion';
 

@@ -1,25 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
-import { 
-  Plus, 
-  Loader2, 
-  Upload, 
-  FileText, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  Eye, 
-  Trash2,
-  IndianRupee,
-  Receipt,
-  X,
-  Sparkles
-} from 'lucide-react';
+import { Plus, Loader2, Upload, CheckCircle2, XCircle, Clock, Eye, Trash2, IndianRupee, Receipt, X } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
-import { downloadExpenseReceipt, fetchExpenseReceipt } from '../services/privateMedia';
+import { downloadExpenseReceipt } from '../services/privateMedia';
 import EmployeeMobileExpenses from './EmployeeMobileExpenses';
 import Button from '../components/ui/Button';
 
