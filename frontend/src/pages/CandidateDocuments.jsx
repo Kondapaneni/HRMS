@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import SearchBar from '../components/ui/SearchBar';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -131,7 +131,7 @@ const CandidateDocuments = () => {
     : profile?.email || 'Candidate';
 
   // Filtered documents for the checklist table
-  const filteredDocTypes = useMemo(() => {
+  const filteredDocTypes = (() => {
     return documentTypes.filter(doc => {
       const currentDoc = getDoc(doc.id);
       
@@ -152,7 +152,7 @@ const CandidateDocuments = () => {
 
       return true;
     });
-  }, [activeCategoryFilter, searchQuery, documents]);
+  })();
 
   if (isLoading && documents.length === 0) {
     return <PageLoader message="Loading Verification Records..." />;

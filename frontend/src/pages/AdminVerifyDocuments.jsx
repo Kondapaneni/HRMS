@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, CheckCircle2, Eye, FileText, AlertCircle, Send, ArrowLeft, Clock, Lock, Check } from 'lucide-react';
@@ -271,7 +271,7 @@ const AdminVerifyDocuments = () => {
     Array.isArray(application?.application_timeline) &&
     application.application_timeline.some((t) => t.status_change === 'Documents Verified');
 
-  const filteredDocs = useMemo(() => {
+  const filteredDocs = (() => {
     return documentTypes.filter((doc) => {
       const current = getDoc(doc.id);
       if (filterTab === 'Required') return doc.isRequired;
@@ -279,7 +279,7 @@ const AdminVerifyDocuments = () => {
       if (filterTab === 'Pending') return current && current.status !== 'verified' && current.status !== 'rejected';
       return true;
     });
-  }, [filterTab, documents]);
+  })();
 
   if (isAppLoading || isDocsLoading) return <PageLoader message="Loading documents..." />;
 

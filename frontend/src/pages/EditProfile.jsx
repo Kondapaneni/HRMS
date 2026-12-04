@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Loader2, Save, AlertCircle, User, Shield, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -40,8 +40,9 @@ const EditProfile = () => {
 
   const profileData = responseData?.profile;
 
-  useEffect(() => {
-    if (profileData) {
+  const [previousProfile, setPreviousProfile] = useState(null);
+  if (profileData && previousProfile !== profileData) {
+    setPreviousProfile(profileData);
       setFormData({
         firstName: profileData.firstName || '',
         lastName: profileData.lastName || '',
@@ -57,8 +58,7 @@ const EditProfile = () => {
         emergencyPhone: profileData.emergencyPhone || '',
         themePreference: profileData.themePreference || 'system'
       });
-    }
-  }, [profileData]);
+  }
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data) => {

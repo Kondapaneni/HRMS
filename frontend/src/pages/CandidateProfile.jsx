@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -54,8 +54,9 @@ const CandidateProfile = () => {
     staleTime: 5 * 60 * 1000
   });
 
-  useEffect(() => {
-    if (profileData) {
+  const [previousProfile, setPreviousProfile] = useState(null);
+  if (profileData && previousProfile !== profileData) {
+    setPreviousProfile(profileData);
       setFormData(prev => ({
         ...prev,
         phone: profileData.phone || '',
@@ -65,8 +66,7 @@ const CandidateProfile = () => {
         resumes: Array.isArray(profileData.resume_url) ? profileData.resume_url : [],
         avatarUrl: profileData.avatar_url || prev.avatarUrl
       }));
-    }
-  }, [profileData]);
+  }
 
   const saveMutation = useMutation({
     mutationFn: async (updatedData) => {

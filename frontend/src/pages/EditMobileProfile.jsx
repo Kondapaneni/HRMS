@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Loader2, Save, ChevronLeft, ChevronDown } from 'lucide-react';
 
@@ -52,8 +52,9 @@ const EditMobileProfile = () => {
 
   const profileData = responseData?.profile;
 
-  useEffect(() => {
-    if (profileData) {
+  const [previousProfile, setPreviousProfile] = useState(null);
+  if (profileData && previousProfile !== profileData) {
+    setPreviousProfile(profileData);
       setFormData({
         firstName: profileData.firstName || '',
         lastName: profileData.lastName || '',
@@ -69,8 +70,7 @@ const EditMobileProfile = () => {
         emergencyPhone: profileData.emergencyPhone || '',
         themePreference: profileData.themePreference || 'system'
       });
-    }
-  }, [profileData]);
+  }
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data) => {

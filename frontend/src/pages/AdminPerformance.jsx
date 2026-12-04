@@ -113,11 +113,9 @@ const AdminPerformance = () => {
     staleTime: 30 * 1000,
   });
 
-  useEffect(() => {
-    if ((!selectedEmpId || !employees.some((e) => e.id === selectedEmpId)) && employees.length > 0) {
-      setSelectedEmpId(employees[0].id);
-    }
-  }, [employees, selectedEmpId]);
+  if (employees.length > 0 && (!selectedEmpId || !employees.some(e => e.id === selectedEmpId))) {
+    setSelectedEmpId(employees[0].id);
+  }
 
   const { data: perfData, isLoading: isLoadingPerf } = useQuery({
     queryKey: ['admin', 'performance', selectedEmpId],

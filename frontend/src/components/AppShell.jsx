@@ -50,10 +50,12 @@ export const AppShell = ({
 
   const scrollContainerRef = useRef(null);
 
-  // Close mobile menu on route change
-  useEffect(() => {
+  // Reset the drawer before rendering a different route.
+  const [menuPath, setMenuPath] = useState(location.pathname);
+  if (menuPath !== location.pathname) {
+    setMenuPath(location.pathname);
     setIsMobileMenuOpen(false);
-  }, [location.pathname]);
+  }
 
   // Listen for custom hide event
   useEffect(() => {
