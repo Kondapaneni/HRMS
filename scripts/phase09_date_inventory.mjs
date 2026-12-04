@@ -14,5 +14,13 @@ function walk(dir) {
   }
 }
 walk(root);
+const forbidden = records.filter(r=>/Date\.prototype\./.test(r.code));
+const directDateFormats = records.filter(r=>r.file!=='frontend/src/utils/calendarDates.js' && /\.toLocale(?:Date|Time)String\s*\(|(?:new Date\([^\n]*?\)|\b(?:date|calendarDate|today|currentTime))\.toLocaleString\s*\(/.test(r.code));
+
 writeFileSync(process.argv[2],JSON.stringify(records,null,2)+'\n');
 console.log(JSON.stringify({phase09DateInventory:records.length,files:new Set(records.map(x=>x.file)).size}));
+
+if(forbidden.length || directDateFormats.length){
+  console.error(JSON.stringify({phase09DateViolations:[...forbidden,...directDateFormats]},null,2));
+  process.exitCode=1;
+}

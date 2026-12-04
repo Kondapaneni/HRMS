@@ -26,6 +26,8 @@ jobs:
         run: |
           TZ=America/Los_Angeles node --test tests/calendar-dates.test.mjs
           TZ=Pacific/Auckland node --test tests/calendar-dates.test.mjs
+          TZ=Asia/Kolkata node --test tests/calendar-dates.test.mjs
+          TZ=UTC node --test tests/calendar-dates.test.mjs
       - name: Inventory remaining date formatting callsites
         working-directory: .
         run: node scripts/phase09_date_inventory.mjs frontend/phase09-date-inventory.json

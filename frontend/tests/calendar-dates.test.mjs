@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getBusinessCalendarDate, formatCalendarMonth, formatBusinessDateTime, formatBusinessDate, formatBusinessTime, formatCalendarMonthYear } from '../src/utils/calendarDates.js';
+import { findTodayAttendanceRecord, isEmployeeOnLeaveToday } from '../src/utils/attendanceUtils.js';
+import { getBusinessCalendarDate, formatCalendarMonth, formatBusinessDateTime, formatBusinessDate, formatBusinessTime, formatCalendarMonthYear, businessDateKey, businessMonthKey, calendarDateKey, shiftCalendarDay, shiftCalendarMonth, localCalendarDate, formatCalendarDate, formatWallClockTime, businessClockKey, parseAttendanceTimestamp } from '../src/utils/calendarDates.js';
 
 test('business date rolls at midnight IST, not local browser midnight', () => {
   assert.deepEqual(getBusinessCalendarDate(new Date('2026-12-31T18:29:59Z')), { year: 2026, month: 12, day: 31 });
@@ -28,4 +29,52 @@ test('payroll calendar labels do not move to the preceding month in other timezo
   assert.equal(formatCalendarMonthYear(1, 2027, 'en-US'), 'January 2027');
   assert.equal(formatCalendarMonthYear('12', '2026', 'en-US', 'short'), 'Dec 2026');
   assert.equal(formatCalendarMonthYear(13, 2026, 'en-US'), '');
+});
+
+test('IST day and month keys roll at the same instant regardless of device timezone', () => {
+  const before = new Date('2026-12-31T18:29:59Z');
+  const after = new Date('2026-12-31T18:30:00Z');
+  assert.equal(businessDateKey(before), '2026-12-31');
+  assert.equal(businessDateKey(after), '2027-01-01');
+  assert.equal(businessMonthKey(after), '2027-01');
+});
+test('calendar date-only values, leap days and month navigation are independent of device timezone', () => {
+  assert.equal(calendarDateKey('2028-02-29'), '2028-02-29');
+  assert.equal(calendarDateKey('2027-02-29'), '');
+  assert.equal(calendarDateKey('2026-12-31T18:30:00Z'), '2027-01-01');
+  assert.equal(calendarDateKey('2026-12-31T18:30:00'), '');
+  assert.equal(shiftCalendarDay('2028-02-28', 1), '2028-02-29');
+  assert.equal(shiftCalendarDay('2028-02-29', 1), '2028-03-01');
+  assert.equal(shiftCalendarDay('2027-01-01', -1), '2026-12-31');
+  assert.equal(shiftCalendarMonth('2026-12', 1), '2027-01');
+  assert.equal(shiftCalendarMonth('2027-03', -1), '2027-02');
+  assert.equal(shiftCalendarMonth('2027-13', 1), '');
+  const local = localCalendarDate('2027-01-01');
+  assert.equal(local.getFullYear(), 2027);
+  assert.equal(local.getMonth(), 0);
+  assert.equal(local.getDate(), 1);
+  assert.equal(formatCalendarDate('2027-01-01', 'en-GB', {weekday:'long'}), 'Friday');
+});
+test('legacy IST attendance timestamps and explicit offsets represent the same instant', () => {
+  const legacy = parseAttendanceTimestamp('2027-01-01 00:15:00');
+  assert.equal(legacy.toISOString(), '2026-12-31T18:45:00.000Z');
+  assert.equal(parseAttendanceTimestamp('2026-12-31T18:45:00Z').getTime(), legacy.getTime());
+  assert.equal(parseAttendanceTimestamp('2027-01-01T00:15:00+05:30').getTime(), legacy.getTime());
+  assert.equal(businessClockKey(legacy), '00:15');
+  assert.equal(businessClockKey(parseAttendanceTimestamp('2027-01-01 09:30:00')), '09:30');
+  assert.equal(formatWallClockTime('09:30:00','en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}), '09:30');
+  assert.equal(formatWallClockTime('24:30','en-GB'), '—');
+  assert.equal(Number.isNaN(parseAttendanceTimestamp('invalid').getTime()), true);
+  const end = parseAttendanceTimestamp('2027-01-01 17:30:00');
+  assert.equal((end-parseAttendanceTimestamp('2027-01-01 09:30:00'))/3600000,8);
+});
+test('attendance record and approved leave use business day rather than UTC/browser day', () => {
+  const now = new Date('2026-12-31T18:30:00Z');
+  const previous = {date:'2026-12-31',status:'present'};
+  const current = {date:'2027-01-01',status:'paid leave'};
+  assert.equal(findTodayAttendanceRecord([previous,current],now),current);
+  assert.equal(findTodayAttendanceRecord([previous],now),undefined);
+  assert.equal(isEmployeeOnLeaveToday([{status:'approved',startDate:'2027-01-01',endDate:'2027-01-02'}],null,businessDateKey(now)),true);
+  assert.equal(isEmployeeOnLeaveToday([{status:'pending',startDate:'2027-01-01',endDate:'2027-01-02'}],null,businessDateKey(now)),false);
+  assert.equal(isEmployeeOnLeaveToday([],current,businessDateKey(now)),true);
 });
