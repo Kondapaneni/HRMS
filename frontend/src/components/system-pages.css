@@ -1,0 +1,55 @@
+/* System notice styles scoped to Figma system pages. Reuse the existing
+   responsive authentication grid and its exact source illustration. */
+.system-notice {
+  --system-gap: 16px; --system-title-size: 30px; --system-brand-size: 22px;
+  --system-code-size: 64px; --system-body-size: 15px; --system-action-height: 48px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--system-gap);
+  width: 100%; min-width: 0; color: #131315; font-family: Inter, sans-serif;
+  overflow-wrap: anywhere; text-align: left;
+}
+.system-notice p, .system-notice h1 { margin: 0; }
+.system-brand { font-size: var(--system-brand-size); font-weight: 700; color: #2f6b38; line-height: 1.2; }
+.system-code { font-size: var(--system-code-size); font-weight: 700; color: #2f6b38; line-height: 1.12; }
+.system-status-label { background: #f3f9f1; color: #2f6b38; padding: 6px 10px; font-size: 11px; line-height: 1.15; font-weight: 600; border-radius: 8px; }
+.system-message { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.system-notice .system-message h1 { font-size: var(--system-title-size); line-height: 1.2; font-weight: 700; letter-spacing: 0; }
+.system-message p { font-size: var(--system-body-size); color: #5d655f; line-height: 1.25; }
+.system-action { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--system-action-height); border: 0; border-radius: 12px; padding: 10px 12px; background: #000; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; }
+.system-action:hover { background: #242424; }
+.system-action:focus-visible { outline: 2px solid #2f6b38; outline-offset: 2px; }
+.system-action:disabled { opacity: .6; cursor: default; }
+.system-hint { color: #5d655f; font-size: 12px; font-weight: 500; line-height: 1.3; }
+.system-hint--green { color: #2f6b38; }
+.system-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; min-height: 0; background: #eceeea; }
+.system-overlay > .auth-screen { flex: 1 1 auto; }
+.system-carousel-title { display: none; }
+@media (max-width: 599px) and (orientation: portrait) {
+  .auth-screen--system .system-carousel-title { display: block; font-size: 14px; font-weight: 700; line-height: 1.2; text-align: center; margin: 0; }
+  .auth-screen--system .auth-card { gap: 24px; }
+  .auth-screen--system .auth-brand-panel { gap: 0; }
+  .auth-screen--system .auth-illustration-stage { height: calc(var(--auth-stage-height) - 5px); }
+}
+@media (min-width: 414px) and (max-width: 599px) and (orientation: portrait) {
+  .auth-screen--system .auth-card { gap: 24px; }
+}
+@media (max-width: 350px) and (orientation: portrait), (max-height: 660px) and (max-width: 599px) and (orientation: portrait), (max-width: 559px) and (orientation: landscape) {
+  .system-notice { --system-gap: 10px; --system-title-size: 23px; --system-brand-size: 19px; --system-code-size: 48px; --system-body-size: 14px; --system-action-height: 44px; }
+  .auth-screen--system .auth-card { gap: 12px; }
+  .auth-screen--system .auth-brand-panel .system-carousel-title { display: none; }
+}
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 559px) {
+  .system-notice { --system-gap: 10px; --system-title-size: 23px; --system-brand-size: 19px; --system-code-size: 48px; --system-body-size: 14px; --system-action-height: 44px; }
+}
+@media (min-width: 600px) and (orientation: portrait) {
+  .auth-screen--system .auth-card { gap: 26px; padding-bottom: 24px; }
+}
+@media (min-width: 900px) and (orientation: portrait) {
+  .auth-screen--system .auth-card { gap: 32px; padding-bottom: 24px; }
+}
+.system-maintenance-overlay { position: fixed; inset: 0; z-index: 100; background: rgb(36 45 36 / 48%); padding: 12px; display: flex; flex-direction: column; overflow: auto; }
+.system-maintenance-dialog { margin: auto; flex: none; box-sizing: border-box; width: min(100%, 464px); background: #fff; border: 1px solid #d5dad5; border-radius: 24px; padding: 28px 24px; display: flex; justify-content: center; color-scheme: light; }
+.system-maintenance-dialog .system-notice { max-width: 384px; align-items: center; text-align: center; }
+@media (max-width: 599px) { .system-maintenance-overlay { padding: 16px; } .system-maintenance-dialog { padding-inline: 8px; } .system-maintenance-dialog .system-notice { max-width: 328px; } }
+@media (max-width: 350px) { .system-maintenance-dialog .system-notice { max-width: 272px; } }
+@media (orientation: landscape) and (max-height: 559px) { .system-maintenance-dialog { padding-block: 16px; } }
+.system-inline-error { padding: 24px 16px; width: min(100%, 420px); margin: auto; }
