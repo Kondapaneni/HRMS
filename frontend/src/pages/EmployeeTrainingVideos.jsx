@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -265,7 +266,7 @@ const EmployeeTrainingVideos = () => {
                         </h2>
                         <p className="text-xs text-[var(--muted)] flex items-center gap-1.5 pt-0.5">
                           <Clock className="w-3.5 h-3.5 text-[var(--muted)]" />
-                          Uploaded on {new Date(activeVideo.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
+                          Uploaded on {formatBusinessDate(new Date(activeVideo.created_at),undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
                         </p>
                       </div>
                     </div>
@@ -554,7 +555,7 @@ const EmployeeTrainingVideos = () => {
                           {video.title}
                         </h3>
                         <p className="text-xs text-[var(--muted)] mt-1">
-                          Added {new Date(video.created_at).toLocaleDateString()}
+                          Added {formatBusinessDate(new Date(video.created_at))}
                         </p>
                       </div>
 

@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
@@ -152,7 +153,7 @@ const AdminEmployeeView = () => {
 
   const formatDate = (val) => {
     if (!val) return 'Not set';
-    return new Date(val).toLocaleDateString('en-US', {
+    return formatBusinessDate(new Date(val),'en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'

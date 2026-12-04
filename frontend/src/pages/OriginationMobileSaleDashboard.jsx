@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import DashboardTrend from '../components/ui/DashboardTrend';
 import { useState, useEffect } from 'react';
 import { 
@@ -128,7 +129,7 @@ const OriginationMobileSaleDashboard = ({ dashboardData, isDashboardLoading }) =
             </button>
           </div>
           <p className="text-xs font-medium text-[var(--muted)] mt-1">
-            {currentTime.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} &bull; Performance &amp; Leads
+            {formatBusinessDate(currentTime,undefined, { weekday: 'short', month: 'short', day: 'numeric' })} &bull; Performance &amp; Leads
           </p>
         </div>
       </section>
