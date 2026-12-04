@@ -106,12 +106,14 @@ const BranchOperationsLoansApplicationsList = () => {
 
   // Debounce search input (300ms)
   useEffect(() => {
+    // An unchanged search must never reset a page (including on initial mount).
+    if (searchTerm === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   const {data:response,isLoading,isFetching,error,refetch}=useQuery({
     queryKey:['branchOperations','applications','list',page,limit,debouncedSearch,statusFilter,loanTypeFilter,sortBy],

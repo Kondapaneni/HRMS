@@ -24,9 +24,11 @@ const BranchOperationsLeads = () => {
 
   // Debounce search
   useEffect(() => {
+    // An unchanged search must never reset a page (including on initial mount).
+    if (searchTerm === debouncedSearch) return;
     const timer = setTimeout(() => {setDebouncedSearch(searchTerm);setPage(1);}, 250);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['branchOperationsLeads', selectedEmployee, selectedPipeline, selectedStatusFilter, debouncedSearch,page],
