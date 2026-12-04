@@ -1,0 +1,69 @@
+name: Isolated Phase 09 PHP remediation preparation
+on:
+  push:
+    branches: ['quality-prep/phase09-99b8a9b']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase09-backend-quality
+          run-id: 47357090383
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/reviewed-style
+      - name: Apply exact reviewed patch to pinned parent
+        run: |
+          set -euo pipefail
+          patch="$RUNNER_TEMP/reviewed-style/style-suggestions.patch"
+          echo "9d953379fc370cce8e08593627cef9d0b673a51f4a5b98deb014b0180618a74a  $patch" | sha256sum --check
+          git checkout --detach 99b8a9b12e413ad8c9b69a22e99cb44040bba7ee
+          git apply --check "$patch"
+          git apply "$patch"
+          test "$(git diff --name-only | wc -l)" -eq 68
+          git diff --name-only | grep -Ev '^backend/(public|src|bin)/.*\.php$' && exit 1 || true
+          git diff --check
+          git diff --stat
+          find backend/src backend/public backend/bin -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Install locked PHP dependencies and quality tools
+        run: |
+          set -euo pipefail
+          composer --working-dir=backend install --no-dev --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+          mkdir -p "$RUNNER_TEMP/phase09-php-tools"
+          printf '%s\n' '{"name":"karyahr/ci-tools","type":"project","require":{"phpstan/phpstan":"2.1.32","squizlabs/php_codesniffer":"3.13.6"}}' > "$RUNNER_TEMP/phase09-php-tools/composer.json"
+          composer --working-dir="$RUNNER_TEMP/phase09-php-tools" install --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+      - name: Verify mechanical candidate and record residual findings
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          reports="$RUNNER_TEMP/phase09-prep-results"
+          mkdir -p "$reports"
+          tools="$RUNNER_TEMP/phase09-php-tools/vendor/bin"
+          "$tools/phpstan" analyse --configuration=phpstan.neon --autoload-file="$PWD/vendor/autoload.php" --error-format=json --no-progress --memory-limit=1G > "$reports/phpstan.json"
+          set +e
+          "$tools/phpcs" --standard=phpcs.xml.dist --report=json --report-file="$reports/phpcs.json"
+          result=$?
+          set -e
+          echo "Residual PHPCS exit: $result"
+          php "$GITHUB_WORKSPACE/scripts/phase09_backend_report.php" "$reports"
+      - name: Publish mechanical candidate for review only
+        run: |
+          set -euo pipefail
+          git diff --check
+          git add backend/public backend/src backend/bin
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Apply reviewed Phase 09 PHP formatting patch"
+          git push origin HEAD:refs/heads/quality-prep/phase09-99b8a9b-candidate
+          echo "Candidate SHA: $(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase09-preparation-evidence
+          path: ${{ runner.temp }}/phase09-prep-results/
+          if-no-files-found: warn
