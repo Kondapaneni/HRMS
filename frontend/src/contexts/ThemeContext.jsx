@@ -37,18 +37,16 @@ export const ThemeProvider = ({ children }) => {
 
   const [systemTheme, setSystemTheme] = useState(getSystemTheme);
 
-  // Sync preference from DB profile if available
-  useEffect(() => {
-    if (profile?.themePreference && ['light', 'dark', 'system'].includes(profile.themePreference)) {
-      setThemePreferenceState((prev) => {
-        if (prev !== profile.themePreference) {
-          localStorage.setItem('themePreference', profile.themePreference);
-          return profile.themePreference;
-        }
-        return prev;
-      });
+  // Sync a changed server preference before rendering; the existing root effect
+  // persists the effective preference outside render.
+  const remotePreference = profile?.themePreference;
+  const [previousRemotePreference, setPreviousRemotePreference] = useState(undefined);
+  if (remotePreference !== previousRemotePreference) {
+    setPreviousRemotePreference(remotePreference);
+    if (['light', 'dark', 'system'].includes(remotePreference)) {
+      setThemePreferenceState(remotePreference);
     }
-  }, [profile?.themePreference]);
+  }
 
   // Listen to OS system color-scheme changes
   useEffect(() => {
