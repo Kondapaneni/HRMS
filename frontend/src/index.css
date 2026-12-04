@@ -728,9 +728,24 @@ html[data-standalone-pwa] body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+html[data-standalone-pwa] {
+  --pwa-safe-top: env(safe-area-inset-top, 0px);
+  --pwa-safe-right: env(safe-area-inset-right, 0px);
+  --pwa-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --pwa-safe-left: env(safe-area-inset-left, 0px);
+}
+html[data-standalone-pwa] body {
+  display: flow-root;
+}
 html[data-standalone-pwa] #root {
-  height: 100dvh;
+  height: var(--pwa-visible-height, 100dvh);
+  margin-block-start: var(--pwa-visible-top, 0px);
   min-height: 0;
+}
+html[data-standalone-pwa] .rotate-device-page,
+html[data-standalone-pwa] .auth-screen {
+  height: 100%;
+  max-height: 100%;
 }
 html[data-standalone-pwa] .orientation-page-gate,
 html[data-standalone-pwa] .orientation-workspace:not([hidden]) {
@@ -740,7 +755,9 @@ html[data-standalone-pwa] .orientation-workspace:not([hidden]) {
   min-height: 0;
 }
 html[data-standalone-pwa] [data-app-shell] {
+  box-sizing: border-box;
   height: 100%;
+  padding: var(--pwa-safe-top) var(--pwa-safe-right) var(--pwa-safe-bottom) var(--pwa-safe-left);
 }
 html[data-standalone-pwa] [data-app-shell] > main {
   height: 100%;
@@ -752,6 +769,11 @@ html[data-standalone-pwa] [data-app-shell] > main {
     flex: 0 0 auto;
     pointer-events: auto;
     z-index: auto;
+    /* The shell already reserves the system inset. Do not count it twice. */
+    padding-bottom: max(0px, calc(12px - var(--pwa-safe-bottom))) !important;
+  }
+  html[data-standalone-pwa] .employee-chat-panel {
+    margin-bottom: 12px;
   }
   html[data-standalone-pwa] [data-app-shell] #main-scroll-container {
     min-height: 0;
