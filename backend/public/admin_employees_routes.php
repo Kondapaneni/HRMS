@@ -13,8 +13,8 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
     
     $params = $request->getQueryParams();
     $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
     $limit = max(1,min(1000,$limit));
+    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? min(intdiv(PHP_INT_MAX,$limit),max(0,(int)$params['page']-1)) * $limit : 0);
     if ($offset < 0) $offset = 0;
     $search = $params['search'] ?? '';
 
@@ -40,7 +40,7 @@ $app->get('/api/admin/employees', function (Request $request, Response $response
             $queryParams=array_merge($queryParams,$ids);
         }
     }
-    $sql = 'SELECT e.id, e."userId", e."employeeId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch, e."joinDate", ' . $salaryColumn . ', e.status, e.avatar, e."managerId", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id' . $whereClause . ' ORDER BY e."firstName" ASC LIMIT ? OFFSET ?';
+    $sql = 'SELECT e.id, e."userId", e."employeeId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch, e."joinDate", ' . $salaryColumn . ', e.status, e.avatar, e."managerId", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id' . $whereClause . ' ORDER BY e."firstName" ASC, e."lastName" ASC, e.id ASC LIMIT ? OFFSET ?';
 
     try {
         $stmt = $conn->prepare($sql);

@@ -50,14 +50,10 @@ const EmployeeLayout = () => {
 
   // Check training videos
   const { data: employeeTrainingVideos = [] } = useQuery({
-    queryKey: ['employeeTrainingVideosList'],
+    queryKey: ['employee', 'trainingVideos'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/employee/training/videos');
-        return res.data || [];
-      } catch (e) {
-        return [];
-      }
+      const res = await api.get('/employee/training/videos');
+      return res.data || [];
     },
     staleTime: 60000,
   });

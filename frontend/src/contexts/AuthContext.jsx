@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
 import { SERVICE_MESSAGE, validateAuthResponse } from '../api/authResponse';
 import SplashScreen from '../components/SplashScreen';
+import { warmAuthenticatedRoute } from '../api/routeModules';
 
 const AuthContext = createContext({});
 
@@ -29,6 +30,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await api.get('/me');
       const profileData = validateAuthResponse('/me', response.data);
+      void warmAuthenticatedRoute(profileData, window.location.pathname);
       setProfile(profileData);
       setUser({ email: profileData.email, id: profileData.id });
       return true;

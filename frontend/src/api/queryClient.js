@@ -16,5 +16,6 @@ export function createQueryClient() {
   // Opt in only reviewed query families; retain immediate remount fetching for
   // all other workflows until their mutation/invalidation contracts are audited.
   queryClient.setQueryDefaults(['employee', 'profile'], { staleTime: 60_000, refetchOnMount: true, refetchOnWindowFocus: 'always' })
+  queryClient.setQueryDefaults(['employee', 'trainingVideos'], { staleTime: 60_000, refetchOnMount: true, refetchOnWindowFocus: 'always' })
   return queryClient
 }
