@@ -25,6 +25,7 @@ require __DIR__.'/../public/admin_assessments_routes.php';
 require __DIR__.'/../public/admin_training_routes.php';
 require __DIR__.'/../public/admin_recruitment_routes.php';
 require __DIR__.'/../public/candidate_recruitment_routes.php';
+require __DIR__.'/../public/origination_loans_leads_routes.php';
 $factory=new ServerRequestFactory();
 $passed=[];
 function check(bool $condition,string $name): void {
@@ -82,6 +83,17 @@ try{
         $tokens[$n]=SessionSecurity::issue($db,$user,30,true);
     }
     $admin=$tokens[0];$candidate=$tokens[1];$other=$tokens[2];
+    $db->exec("INSERT INTO public.loan_leads(name,phone,address,loan_type,status,created_by,created_at)
+      SELECT 'P8 prospect '||g,lpad(g::text,10,'0'),'CI address','Personal Loan',CASE WHEN g%2=0 THEN 'New' ELSE 'Converted' END,md5('p8-list-user-0')::uuid,'2026-01-01' FROM generate_series(1,63) g");
+    $l=checkPages('/api/leads/list','leads',$admin,63);
+    check($l['stats']['All']===63&&$l['stats']['New']===31&&$l['stats']['Converted']===32,'loan lead totals across pages');
+    $l=getRoute('/api/leads/list',['status'=>'Converted','limit'=>25,'offset'=>25],$admin);
+    check($l['total']===32&&count($l['leads'])===7&&$l['stats']['All']===63,'loan lead filter across pages');
+    $l=getRoute('/api/leads/list',['search'=>'P8 prospect 63','limit'=>25],$admin);
+    check($l['total']===1&&$l['leads'][0]['name']==='P8 prospect 63','loan lead search outside first page');
+    $l=getRoute('/api/leads/list',[],$admin);
+    check(count($l['leads'])===63&&!isset($l['total']),'legacy loan member selection contract');
+    getRoute('/api/leads/list',['limit'=>25],$candidate,403);check(true,'candidate cannot access loan leads');
     $q=checkPages('/api/admin/questions','data',$admin,63);
     check($q['stats']===['total'=>63,'single'=>31,'multiple'=>32,'depts'=>2],'question stats reflect all records');
     $filter=getRoute('/api/admin/questions',['department'=>'IT','search'=>'P8 question','limit'=>25],$admin);

@@ -24,8 +24,12 @@ export const getDashboardData = async () => {
  * Fetches all loan leads.
  * @returns {Promise<Object>}
  */
-export const getLeads = async ({ queryKey }) => {
+export const getLeads = async ({ queryKey, signal }) => {
   const search = queryKey[3] || '';
+  if (queryKey[4] === 'page') {
+    const response = await api.get('/leads/list', { params: { search, status: queryKey[5], limit: 25, offset: (queryKey[6] - 1) * 25 }, signal });
+    return response.data;
+  }
   const url = search ? `/leads/list?search=${encodeURIComponent(search)}` : '/leads/list';
   const response = await api.get(url);
   return response.data;
