@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   ArrowLeft, 
@@ -37,12 +37,16 @@ const OriginationMobileLoanLeadDetails = () => {
   const [currentStatus, setCurrentStatus] = useState(lead?.status || 'New');
   const [currentLoanType, setCurrentLoanType] = useState(lead?.loan_type || '');
 
-  useEffect(() => {
-    if (!lead) return;
+  const leadSnapshot = JSON.stringify([lead?.id, lead?.status, lead?.loan_type]);
+  const [previousLeadSnapshot, setPreviousLeadSnapshot] = useState(null);
+  if (leadSnapshot !== previousLeadSnapshot) {
+    setPreviousLeadSnapshot(leadSnapshot);
+    if (lead) {
     setSelectedLoanType(lead.loan_type || 'Personal Loan');
     setCurrentLoanType(lead.loan_type || '');
     setCurrentStatus(lead.status || 'New');
-  }, [lead?.id, lead?.status, lead?.loan_type]);
+    }
+  }
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status, loan_type }) => updateLeadStatus(id, status, loan_type),

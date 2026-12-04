@@ -25,7 +25,7 @@ const EmployeeMobileMap = () => {
   
   const [currentLocation, setCurrentLocation] = useState(null);
   const [address, setAddress] = useState('Locating your position...');
-  const [locationError, setLocationError] = useState('');
+  const [locationError, setLocationError] = useState(() => navigator.geolocation ? '' : 'Geolocation is not supported by your device browser.');
   const [isInsideGeofence, setIsInsideGeofence] = useState(null); // null = checking, true/false
   const [distanceToNearest, setDistanceToNearest] = useState(null);
   const [mapLockoutSeconds, setMapLockoutSeconds] = useState(null);
@@ -81,10 +81,7 @@ const EmployeeMobileMap = () => {
 
   // Get user location
   useEffect(() => {
-    if (!navigator.geolocation) {
-      setLocationError('Geolocation is not supported by your device browser.');
-      return;
-    }
+    if (!navigator.geolocation) return;
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -34,7 +34,11 @@ const ActivitySidebar = ({
   const [selectedAssignees, setSelectedAssignees] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
+  const selectionKey = JSON.stringify(assignableEmployees.map(e => [e.id, Boolean(e.isCurrentUser)]));
+  const selectedDayKey = selectedDate ? new Date(selectedDate).getTime() : null;
+  const [previousInputs, setPreviousInputs] = useState(null);
+  if (previousInputs?.isOpen !== isOpen || previousInputs?.day !== selectedDayKey || previousInputs?.assignees !== selectionKey) {
+    setPreviousInputs({ isOpen, day: selectedDayKey, assignees: selectionKey });
     if (isOpen) {
       const now = new Date();
       const todayStr = format(now, 'yyyy-MM-dd');
@@ -77,7 +81,7 @@ const ActivitySidebar = ({
         setSelectedAssignees([]);
       }
     }
-  }, [isOpen, selectedDate, assignableEmployees]);
+  }
 
   const handleToggleAssignee = (userId) => {
     setSelectedAssignees(prev => {

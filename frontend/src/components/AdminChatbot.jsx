@@ -39,20 +39,15 @@ const AdminChatbot = () => {
 
   const activeSuggestions = dynamicSuggestions.length > 0 ? dynamicSuggestions : INITIAL_SUGGESTIONS;
 
-  // Initialize greeting on first load if empty
-  useEffect(() => {
-    if (messages.length === 0) {
+  // Initialize the greeting when stored history is empty. Persist via the effect below.
+  if (messages.length === 0) {
       const firstName = profile?.firstName || 'Admin';
       const welcomeMsg = {
         role: 'assistant',
         content: `Hi **${firstName}**!\n\nI am your **Admin HR Assistant**. I have full access to all employees' data and can help you with questions like:\n* **Employee Counts** (e.g. "How many employees are active?")\n* **Department Details** (e.g. "Who works in IT?")\n* **Branch Summaries** (e.g. "List employees in Corporate")\n* **Reporting Structure**\n\nAsk me anything about the organization or select one of the suggestions below.`
       };
       setMessages([welcomeMsg]);
-      try {
-        sessionStorage.setItem('hrms_admin_chat_history', JSON.stringify([welcomeMsg]));
-      } catch { /* Best-effort browser storage access. */ }
-    }
-  }, [profile]);
+  }
 
   // Persist messages to sessionStorage
   useEffect(() => {
@@ -73,8 +68,8 @@ const AdminChatbot = () => {
   // Focus input on open
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 250);
-      setUnreadCount(0);
+      const timer = setTimeout(() => inputRef.current?.focus(), 250);
+      return () => clearTimeout(timer);
     }
   }, [isOpen]);
 
@@ -207,7 +202,7 @@ const AdminChatbot = () => {
       {/* 1. Floating Circular Action Button (FAB) */}
       <div className="fixed bottom-[var(--chatbot-bottom)] right-5 md:right-6 z-40 select-none">
         <motion.button
-          onClick={() => setIsOpen(prev => !prev)}
+          onClick={() => { if (!isOpen) setUnreadCount(0); setIsOpen(!isOpen); }}
           whileHover={{ scale: 1.06 }}
           whileTap={{ scale: 0.94 }}
           aria-label={isOpen ? 'Close chat' : 'Open Admin HR Assistant'}

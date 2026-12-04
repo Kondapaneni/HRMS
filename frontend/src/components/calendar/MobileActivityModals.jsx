@@ -45,7 +45,9 @@ export const MobileActivityCreatePage = ({
     };
   }, [isOpen]);
 
-  useEffect(() => {
+  const [previousOpen, setPreviousOpen] = useState(false);
+  if (isOpen !== previousOpen) {
+    setPreviousOpen(isOpen);
     if (isOpen) {
       const now = new Date();
       const dateStr = format(now, 'yyyy-MM-dd');
@@ -69,7 +71,7 @@ export const MobileActivityCreatePage = ({
       setSelectedAssignees([]);
       setFormErrors({});
     }
-  }, [isOpen]);
+  }
 
   if (!isOpen) return null;
 

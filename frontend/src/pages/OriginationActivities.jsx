@@ -56,7 +56,9 @@ const QuickCreateModal = ({
   const [address, setAddress] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  React.useEffect(() => {
+  const [previousOpenInput, setPreviousOpenInput] = useState(null);
+  if (previousOpenInput?.isOpen !== isOpen || previousOpenInput?.date !== initialDate) {
+    setPreviousOpenInput({ isOpen, date: initialDate });
     if (isOpen) {
       const now = new Date();
       const currentTodayStr = format(now, 'yyyy-MM-dd');
@@ -77,7 +79,7 @@ const QuickCreateModal = ({
       setAddress('');
       setIsSubmitting(false);
     }
-  }, [isOpen, initialDate]);
+  }
 
   if (!isOpen) return null;
 

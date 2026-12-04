@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   ArrowLeft, 
@@ -45,12 +45,16 @@ const OriginationMobileSaleLeadDetails = () => {
   const [currentStatus, setCurrentStatus] = useState(lead?.status || 'New');
   const [currentProductType, setCurrentProductType] = useState(lead?.product_type || '');
 
-  useEffect(() => {
-    if (!lead) return;
+  const leadSnapshot = JSON.stringify([lead?.id, lead?.status, lead?.product_type]);
+  const [previousLeadSnapshot, setPreviousLeadSnapshot] = useState(null);
+  if (leadSnapshot !== previousLeadSnapshot) {
+    setPreviousLeadSnapshot(leadSnapshot);
+    if (lead) {
     setSelectedProductType(lead.product_type || 'Current Account / Corporate Banking');
     setCurrentProductType(lead.product_type || '');
     setCurrentStatus(lead.status || 'New');
-  }, [lead?.id, lead?.status, lead?.product_type]);
+    }
+  }
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status, product_type }) => updateSalesLeadStatus(id, status, product_type),
