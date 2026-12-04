@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { formatBusinessTime, formatBusinessDate } from '../utils/calendarDates.js';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery } from '@tanstack/react-query';
@@ -189,10 +190,10 @@ const CandidateDashboard = () => {
             <Clock className="w-4 h-4 text-[var(--brand-deep)]" />
             <div className="text-right">
               <p className="text-xs font-semibold text-[var(--text)] leading-tight">
-                {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {formatBusinessTime(currentTime,[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </p>
               <p className="text-[10px] text-[var(--muted)] leading-tight">
-                {currentTime.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                {formatBusinessDate(currentTime,undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
               </p>
             </div>
           </div>
@@ -319,7 +320,7 @@ const CandidateDashboard = () => {
                       <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--muted)] border-t border-[var(--line)] pt-2">
                         <span className="flex items-center gap-1">
                           <Clock size={12} className="text-[var(--muted)]" />
-                          Applied on {new Date(app.applied_date).toLocaleDateString()}
+                          Applied on {formatBusinessDate(new Date(app.applied_date))}
                         </span>
                         <Link
                           to="/candidate/applications"

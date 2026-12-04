@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -24,7 +25,10 @@ $app->get('/api/employee/leaves', function (Request $request, Response $response
         $stmtCount->execute([$decodedToken->id]);
         $totalCount = (int)$stmtCount->fetchColumn();
         // Fetch Balance
-        $stmtBalance = $conn->prepare('SELECT id, "employeeId", "paidTotal", "paidUsed", "unpaidUsed" FROM leave_balances WHERE "employeeId" = ? LIMIT 1');
+        $stmtBalance = $conn->prepare((
+            'SELECT id, "employeeId", "paidTotal", "paidUsed", "unpaidUsed" FROM leave_balances WHERE '
+            . '"employeeId" = ? LIMIT 1'
+        ));
         $stmtBalance->execute([$decodedToken->id]);
         $balance = $stmtBalance->fetch();
 
@@ -34,7 +38,11 @@ $app->get('/api/employee/leaves', function (Request $request, Response $response
         }
 
         // Fetch Leave History
-        $stmtLeaves = $conn->prepare('SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, "appliedDate", "approvedBy" FROM leaves WHERE "employeeId" = ? ORDER BY "startDate" DESC LIMIT ? OFFSET ?');
+        $stmtLeaves = $conn->prepare((
+            'SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, '
+            . '"appliedDate", "approvedBy" FROM leaves WHERE "employeeId" = ? ORDER BY "startDate" DESC '
+            . 'LIMIT ? OFFSET ?'
+        ));
         $stmtLeaves->execute([$decodedToken->id, $limit, $offset]);
         $history = $stmtLeaves->fetchAll();
 
@@ -61,10 +69,8 @@ $app->get('/api/employee/leaves', function (Request $request, Response $response
 
         $response->getBody()->write(json_encode($resData));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -101,10 +107,10 @@ $app->post('/api/employee/leaves/apply', function (Request $request, Response $r
         while ($current <= $end) {
             $dateStr = $current->format('Y-m-d');
             $dayOfWeekName = strtolower($current->format('l'));
-            
+
             $isWeekend = in_array($dayOfWeekName, $weekOffDays);
             $isHoliday = isset($holidaysMap[$dateStr]);
-            
+
             if (!$isWeekend && !$isHoliday) {
                 $days++;
             }
@@ -162,15 +168,12 @@ $app->post('/api/employee/leaves/apply', function (Request $request, Response $r
         }
 
         $conn->commit();
-        $response->getBody()->write(json_encode(['message' => 'Leave request submitted successfully.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
-
+        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Leave request submitted successfully.']);
     } catch (Exception $e) {
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
@@ -178,7 +181,7 @@ $app->post('/api/employee/leaves/apply', function (Request $request, Response $r
 $app->put('/api/employee/leaves/{id}/cancel', function (Request $request, Response $response, $args) {
     $decodedToken = $request->getAttribute('user');
     $leaveId = $args['id'];
-    
+
     $db = new Database();
     $conn = $db->getConnection();
 
@@ -198,11 +201,8 @@ $app->put('/api/employee/leaves/{id}/cancel', function (Request $request, Respon
         $stmtUpdate = $conn->prepare("UPDATE leaves SET status = 'cancelled' WHERE id = ?");
         $stmtUpdate->execute([$leaveId]);
 
-        $response->getBody()->write(json_encode(['message' => 'Leave cancelled successfully.']));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
-
+        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Leave cancelled successfully.']);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));

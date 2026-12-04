@@ -1,5 +1,6 @@
+import { formatBusinessTime, formatBusinessDate, formatCalendarMonthYear, parseAttendanceTimestamp } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useAuth } from '../contexts/AuthContext';
 import { 
@@ -81,13 +82,13 @@ const EmployeeDashboard = () => {
   const checkOutTime = todayRecord && todayRecord.checkOut;
   const isOnLeaveToday = isEmployeeOnLeaveToday(leaves?.history || [], todayRecord);
 
-  useEffect(() => {
-    if (dashboardData?.mapsRateLimit?.locked && dashboardData.mapsRateLimit.secondsRemaining > 0) {
-      setLockoutSeconds(dashboardData.mapsRateLimit.secondsRemaining);
-    } else if (dashboardData?.mapsRateLimit && !dashboardData.mapsRateLimit.locked) {
-      setLockoutSeconds(null);
-    }
-  }, [dashboardData]);
+  const [previousRateLimit, setPreviousRateLimit] = useState(null);
+  if (dashboardData && previousRateLimit !== dashboardData) {
+    setPreviousRateLimit(dashboardData);
+    const status = dashboardData.mapsRateLimit;
+    if (status?.locked && status.secondsRemaining > 0) setLockoutSeconds(status.secondsRemaining);
+    else if (status && !status.locked) setLockoutSeconds(null);
+  }
 
   useEffect(() => {
     if (lockoutSeconds !== null && lockoutSeconds > 0) {
@@ -200,7 +201,7 @@ const EmployeeDashboard = () => {
           setPunchingAction(null);
         }
       },
-      (error) => {
+      () => {
         toast.error('Unable to read location. Please allow location access in your browser.');
         setPunchingAction(null);
       },
@@ -250,10 +251,10 @@ const EmployeeDashboard = () => {
             <Clock className="w-4 h-4 text-[var(--brand-deep)]" />
             <div className="text-right">
               <p className="text-[13px] font-medium text-[var(--text)] leading-tight">
-                {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {formatBusinessTime(currentTime,[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </p>
               <p className="text-[11px] text-[var(--muted)] leading-tight">
-                {currentTime.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                {formatBusinessDate(currentTime,undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
               </p>
             </div>
           </div>
@@ -264,7 +265,7 @@ const EmployeeDashboard = () => {
           <StatCard 
             title="Today's status" 
             value={checkedIn ? 'Checked in' : (checkOutTime ? 'Checked out' : 'Not yet')} 
-            subtitle={todayRecord?.checkIn ? `Since ${new Date(todayRecord.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Awaiting punch'} 
+            subtitle={todayRecord?.checkIn ? `Since ${formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit' })}` : 'Awaiting punch'} 
             icon={Clock} 
           />
           <StatCard 
@@ -322,14 +323,14 @@ const EmployeeDashboard = () => {
                       <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                         <span className="text-[var(--muted)] whitespace-nowrap">Check-in time:</span>
                         <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                          {new Date(todayRecord.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          {formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </span>
                       </div>
                       {todayRecord?.checkOut && (
                         <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                           <span className="text-[var(--muted)] whitespace-nowrap">Check-out time:</span>
                           <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                            {new Date(todayRecord.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                            {formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkOut),[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                           </span>
                         </div>
                       )}
@@ -551,7 +552,7 @@ const EmployeeDashboard = () => {
                 <div className="flex justify-between py-1 border-b border-[var(--line)]/50">
                   <span className="text-[var(--muted)]">Joining date</span>
                   <span className="font-medium text-[var(--text)]">
-                    {(fullProfile?.joinDate || fullProfile?.joiningDate) ? new Date(fullProfile.joinDate || fullProfile.joiningDate).toLocaleDateString() : 'Active staff'}
+                    {(fullProfile?.joinDate || fullProfile?.joiningDate) ? formatBusinessDate(new Date(fullProfile.joinDate || fullProfile.joiningDate)) : 'Active staff'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1">
@@ -666,7 +667,7 @@ const EmployeeDashboard = () => {
                       <h4 className="text-[13px] font-medium text-[var(--text)]">Latest payslip</h4>
                       <p className="text-[11px] text-[var(--muted)]">
                         {latestPayslip.month && latestPayslip.year
-                          ? new Date(latestPayslip.year, latestPayslip.month - 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })
+                          ? formatCalendarMonthYear(latestPayslip.month, latestPayslip.year, 'en-US')
                           : latestPayslip.month_year || 'Recent cycle'}
                       </p>
                     </div>

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { businessDateKey } from '../utils/calendarDates.js';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, User, Briefcase, Mail, Clock } from 'lucide-react';
@@ -137,7 +138,7 @@ export default function AdminEmployeeCreate() {
                       {options.map(option => { const [value, text] = Array.isArray(option) ? option : [option, option]; return <option key={value} value={value}>{text}</option>; })}
                     </select>
                   ) : (
-                    <input id={name} name={name} type={type} required value={form[name]} onChange={change} className={inputClass} {...(type === 'number' ? { min: '0', step: name === 'noticePeriod' ? '1' : '0.01' } : {})} {...(name === 'dateOfBirth' ? { max: new Date().toISOString().slice(0, 10) } : {})} />
+                    <input id={name} name={name} type={type} required value={form[name]} onChange={change} className={inputClass} {...(type === 'number' ? { min: '0', step: name === 'noticePeriod' ? '1' : '0.01' } : {})} {...(name === 'dateOfBirth' ? { max: businessDateKey() } : {})} />
                   )}
                 </div>
               ))}

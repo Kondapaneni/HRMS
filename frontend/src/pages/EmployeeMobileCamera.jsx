@@ -1,25 +1,25 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, RefreshCw, UploadCloud, X, AlertCircle, Check } from 'lucide-react';
+import { Camera, RefreshCw, X, AlertCircle, Check } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../api/axios';
-import { useAuth } from '../contexts/AuthContext';
+
 
 const EmployeeMobileCamera = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { profile } = useAuth();
+
 
   const { action, latitude, longitude, address } = location.state || {};
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
+  const cameraRequestRef = useRef(0);
 
   const [currentFacingMode, setCurrentFacingMode] = useState('user'); // 'user' or 'environment'
-  const [stream, setStream] = useState(null);
   const [isReady, setIsReady] = useState(false);
   const [photoDataUrl, setPhotoDataUrl] = useState(null);
   const [cameraError, setCameraError] = useState('');
@@ -32,6 +32,20 @@ const EmployeeMobileCamera = () => {
     }
   }, [action, latitude, longitude, navigate]);
 
+  // The video element may mount after a retry or a retake.
+  const attachVideo = useCallback(node => {
+    videoRef.current = node;
+    if (node && streamRef.current) node.srcObject = streamRef.current;
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    cameraRequestRef.current++;
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+  }, []);
+
   const handleVideoLoaded = () => {
     if (videoRef.current) {
       videoRef.current.play().catch(e => console.warn("Video play error:", e));
@@ -40,9 +54,8 @@ const EmployeeMobileCamera = () => {
   };
 
   const startCamera = useCallback(async (facing = 'user') => {
+    const request = ++cameraRequestRef.current;
     try {
-      setIsReady(false);
-      setCameraError('');
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
         streamRef.current = null;
@@ -56,7 +69,7 @@ const EmployeeMobileCamera = () => {
           video: { facingMode: { exact: facing } },
           audio: false
         });
-      } catch (exactErr) {
+      } catch {
         // 2. If exact fails, search enumerated video devices
         try {
           const devices = await navigator.mediaDevices.enumerateDevices();
@@ -94,31 +107,38 @@ const EmployeeMobileCamera = () => {
         }
       }
 
-      setStream(newStream);
+      if (request !== cameraRequestRef.current) {
+        newStream.getTracks().forEach(track => track.stop());
+        return;
+      }
       streamRef.current = newStream;
+      setCameraError('');
       setCurrentFacingMode(facing);
 
       if (videoRef.current) {
         videoRef.current.srcObject = newStream;
       }
     } catch (err) {
+      if (request !== cameraRequestRef.current) return;
       console.error("Camera access error:", err);
       setCameraError('Unable to access camera. Please check permissions.');
     }
   }, []);
 
-  // Start camera on mount
+  // Defer the initial device request until after mount, allowing effect replay
+  // or immediate navigation to cancel it before asking for camera access.
   useEffect(() => {
-    startCamera('user');
+    const timer = window.setTimeout(() => { void startCamera('user'); }, 0);
     return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
+      window.clearTimeout(timer);
+      stopCamera();
     };
-  }, [startCamera]);
+  }, [startCamera, stopCamera]);
 
   const toggleCamera = () => {
     const nextFacing = currentFacingMode === 'user' ? 'environment' : 'user';
+    setIsReady(false);
+    setCameraError('');
     startCamera(nextFacing);
   };
 
@@ -146,17 +166,21 @@ const EmployeeMobileCamera = () => {
     const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
     setPhotoDataUrl(dataUrl);
 
-    // Stop tracks to save battery
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
-      setStream(null);
-    }
+    // Stop tracks and invalidate any pending acquisition.
+    stopCamera();
   };
 
   const retakePhoto = () => {
+    setIsReady(false);
+    setCameraError('');
     setPhotoDataUrl(null);
-    startCamera(currentFacingMode);
+    void startCamera(currentFacingMode);
+  };
+
+  const retryCamera = () => {
+    setIsReady(false);
+    setCameraError('');
+    void startCamera(currentFacingMode);
   };
 
   const b64toBlob = (b64Data, contentType = '', sliceSize = 512) => {
@@ -246,6 +270,7 @@ const EmployeeMobileCamera = () => {
       <div className="flex items-center justify-between px-4 py-4 bg-transparent z-10 absolute top-0 left-0 right-0">
         <button
           onClick={handleCancel}
+          aria-label="Cancel attendance photo"
           disabled={isSubmitting}
           className="p-2 bg-black/40 text-white hover:bg-black/60 rounded-full transition-colors cursor-pointer backdrop-blur-md"
         >
@@ -266,7 +291,7 @@ const EmployeeMobileCamera = () => {
             <h3 className="text-white font-bold text-xl mb-2">Camera Error</h3>
             <p className="text-slate-400 text-sm">{cameraError}</p>
             <button
-              onClick={startCamera}
+              onClick={retryCamera}
               className="mt-6 px-6 py-2.5 bg-[var(--brand)] text-[var(--ink)] rounded-full font-semibold shadow-xs active:scale-95 transition-transform"
             >
               Try Again
@@ -282,7 +307,7 @@ const EmployeeMobileCamera = () => {
               />
             ) : (
               <video
-                ref={videoRef}
+                ref={attachVideo}
                 autoPlay
                 playsInline
                 webkit-playsinline="true"
@@ -360,6 +385,7 @@ const EmployeeMobileCamera = () => {
             {/* Capture Button */}
             <button
               onClick={capturePhoto}
+              aria-label="Capture photo"
               disabled={!!cameraError || !isReady}
               className="w-20 h-20 rounded-full border-4 border-slate-400 flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50 cursor-pointer"
             >

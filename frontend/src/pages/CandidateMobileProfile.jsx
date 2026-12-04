@@ -1,6 +1,6 @@
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { downloadResume } from '../utils/resumeFiles';
-import React from 'react';
+
 import { 
   Camera, 
   Save, 

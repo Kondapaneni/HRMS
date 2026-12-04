@@ -17,8 +17,8 @@ export const NumberField = React.memo(({
   className = '',
   id,
   colSpan,
-  min,
-  max,
+
+
   maxLength,
   prefix,
   suffix

@@ -1,15 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { formatBusinessTime, businessDateKey, shiftCalendarDay, formatCalendarDate, parseAttendanceTimestamp } from '../utils/calendarDates.js';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
-import {
-  Search,
-  ChevronLeft,
-  ChevronRight,
-  Calendar,
-  MapPin,
-  Loader2,
-  Clock,
-  CalendarCheck
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar, MapPin, Loader2, Clock, CalendarCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
@@ -31,7 +23,7 @@ const AdminAttendance = () => {
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(businessDateKey);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -59,15 +51,11 @@ const AdminAttendance = () => {
   const totalPages = attendanceResponse?.pagination?.totalPages || 1;
 
   const handlePrevDay = () => {
-    const d = new Date(date);
-    d.setDate(d.getDate() - 1);
-    setDate(d.toISOString().split('T')[0]);
+    setDate(shiftCalendarDay(date, -1));
   };
 
   const handleNextDay = () => {
-    const d = new Date(date);
-    d.setDate(d.getDate() + 1);
-    setDate(d.toISOString().split('T')[0]);
+    setDate(shiftCalendarDay(date, 1));
   };
 
   const getComputedStatus = (rec) => {
@@ -116,16 +104,16 @@ const AdminAttendance = () => {
 
   const formatTime = (timeStr) => {
     if (!timeStr) return '-';
-    const parsed = new Date(timeStr.replace(' ', 'T'));
+    const parsed = parseAttendanceTimestamp(timeStr);
     if (isNaN(parsed.getTime())) return '-';
-    return parsed.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    return formatBusinessTime(parsed, 'en-US', { hour: '2-digit', minute: '2-digit' });
   };
 
   if (initialLoading && !attendanceRows.length && !debouncedSearch) {
     return <PageLoader message="Loading attendance records..." />;
   }
 
-  const formattedDate = new Date(date).toLocaleDateString('en-US', {
+  const formattedDate = formatCalendarDate(date, 'en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -262,7 +250,7 @@ const AdminAttendance = () => {
                         {row.employeeCode}
                       </td>
                       <td className="px-4 py-3 align-middle text-xs text-[var(--muted)]">
-                        {new Date(row.date).toLocaleDateString('en-GB')}
+                        {formatCalendarDate(row.date, 'en-GB')}
                       </td>
                       <td className="px-4 py-3 align-middle text-xs text-[var(--text)] font-medium">
                         {formatTime(row.checkIn)}

@@ -1,0 +1,156 @@
+name: Phase 09 code quality
+on:
+  push:
+    branches: ['fix/phase09-quality']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frontend-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Verify business calendar in different local time zones
+        run: |
+          TZ=America/Los_Angeles node --test tests/calendar-dates.test.mjs
+          TZ=Pacific/Auckland node --test tests/calendar-dates.test.mjs
+          TZ=Asia/Kolkata node --test tests/calendar-dates.test.mjs
+          TZ=UTC node --test tests/calendar-dates.test.mjs
+      - name: Inventory remaining date formatting callsites
+        working-directory: .
+        run: node scripts/phase09_date_inventory.mjs frontend/phase09-date-inventory.json
+      - name: Verify legacy PWA lifecycle
+        run: node --test tests/pwa-lifecycle.test.mjs
+      - name: Verify JSX lint detection
+        run: node scripts/test-eslint-jsx.mjs
+      - name: Run full ESLint audit
+        run: |
+          set +e
+          npx --no-install eslint . --format json --output-file phase09-eslint.json
+          result=$?
+          set -e
+          if test -f phase09-eslint.json; then
+            node ../scripts/phase09_lint_summary.mjs phase09-eslint.json | tee phase09-eslint-summary.txt
+          fi
+          exit "$result"
+      - name: Upload lint evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase09-eslint
+          path: |
+            frontend/phase09-eslint.json
+            frontend/phase09-eslint-summary.txt
+            frontend/phase09-date-inventory.json
+          if-no-files-found: warn
+
+  directory-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build candidate
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phase09-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/phase09-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/phase09-browser/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Exercise approved directories and dashboards
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/phase09-results"
+          cd frontend
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4174 --strictPort >"$GITHUB_WORKSPACE/phase09-results/preview.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$GITHUB_WORKSPACE/phase09-results/preview.log"; exit 1; fi
+            if curl -fsS http://127.0.0.1:4174/version.json >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4174/ >/dev/null
+          node "$GITHUB_WORKSPACE/scripts/phase08_acceptance.mjs" "$GITHUB_WORKSPACE/phase09-results/roster.json"
+          node "$GITHUB_WORKSPACE/scripts/phase08_specialized_acceptance.mjs" "$GITHUB_WORKSPACE/phase09-results/specialized.json"
+          node "$GITHUB_WORKSPACE/scripts/phase09_camera_acceptance.mjs" "$GITHUB_WORKSPACE/phase09-results/camera.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase09-directory-regression
+          path: phase09-results/
+          if-no-files-found: warn
+
+  backend-quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install locked application dependencies
+        working-directory: backend
+        run: |
+          php --version
+          composer validate --no-check-publish
+          composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+      - name: Install pinned CI-only analysis tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/phase09-php-tools"
+          printf '%s\n' '{"name":"karyahr/ci-tools","type":"project","require":{"phpstan/phpstan":"2.1.32","squizlabs/php_codesniffer":"3.13.6"}}' > "$RUNNER_TEMP/phase09-php-tools/composer.json"
+          composer --working-dir="$RUNNER_TEMP/phase09-php-tools" install --no-interaction --prefer-dist --no-scripts --no-plugins --no-progress
+          composer --working-dir="$RUNNER_TEMP/phase09-php-tools" audit --locked
+          "$RUNNER_TEMP/phase09-php-tools/vendor/bin/phpstan" --version
+          "$RUNNER_TEMP/phase09-php-tools/vendor/bin/phpcs" --version
+      - name: Audit PHP source and enforce quality gates
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          reports="$GITHUB_WORKSPACE/phase09-backend-results"
+          mkdir -p "$reports"
+          tools="$RUNNER_TEMP/phase09-php-tools/vendor/bin"
+          set +e
+          "$tools/phpstan" analyse --configuration=phpstan.neon --autoload-file="$PWD/vendor/autoload.php" --error-format=json --no-progress --memory-limit=1G > "$reports/phpstan.json"
+          stan=$?
+          "$tools/phpcs" --standard=phpcs.xml.dist --report=json --report-file="$reports/phpcs.json"
+          style=$?
+          set -e
+          printf 'phpstan=%s\nphpcs=%s\n' "$stan" "$style" | tee "$reports/exit-codes.txt"
+          php "$GITHUB_WORKSPACE/scripts/phase09_backend_report.php" "$reports"
+          # Produce a reviewable mechanical style patch; never commit or publish it automatically.
+          if [ "$style" -ne 0 ]; then
+            set +e
+            "$tools/phpcbf" --standard=phpcs.xml.dist > "$reports/phpcbf.log" 2>&1
+            fix=$?
+            set -e
+            printf 'phpcbf=%s\n' "$fix" >> "$reports/exit-codes.txt"
+            git diff -- src public bin > "$reports/style-suggestions.patch"
+            git restore --source=HEAD --worktree -- src public bin
+          fi
+          test "$stan" -eq 0 && test "$style" -eq 0
+      - name: Upload backend analysis evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase09-backend-quality
+          path: phase09-backend-results/
+          if-no-files-found: warn

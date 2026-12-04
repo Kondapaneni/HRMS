@@ -20,10 +20,10 @@ $app->get('/api/admin/performance', function (Request $request, Response $respon
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
-    $scope=\App\Utils\HierarchyHelper::getReportingScope($conn,$request->getAttribute('user'));
-    if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope,(string)$employeeIdParam)) {
-        $response->getBody()->write(json_encode(['error'=>'Employee not found']));
-        return $response->withHeader('Content-Type','application/json')->withStatus(404);
+    $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $request->getAttribute('user'));
+    if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, (string)$employeeIdParam)) {
+        $response->getBody()->write(json_encode(['error' => 'Employee not found']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
     }
 
     // Get employee details
@@ -57,10 +57,13 @@ $app->get('/api/admin/performance', function (Request $request, Response $respon
     $peers = getPeerEmployees($conn, $employee['managerId'], $employee['department'], $employee['id']);
     $subordinateTree = getSubordinateTree($conn, $employee['id']);
     $reporting = flattenEmployeePerformanceTree($subordinateTree);
-    $allowed=fn($row)=>\App\Utils\HierarchyHelper::isEmployeeAllowed($scope,(string)($row['id'] ?? '')) ||
-        \App\Utils\HierarchyHelper::isEmployeeAllowed($scope,(string)($row['userId'] ?? ''));
-    $peers=array_values(array_filter($peers,$allowed));
-    $reporting=array_values(array_map(function($row){unset($row['reports']);return $row;},array_filter($reporting,$allowed)));
+    $allowed = fn($row)=>\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, (string)($row['id'] ?? '')) ||
+        \App\Utils\HierarchyHelper::isEmployeeAllowed($scope, (string)($row['userId'] ?? ''));
+    $peers = array_values(array_filter($peers, $allowed));
+    $reporting = array_values(array_map(function ($row) {
+        unset($row['reports']);
+        return $row;
+    }, array_filter($reporting, $allowed)));
 
     $allEmployeeIds = array_unique(array_merge(
         [$employee['userId']],
@@ -72,9 +75,11 @@ $app->get('/api/admin/performance', function (Request $request, Response $respon
 
     if (!empty($allEmployeeIds)) {
         $placeholders = implode(',', array_fill(0, count($allEmployeeIds), '?'));
-        
+
         // Fetch Attendance
-        $attendanceSql = "SELECT \"employeeId\", date, status, \"checkIn\", hours FROM attendance WHERE \"employeeId\" IN ({$placeholders}) AND date BETWEEN ? AND ?";
+        $attendanceSql =
+            "SELECT \"employeeId\", date, status, \"checkIn\", hours FROM attendance WHERE \"employeeId\" IN "
+                . "({$placeholders}) AND date BETWEEN ? AND ?";
         $attStmt = $conn->prepare($attendanceSql);
         $attStmt->execute(array_merge($allEmployeeIds, [$periodStart, $periodEnd]));
         $attendanceRows = $attStmt->fetchAll(PDO::FETCH_ASSOC);

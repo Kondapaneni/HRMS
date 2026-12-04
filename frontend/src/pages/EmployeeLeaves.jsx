@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { localCalendarDate, businessMonthKey, calendarDateKey, formatCalendarMonthYear, formatCalendarDate } from '../utils/calendarDates.js';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
 import { 
@@ -46,7 +47,7 @@ const EmployeeLeaves = () => {
   const [reason, setReason] = useState('');
 
   // Calendar logic inside modal
-  const [calendarDate, setCalendarDate] = useState(new Date());
+  const [calendarDate, setCalendarDate] = useState(() => localCalendarDate(businessMonthKey() + '-01'));
 
   const { data: leavesData, isLoading: loading } = useQuery({
     queryKey: ['employee', 'leaves'],
@@ -74,16 +75,7 @@ const EmployeeLeaves = () => {
   const balance = leavesData?.balance || { paidTotal: 12, paidUsed: 0, unpaidUsed: 0, totalApproved: 0 };
   const history = leavesData?.history || [];
 
-  useEffect(() => {
-    if (leavesData) {
-      const paidRemaining = leavesData.balance.paidTotal - leavesData.balance.paidUsed;
-      if (paidRemaining > 0) {
-        setLeaveType('paid');
-      } else {
-        setLeaveType('unpaid');
-      }
-    }
-  }, [leavesData]);
+  const [previousLeaveData, setPreviousLeaveData] = useState(null);
 
   const handleApplyLeave = async (e) => {
     e.preventDefault();
@@ -123,9 +115,7 @@ const EmployeeLeaves = () => {
   const paidRemaining = Math.max(balance.paidTotal - balance.paidUsed, 0);
 
   const hasPaidLeaveThisMonth = () => {
-    const dateToCheck = startDate ? new Date(startDate) : calendarDate;
-    const checkM = dateToCheck.getMonth();
-    const checkY = dateToCheck.getFullYear();
+    const monthKey = startDate ? calendarDateKey(startDate).slice(0, 7) : `${calendarDate.getFullYear()}-${String(calendarDate.getMonth() + 1).padStart(2, '0')}`;
 
     return history.some(h => {
       const isPaid = h.leaveType?.toLowerCase() === 'paid';
@@ -134,25 +124,24 @@ const EmployeeLeaves = () => {
 
       if (!isPaid || !isActive) return false;
 
-      const hM = new Date(h.startDate).getMonth();
-      const hY = new Date(h.startDate).getFullYear();
-      return hM === checkM && hY === checkY;
+      return calendarDateKey(h.startDate).slice(0, 7) === monthKey;
     });
   };
 
-  useEffect(() => {
-    if (hasPaidLeaveThisMonth() && leaveType === 'paid') {
-      setLeaveType('unpaid');
-    }
-  }, [startDate, calendarDate, history, leaveType]);
+  const paidEligible = balance.paidTotal > balance.paidUsed && !hasPaidLeaveThisMonth();
+  if (leavesData && previousLeaveData !== leavesData) {
+    setPreviousLeaveData(leavesData);
+    setLeaveType(paidEligible ? 'paid' : 'unpaid');
+  } else if (!paidEligible && leaveType === 'paid') {
+    setLeaveType('unpaid');
+  }
 
   const renderCalendar = () => {
     const month = calendarDate.getMonth();
     const year = calendarDate.getFullYear();
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = localCalendarDate();
 
     const days = [];
     for (let i = 0; i < firstDay; i++) {
@@ -348,10 +337,10 @@ const EmployeeLeaves = () => {
                           </span>
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
-                          {new Date(leave.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {formatCalendarDate(leave.startDate, 'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
-                          {new Date(leave.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {formatCalendarDate(leave.endDate, 'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
                           {leave.days} {leave.days === 1 ? 'Day' : 'Days'}
@@ -480,23 +469,19 @@ const EmployeeLeaves = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          const newDate = new Date(calendarDate);
-                          newDate.setMonth(newDate.getMonth() - 1);
-                          setCalendarDate(newDate);
+                          setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1));
                         }}
                         className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[var(--line)] text-[var(--muted)] transition-colors cursor-pointer"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
                       <div className="text-[13px] font-medium text-[var(--text)]">
-                        {calendarDate.toLocaleString(undefined, { month: 'long', year: 'numeric' })}
+                        {formatCalendarMonthYear(calendarDate.getMonth() + 1, calendarDate.getFullYear())}
                       </div>
                       <button
                         type="button"
                         onClick={() => {
-                          const newDate = new Date(calendarDate);
-                          newDate.setMonth(newDate.getMonth() + 1);
-                          setCalendarDate(newDate);
+                          setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1));
                         }}
                         className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-[var(--line)] text-[var(--muted)] transition-colors cursor-pointer"
                       >

@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export default function ListPagination({ page, total, limit, setPage, loading, error, retry }) {

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { formatBusinessDate, formatCalendarMonth, formatCalendarMonthYear, businessDateKey, calendarDateKey } from '../utils/calendarDates.js';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import PageLoader from '../components/PageLoader';
@@ -28,7 +29,7 @@ const AdminEmployeeView = () => {
   const [promoteForm, setPromoteForm] = useState({
     newPosition: '',
     newSalary: '',
-    effectiveDate: new Date().toISOString().split('T')[0],
+    effectiveDate: businessDateKey(),
     notes: '',
     sendEmail: true
   });
@@ -49,11 +50,7 @@ const AdminEmployeeView = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      const getMonthName = (monthNum) => {
-        const date = new Date();
-        date.setMonth(monthNum - 1);
-        return date.toLocaleString('default', { month: 'long' });
-      };
+      const getMonthName = monthNum => formatCalendarMonth(monthNum, 'default');
       link.download = `${payslip.employeeName.replace(/[^a-zA-Z0-9 _-]/g, '')} - Payslip - ${getMonthName(
         payslip.month
       )} ${payslip.year}.pdf`;
@@ -101,7 +98,7 @@ const AdminEmployeeView = () => {
     setPromoteForm({
       newPosition: position || '',
       newSalary: employee?.salary ? String(employee.salary) : '',
-      effectiveDate: new Date().toISOString().split('T')[0],
+      effectiveDate: businessDateKey(),
       notes: '',
       sendEmail: true
     });
@@ -152,7 +149,7 @@ const AdminEmployeeView = () => {
 
   const formatDate = (val) => {
     if (!val) return 'Not set';
-    return new Date(val).toLocaleDateString('en-US', {
+    return formatBusinessDate(new Date(val),'en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
@@ -175,7 +172,7 @@ const AdminEmployeeView = () => {
     setIsUploading(true);
     try{
       const form=new FormData();form.append('avatar_file',file);
-      const {data}=await api.post(`/admin/employees/${id}/avatar`,form,{headers:{'Content-Type':'multipart/form-data'}});
+      await api.post(`/admin/employees/${id}/avatar`,form,{headers:{'Content-Type':'multipart/form-data'}});
       queryClient.invalidateQueries({queryKey:['admin','employee',id]});
       queryClient.invalidateQueries({queryKey:['admin','employees']});
       toast.success('Profile picture updated successfully!');
@@ -188,7 +185,7 @@ const AdminEmployeeView = () => {
     if (timeline) {
       try {
         history = JSON.parse(timeline);
-      } catch (e) {
+      } catch {
         history = [];
       }
     }
@@ -201,19 +198,19 @@ const AdminEmployeeView = () => {
       }
     }
 
-    if (joinDate) {
-      const join = new Date(joinDate);
-      const now = new Date();
+    if (calendarDateKey(joinDate)) {
+      const join = new Date(calendarDateKey(joinDate) + 'T00:00:00Z');
+      const now = new Date(businessDateKey() + 'T00:00:00Z');
       let yearsCompleted = 0;
       while (true) {
         yearsCompleted++;
         const anniversaryDate = new Date(join);
-        anniversaryDate.setFullYear(join.getFullYear() + yearsCompleted);
+        anniversaryDate.setUTCFullYear(join.getUTCFullYear() + yearsCompleted);
 
         if (anniversaryDate > now) break;
 
         if (status?.toLowerCase() !== 'active' && employee.employmentStatusDate) {
-          const exitDate = new Date(employee.employmentStatusDate);
+          const exitDate = new Date(calendarDateKey(employee.employmentStatusDate) + 'T00:00:00Z');
           if (anniversaryDate > exitDate) break;
         }
 
@@ -391,10 +388,7 @@ const AdminEmployeeView = () => {
                       className="flex justify-between items-center text-xs pb-2 border-b border-[var(--line)] last:border-0 last:pb-0"
                     >
                       <span className="text-[var(--muted)]">
-                        {new Date(ps.year, ps.month - 1).toLocaleString('default', {
-                          month: 'short',
-                          year: 'numeric'
-                        })}
+                        {formatCalendarMonthYear(ps.month, ps.year, 'default', 'short')}
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-[var(--text)]">₹{ps.netSalary}</span>

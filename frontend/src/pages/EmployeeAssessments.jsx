@@ -1,15 +1,13 @@
+import { businessDateKey } from '../utils/calendarDates.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
-import { 
-  Award, Clock, CheckCircle2, PlayCircle, 
-  Calendar, Building2, BarChart2, ShieldAlert
-} from 'lucide-react';
+import { Clock, CheckCircle2, PlayCircle, Calendar, Building2, BarChart2, ShieldAlert } from 'lucide-react';
 
 // Memoized Card Component (Requirement 8)
 const EmployeeAssessmentCard = React.memo(({ assessment, onStart, todayStr }) => {
-  const isCompleted = assessment.attempts_remaining <= 0;
+
   const inProgressId = assessment.in_progress_attempt_id;
   
   // Date calculations using memoized todayStr prop instead of creating new Date() in render
@@ -110,7 +108,7 @@ const EmployeeAssessmentCard = React.memo(({ assessment, onStart, todayStr }) =>
 // Lightweight Virtualized Grid for large lists (> 20 items) (Requirement 9)
 const VirtualizedAssessmentGrid = ({ assessments, onStart, todayStr }) => {
   const containerRef = useRef(null);
-  const [scrollState, setScrollState] = useState({ scrollY: 0, height: typeof window !== 'undefined' ? window.innerHeight : 800, cols: 3 });
+  const [scrollState, setScrollState] = useState({ scrollY: 0, height: typeof window !== 'undefined' ? window.innerHeight : 800, cols: 3, containerTop: 0 });
 
   useEffect(() => {
     const updateDimensions = () => {
@@ -119,7 +117,8 @@ const VirtualizedAssessmentGrid = ({ assessments, onStart, todayStr }) => {
       setScrollState({
         scrollY: window.scrollY,
         height: window.innerHeight,
-        cols
+        cols,
+        containerTop: containerRef.current ? containerRef.current.getBoundingClientRect().top + window.scrollY : 0
       });
     };
 
@@ -148,7 +147,7 @@ const VirtualizedAssessmentGrid = ({ assessments, onStart, todayStr }) => {
   const rowCount = Math.ceil(assessments.length / cols);
   const totalHeight = rowCount * ROW_HEIGHT;
 
-  const containerTop = containerRef.current ? containerRef.current.offsetTop : 0;
+  const containerTop = scrollState.containerTop;
   const relativeScroll = Math.max(0, scrollState.scrollY - containerTop);
   
   const firstVisibleRow = Math.floor(relativeScroll / ROW_HEIGHT);
@@ -184,7 +183,7 @@ const EmployeeAssessments = () => {
   const navigate = useNavigate();
 
   // Memoize today's date outside map/render (Requirement 8)
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = businessDateKey();
 
   // Optimized React Query config (Requirement 7)
   const { data: assessments = [], isLoading, isError } = useQuery({

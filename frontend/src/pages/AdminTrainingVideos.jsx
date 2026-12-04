@@ -1,27 +1,10 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import SearchBar from '../components/ui/SearchBar';
-import { 
-  Plus, 
-  Trash2, 
-  X, 
-  Upload, 
-  Users, 
-  Search, 
-  PlaySquare, 
-  GraduationCap, 
-  CheckCircle2, 
-  Clock, 
-  Sparkles, 
-  Check, 
-  Film, 
-  UserCheck,
-  Zap,
-  HardDrive,
-  Loader2
-} from 'lucide-react';
+import { Plus, Trash2, X, Upload, Users, PlaySquare, GraduationCap, CheckCircle2, Clock, Sparkles, Check, Film, UserCheck, Zap, HardDrive, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { fetchCompleteList } from '../api/pagedLists';
@@ -86,9 +69,9 @@ const AdminTrainingVideos = () => {
   const filteredVideos = videos;
   const total = Number(data?.total)||0;
   const stats = data?.stats || {total:0,assignedCourses:0,enrolledStaff:0};
-  useEffect(()=>{
+  
     if(data && !isFetching && page>Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
-  },[data,isFetching,page,total]);
+  
 
   const addVideoMutation = useMutation({
     mutationFn: async (videoData) => {
@@ -343,7 +326,7 @@ const AdminTrainingVideos = () => {
                     <div className="flex items-center gap-2 text-[11px] text-[var(--muted)] pt-1">
                       <span className="flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" />
-                        {new Date(video.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                        {formatBusinessDate(new Date(video.created_at),undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
                       </span>
                     </div>
                   </div>

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
 import ListPagination from '../components/ui/ListPagination';
 import { getLoanMembersPage } from '../services/loanServices';
-import { Search, Loader2, Eye, Phone, MapPin } from 'lucide-react';
+import { Loader2, Eye, Phone, MapPin } from 'lucide-react';
 import { format } from 'date-fns';
 import MemberDetailsSidebar from '../components/MemberDetailsSidebar';
 import OriginationMobileLoanMemberList from './OriginationMobileLoanMemberList';
@@ -17,9 +17,11 @@ const OriginationLoanMembersList = () => {
 
   // Debounce the search input
   React.useEffect(() => {
+    // An unchanged search must never reset a page (including on initial mount).
+    if (searchTerm === debouncedSearch) return;
     const timer = setTimeout(() => {setDebouncedSearch(searchTerm);setPage(1);}, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   const {data:response,isLoading,isFetching,error,refetch}=useQuery({
     queryKey:['origination','leads','members',debouncedSearch,page],
@@ -27,7 +29,7 @@ const OriginationLoanMembersList = () => {
   });
   const members=response?.members||[];
   const total=response?.total??0;
-  React.useEffect(()=>{if(response&&!isFetching&&page>Math.max(1,Math.ceil(total/25)))setPage(Math.max(1,Math.ceil(total/25)));},[response,isFetching,page,total]);
+  if (response && !isFetching && page > Math.max(1, Math.ceil(total / 25))) setPage(Math.max(1, Math.ceil(total / 25)));
   const pagination={page,total,limit:25,setPage,loading:isFetching,error,retry:refetch};
 
   const formatLoanTypes = (loans) => {

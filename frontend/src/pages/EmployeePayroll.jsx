@@ -1,20 +1,8 @@
-import React, { useState } from 'react';
+import { formatCalendarMonthYear } from '../utils/calendarDates.js';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
-import { 
-  Download, 
-  Eye, 
-  IndianRupee, 
-  TrendingDown, 
-  TrendingUp, 
-  Wallet, 
-  X,
-  FileText,
-  CalendarDays,
-  ShieldCheck,
-  CheckCircle2,
-  AlertCircle
-} from 'lucide-react';
+import { Download, Eye, IndianRupee, TrendingDown, TrendingUp, Wallet, X, FileText, CheckCircle2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
@@ -99,8 +87,7 @@ const EmployeePayroll = () => {
   };
 
   const getMonthYearString = (month, year) => {
-    const date = new Date(year, month - 1, 1);
-    return date.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+    return formatCalendarMonthYear(month, year, 'en-US');
   };
 
   const handleDownload = async (payslip) => {

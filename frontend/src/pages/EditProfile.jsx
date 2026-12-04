@@ -1,22 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { calendarDateKey } from '../utils/calendarDates.js';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
-import { 
-  ArrowLeft, 
-  Loader2, 
-  Save, 
-  AlertCircle, 
-  User, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Shield, 
-  Heart, 
-  HeartHandshake, 
-  Globe, 
-  CalendarDays, 
-  CheckCircle2,
-  Lock
-} from 'lucide-react';
+import { Loader2, Save, AlertCircle, User, Shield, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
@@ -56,8 +41,9 @@ const EditProfile = () => {
 
   const profileData = responseData?.profile;
 
-  useEffect(() => {
-    if (profileData) {
+  const [previousProfile, setPreviousProfile] = useState(null);
+  if (profileData && previousProfile !== profileData) {
+    setPreviousProfile(profileData);
       setFormData({
         firstName: profileData.firstName || '',
         lastName: profileData.lastName || '',
@@ -67,14 +53,13 @@ const EditProfile = () => {
         gender: profileData.gender || '',
         maritalStatus: profileData.maritalStatus || '',
         nationality: profileData.nationality || '',
-        dateOfBirth: profileData.dateOfBirth ? new Date(profileData.dateOfBirth).toISOString().split('T')[0] : '',
+        dateOfBirth: calendarDateKey(profileData.dateOfBirth),
         bloodGroup: profileData.bloodGroup || '',
         emergencyContact: profileData.emergencyContact || '',
         emergencyPhone: profileData.emergencyPhone || '',
         themePreference: profileData.themePreference || 'system'
       });
-    }
-  }, [profileData]);
+  }
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data) => {

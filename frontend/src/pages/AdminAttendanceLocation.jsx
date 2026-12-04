@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import { formatBusinessDate, formatBusinessTime, parseAttendanceTimestamp } from '../utils/calendarDates.js';
+import { useCallback, useEffect, useRef } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -35,13 +36,13 @@ const AdminAttendanceLocation = () => {
     },
   });
 
-  const hidePhotoInfo = () => {
+  const hidePhotoInfo = useCallback(() => {
     photoRequest.current++;
     if(photoObjectUrl.current){URL.revokeObjectURL(photoObjectUrl.current);photoObjectUrl.current=null;}
     infoWindowRef.current?.close();
-  };
+  }, []);
 
-  const showPhotoInfo = async (key, marker, index) => {
+  const showPhotoInfo = useCallback(async (key, marker, index) => {
     const infoWindow=infoWindowRef.current,map=mapInstanceRef.current;
     if(!infoWindow||!map||!data)return;
     hidePhotoInfo();
@@ -76,7 +77,7 @@ const AdminAttendanceLocation = () => {
         imageSlot.replaceChildren(img);
       }catch{if(request===photoRequest.current)imageSlot.textContent='Photo unavailable';}
     }
-  };
+  }, [data, hidePhotoInfo]);
   useEffect(()=>()=>{photoRequest.current++;if(photoObjectUrl.current)URL.revokeObjectURL(photoObjectUrl.current);},[]);
 
   useEffect(() => {
@@ -242,7 +243,7 @@ const AdminAttendanceLocation = () => {
     };
 
     loadGoogleMapsScript();
-  }, [data]);
+  }, [data, showPhotoInfo, hidePhotoInfo]);
 
   const showAllMarkers = () => {
     if (window.__showAllMarkers) window.__showAllMarkers();
@@ -277,13 +278,13 @@ const AdminAttendanceLocation = () => {
   }
 
   const { record, employee, punches } = data;
-  const displayDate = new Date(record.date).toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  const displayDate = formatBusinessDate(new Date(record.date), 'en-US', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
   const employeeName = `${employee.firstName} ${employee.lastName}`;
 
-  const checkInTime = record.checkIn ? new Date(record.checkIn).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : 'No record';
+  const checkInTime = record.checkIn ? formatBusinessTime(parseAttendanceTimestamp(record.checkIn), 'en-US', { hour: '2-digit', minute: '2-digit' }) : 'No record';
   const checkInCoordsStr = (record.checkInLat && record.checkInLng) ? `${parseFloat(record.checkInLat).toFixed(6)}, ${parseFloat(record.checkInLng).toFixed(6)}` : 'No location';
 
-  const checkOutTime = record.checkOut ? new Date(record.checkOut).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : 'Missing';
+  const checkOutTime = record.checkOut ? formatBusinessTime(parseAttendanceTimestamp(record.checkOut), 'en-US', { hour: '2-digit', minute: '2-digit' }) : 'Missing';
   const checkOutCoordsStr = (record.checkOutLat && record.checkOutLng) ? `${parseFloat(record.checkOutLat).toFixed(6)}, ${parseFloat(record.checkOutLng).toFixed(6)}` : 'No location';
 
   return (
@@ -379,7 +380,7 @@ const AdminAttendanceLocation = () => {
                             <div>
                               <div className="flex items-center gap-1.5">
                                 <p className="text-xs font-semibold text-[var(--brand-deep)]">
-                                  {new Date(punch.punchTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                                  {formatBusinessTime(parseAttendanceTimestamp(punch.punchTime), 'en-US', { hour: '2-digit', minute: '2-digit' })}
                                 </p>
                               </div>
                               <p className="text-[11px] truncate max-w-[140px] text-[var(--brand-deep)]/80">

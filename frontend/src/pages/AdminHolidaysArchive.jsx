@@ -1,5 +1,5 @@
 import PrivateImage from '../components/PrivateImage';
-import React from 'react';
+
 import PageLoader from '../components/PageLoader';
 import { ArrowLeft, Calendar as CalendarIcon, Loader2, RotateCcw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';

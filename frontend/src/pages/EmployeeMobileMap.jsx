@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
@@ -25,7 +25,7 @@ const EmployeeMobileMap = () => {
   
   const [currentLocation, setCurrentLocation] = useState(null);
   const [address, setAddress] = useState('Locating your position...');
-  const [locationError, setLocationError] = useState('');
+  const [locationError, setLocationError] = useState(() => navigator.geolocation ? '' : 'Geolocation is not supported by your device browser.');
   const [isInsideGeofence, setIsInsideGeofence] = useState(null); // null = checking, true/false
   const [distanceToNearest, setDistanceToNearest] = useState(null);
   const [mapLockoutSeconds, setMapLockoutSeconds] = useState(null);
@@ -43,7 +43,7 @@ const EmployeeMobileMap = () => {
   }, [action, navigate]);
 
   // Fetch geofences from backend
-  const { data, isLoading: loadingGeofences, error: geofencesError } = useQuery({
+  const { data, isLoading: loadingGeofences } = useQuery({
     queryKey: ['employee', 'geofences'],
     queryFn: async () => {
       try {
@@ -58,7 +58,7 @@ const EmployeeMobileMap = () => {
             } else {
               setMapLockoutSeconds(600);
             }
-          } catch (e) {
+          } catch {
             setMapLockoutSeconds(600);
           }
         }
@@ -81,10 +81,7 @@ const EmployeeMobileMap = () => {
 
   // Get user location
   useEffect(() => {
-    if (!navigator.geolocation) {
-      setLocationError('Geolocation is not supported by your device browser.');
-      return;
-    }
+    if (!navigator.geolocation) return;
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
@@ -101,12 +98,12 @@ const EmployeeMobileMap = () => {
           } else {
             setAddress(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
           }
-        } catch (e) {
+        } catch {
           setAddress(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
         }
       },
       (error) => {
-        let msg = 'Unable to retrieve location.';
+        let msg;
         switch (error.code) {
           case error.PERMISSION_DENIED:
             msg = 'Location permission denied. Please enable location services in your device settings.';

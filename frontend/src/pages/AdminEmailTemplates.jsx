@@ -1,31 +1,8 @@
-import React, { useState, useMemo } from 'react';
+import { formatBusinessTime } from '../utils/calendarDates.js';
+import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import SearchBar from '../components/ui/SearchBar';
-import { 
-  Mail, 
-  ArrowLeft, 
-  Archive, 
-  Trash2, 
-  MailOpen, 
-  Clock, 
-  MoreVertical, 
-  CornerUpLeft, 
-  CornerUpRight, 
-  Star, 
-  ShieldCheck, 
-  UserCheck, 
-  CalendarDays, 
-  Briefcase, 
-  CheckCircle2, 
-  XCircle,
-  Search,
-  Users,
-  Sparkles,
-  ChevronDown,
-  FileCheck2,
-  Award,
-  GraduationCap
-} from 'lucide-react';
+import { Mail, ArrowLeft, Archive, Trash2, MailOpen, Clock, MoreVertical, CornerUpLeft, CornerUpRight, Star, ShieldCheck, UserCheck, CalendarDays, Briefcase, CheckCircle2, XCircle, Users, Sparkles, ChevronDown, FileCheck2, Award, GraduationCap } from 'lucide-react';
 import WelcomeEmailTemplate from '../components/emailTemplates/WelcomeEmailTemplate';
 import LeaveEmailTemplate from '../components/emailTemplates/LeaveEmailTemplate';
 import ResetPasswordEmailTemplate from '../components/emailTemplates/ResetPasswordEmailTemplate';
@@ -46,7 +23,7 @@ const AdminEmailTemplates = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
 
-  const templates = [
+  const templates = useMemo(() => [
     {
       id: 'welcome',
       name: 'Employee Invitation',
@@ -164,7 +141,7 @@ const AdminEmailTemplates = () => {
       subject: 'Document Verification Successful - Onboarding Cleared',
       content: <CandidateDocumentsVerifiedEmailTemplate />
     }
-  ];
+  ], []);
 
   // Category counts
   const categoryCounts = useMemo(() => {
@@ -391,7 +368,7 @@ const AdminEmailTemplates = () => {
                 </div>
 
                 <div className="flex items-center gap-1.5 text-[var(--muted)] text-xs">
-                  <span className="text-[11px] hidden sm:inline">{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (Just now)</span>
+                  <span className="text-[11px] hidden sm:inline">{formatBusinessTime(new Date(),[], { hour: '2-digit', minute: '2-digit' })} (Just now)</span>
                   <button className="hover:bg-[var(--surface-alt)] p-1.5 rounded-full transition-colors cursor-pointer" title="Star message">
                     <Star className="w-3.5 h-3.5 text-[var(--icon-muted)]" />
                   </button>

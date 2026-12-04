@@ -1,21 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  X, 
-  Phone, 
-  MapPin, 
-  Calendar, 
-  Clock, 
-  CheckCircle2, 
-  UserPlus, 
-  XCircle, 
-  Loader2, 
-  RefreshCw, 
-  Briefcase, 
-  Check,
-  TrendingUp
-} from 'lucide-react';
+import { motion } from 'framer-motion';
+import { X, Phone, MapPin, Calendar, Clock, CheckCircle2, UserPlus, XCircle, Loader2, Briefcase, Check, TrendingUp } from 'lucide-react';
 import { format } from 'date-fns';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateLeadStatus } from '../services/loanServices';
@@ -48,7 +34,9 @@ const LeadDetailsSidebar = ({ isOpen, onClose, lead, type = 'loan' }) => {
     isSale ? 'Current Account / Corporate Banking' : 'Personal Loan'
   );
 
-  useEffect(() => {
+  const [previousLeadView, setPreviousLeadView] = useState(null);
+  if (previousLeadView?.isOpen !== isOpen || previousLeadView?.lead !== lead || previousLeadView?.isSale !== isSale) {
+    setPreviousLeadView({ isOpen, lead, isSale });
     if (isOpen) {
       setViewMode('details');
       if (isSale) {
@@ -57,7 +45,7 @@ const LeadDetailsSidebar = ({ isOpen, onClose, lead, type = 'loan' }) => {
         setSelectedType(lead?.loan_type || 'Personal Loan');
       }
     }
-  }, [isOpen, lead, isSale]);
+  }
 
   const loanStatusMutation = useMutation({
     mutationFn: ({ id, status, loan_type }) => updateLeadStatus(id, status, loan_type),

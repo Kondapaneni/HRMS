@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
-import { Search, ChevronLeft, ChevronRight, ArrowUpDown, ChevronDown } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 import SearchBar from './SearchBar';
-import StatusBadge from './StatusBadge';
+import './StatusBadge';
 import Button from './Button';
 
 /**

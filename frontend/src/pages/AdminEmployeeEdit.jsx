@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, User, Briefcase, Clock } from 'lucide-react';
@@ -41,8 +41,9 @@ const AdminEmployeeEdit = () => {
     }
   });
 
-  useEffect(() => {
-    if (!employeeQuery.data || !employeeQuery.data.employee) return;
+  const [previousEmployeeData, setPreviousEmployeeData] = useState(null);
+  if (employeeQuery.data?.employee && employeeQuery.data !== previousEmployeeData) {
+    setPreviousEmployeeData(employeeQuery.data);
 
     const emp = employeeQuery.data.employee;
 
@@ -53,7 +54,7 @@ const AdminEmployeeEdit = () => {
     for (const key of ['gender','maritalStatus','weekOff']) if (cleanData[key]) cleanData[key] = cleanData[key].charAt(0).toUpperCase() + cleanData[key].slice(1).toLowerCase();
 
     setFormData(cleanData);
-  }, [employeeQuery.data]);
+  }
 
   const canViewSalary = employeeQuery.data?.canViewSalary === true;
   const updateEmployeeMutation = useMutation({

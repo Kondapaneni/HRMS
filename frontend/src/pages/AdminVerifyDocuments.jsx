@@ -1,29 +1,14 @@
-import React, { useState, useMemo } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import React, { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  X,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  Loader2,
-  FileText,
-  AlertCircle,
-  Send,
-  ArrowLeft,
-  Clock,
-  Lock,
-  Building2,
-  User,
-  ShieldCheck,
-  Check
-} from 'lucide-react';
+import { X, CheckCircle2, Eye, FileText, AlertCircle, Send, ArrowLeft, Clock, Lock, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { downloadCandidateDocument } from '../services/candidateFiles';
 import { useParams, useNavigate } from 'react-router-dom';
 import documentVerifiedEmailTemplateHtml from '../../../backend/src/Templates/candidate_documents_verified_email.html?raw';
-import { useAuth } from '../contexts/AuthContext';
+
 import StatCard from '../components/ui/StatCard';
 import StatusBadge from '../components/ui/StatusBadge';
 import Button from '../components/ui/Button';
@@ -101,7 +86,7 @@ const AdminDocumentCard = ({ docType, currentDoc, onUpdateStatus, isUpdating, is
               <div className="truncate flex-1">
                 <p className="text-xs font-medium text-[var(--text)] truncate">{currentDoc.file_name}</p>
                 <p className="text-[10px] text-[var(--muted)]">
-                  Uploaded {new Date(currentDoc.uploaded_at).toLocaleDateString()}
+                  Uploaded {formatBusinessDate(new Date(currentDoc.uploaded_at))}
                 </p>
               </div>
             </div>
@@ -172,7 +157,7 @@ const AdminVerifyDocuments = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { profile } = useAuth();
+
 
   const [updatingDocId, setUpdatingDocId] = React.useState(null);
   const [filterTab, setFilterTab] = useState('All');
@@ -287,7 +272,7 @@ const AdminVerifyDocuments = () => {
     Array.isArray(application?.application_timeline) &&
     application.application_timeline.some((t) => t.status_change === 'Documents Verified');
 
-  const filteredDocs = useMemo(() => {
+  const filteredDocs = (() => {
     return documentTypes.filter((doc) => {
       const current = getDoc(doc.id);
       if (filterTab === 'Required') return doc.isRequired;
@@ -295,7 +280,7 @@ const AdminVerifyDocuments = () => {
       if (filterTab === 'Pending') return current && current.status !== 'verified' && current.status !== 'rejected';
       return true;
     });
-  }, [filterTab, documents]);
+  })();
 
   if (isAppLoading || isDocsLoading) return <PageLoader message="Loading documents..." />;
 

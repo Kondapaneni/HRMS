@@ -1,22 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Search,
-  Loader2,
-  Activity,
-  Users,
-  CalendarDays,
-  Building2,
-  Clock,
-  Check,
-  Award,
-  BarChart3,
-  ChevronRight,
-  Briefcase,
-  Sparkles
-} from 'lucide-react';
+import { Loader2, Activity, Users, CalendarDays, Building2, Clock, Check, Award, BarChart3, ChevronRight, Briefcase, Sparkles } from 'lucide-react';
 import {
   BarChart,
   Bar,
@@ -127,11 +113,9 @@ const AdminPerformance = () => {
     staleTime: 30 * 1000,
   });
 
-  useEffect(() => {
-    if ((!selectedEmpId || !employees.some((e) => e.id === selectedEmpId)) && employees.length > 0) {
-      setSelectedEmpId(employees[0].id);
-    }
-  }, [employees, selectedEmpId]);
+  if (employees.length > 0 && (!selectedEmpId || !employees.some(e => e.id === selectedEmpId))) {
+    setSelectedEmpId(employees[0].id);
+  }
 
   const { data: perfData, isLoading: isLoadingPerf } = useQuery({
     queryKey: ['admin', 'performance', selectedEmpId],

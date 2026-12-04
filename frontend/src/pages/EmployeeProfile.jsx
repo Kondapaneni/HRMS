@@ -1,13 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { formatBusinessDate, calendarDateKey, businessDateKey } from '../utils/calendarDates.js';
+import { useState } from 'react';
+
+
 import PageLoader from '../components/PageLoader';
-import { 
-  User, Mail, Phone, MapPin, Briefcase, CalendarDays, Building2,
-  Shield, CreditCard, Heart, HeartHandshake, Globe, Clock3, Laptop,
-  Calendar, Clock, UserCheck, Users, Search, Edit3, ChevronDown, ChevronUp, Camera,
-  Sparkles, CheckCircle2, History, Award, AlertCircle, Trash2, Lock, ShieldCheck, X
-} from 'lucide-react';
+import { User, Mail, Phone, MapPin, Briefcase, CalendarDays, Building2, Shield, CreditCard, Heart, HeartHandshake, Globe, Clock3, Laptop, Calendar, Clock, UserCheck, Users, Edit3, ChevronDown, ChevronUp, Camera, History, ShieldCheck, X } from 'lucide-react';
 import MfaSecurityCard from '../components/MfaSecurityCard';
 import { Tree, TreeNode } from 'react-organizational-chart';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
@@ -75,7 +71,7 @@ const EmployeeProfile = () => {
 
   const formatDate = (val) => {
     if (!val) return 'Not set';
-    return new Date(val).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    return formatBusinessDate(new Date(val),'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   };
 
   const handleImageUpload=async(e)=>{
@@ -84,7 +80,7 @@ const EmployeeProfile = () => {
     setIsUploading(true);
     try{
       const form=new FormData();form.append('avatar_file',file);
-      const {data}=await api.post('/employee/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
+      await api.post('/employee/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
       queryClient.invalidateQueries({queryKey:['employee','profile']});
       await fetchProfile();
       toast.success('Profile picture updated successfully!');
@@ -95,7 +91,7 @@ const EmployeeProfile = () => {
   const renderTimeline = () => {
     let history = [];
     if (timeline) {
-      try { history = JSON.parse(timeline); } catch (e) { history = []; }
+      try { history = JSON.parse(timeline); } catch { history = []; }
     }
     if (!history.length) {
       history = [{ date: joinDate, title: 'Joined Company', description: `Started as ${position || 'Employee'}` }];
@@ -106,21 +102,21 @@ const EmployeeProfile = () => {
       }
     }
 
-    if (joinDate) {
-      const join = new Date(joinDate);
-      const now = new Date();
+    if (calendarDateKey(joinDate)) {
+      const join = new Date(calendarDateKey(joinDate) + 'T00:00:00Z');
+      const now = new Date(businessDateKey() + 'T00:00:00Z');
       let yearsCompleted = 0;
       while (true) {
         yearsCompleted++;
         const anniversaryDate = new Date(join);
-        anniversaryDate.setFullYear(join.getFullYear() + yearsCompleted);
+        anniversaryDate.setUTCFullYear(join.getUTCFullYear() + yearsCompleted);
         
         if (anniversaryDate > now) {
            break;
         }
         
         if (profileData?.status?.toLowerCase() !== 'active' && profileData?.employmentStatusDate) {
-           const exitDate = new Date(profileData.employmentStatusDate);
+           const exitDate = new Date(calendarDateKey(profileData.employmentStatusDate) + 'T00:00:00Z');
            if (anniversaryDate > exitDate) {
                break;
            }
@@ -736,7 +732,7 @@ const EmployeeProfile = () => {
                   doubleClick={{ disabled: true }}
                   panOnScroll={true}
                 >
-                  {({ zoomIn, zoomOut, resetTransform }) => {
+                  {() => {
                     return (
                       <div className="relative w-full h-full">
                         <TransformComponent wrapperClass="!w-full !h-full" contentClass="min-w-max min-h-max flex items-start justify-center pt-16 pb-32 px-16">

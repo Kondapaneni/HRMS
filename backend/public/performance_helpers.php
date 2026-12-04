@@ -1,7 +1,11 @@
 <?php
-function getPeerEmployees($conn, $managerId, $department, $currentEmployeeId) {
-    if (!$managerId) return [];
-    
+
+function getPeerEmployees($conn, $managerId, $department, $currentEmployeeId)
+{
+    if (!$managerId) {
+        return [];
+    }
+
     $stmt = $conn->prepare('
         SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email,
                e.department, e.position, e.status, e.avatar, e."joinDate", e."managerId"
@@ -12,29 +16,30 @@ function getPeerEmployees($conn, $managerId, $department, $currentEmployeeId) {
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function getSubordinateTree($conn, $employeeId, array &$employeeMap = null, array $visited = []) {
-    if (!$employeeId || isset($visited[(string)$employeeId]) || count($visited)>=50) return [];
-    $visited[(string)$employeeId]=true;
+function getSubordinateTree($conn, $employeeId, array &$employeeMap = null, array $visited = [])
+{
+    if (!$employeeId || isset($visited[(string)$employeeId]) || count($visited) >= 50) {
+        return [];
+    }
+    $visited[(string)$employeeId] = true;
 
     if ($employeeMap === null) {
-        $stmt = $conn->prepare('
-            WITH RECURSIVE subordinates AS (
-                SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email,
-                       e.department, e.position, e.status, e.avatar, e."joinDate", e."managerId"
-                FROM employee e
-                WHERE e."managerId" = ? AND e.status = \'active\'
-                UNION
-                SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email,
-                       e.department, e.position, e.status, e.avatar, e."joinDate", e."managerId"
-                FROM employee e
-                JOIN subordinates s ON e."managerId" = s.id
-                WHERE e.status = \'active\'
-            )
-            SELECT id, "employeeId", "userId", "firstName", "lastName", email, department, position, status, avatar, "joinDate", "managerId" FROM subordinates
-        ');
+        $stmt = $conn->prepare((
+            "\n            WITH RECURSIVE subordinates AS (\n                SELECT e.id, "
+            . "e.\"employeeId\", e.\"userId\", e.\"firstName\", e.\"lastName\", e.email,\n               "
+            . "        e.department, e.position, e.status, e.avatar, e.\"joinDate\", e.\"managerId\"\n   "
+            . "             FROM employee e\n                WHERE e.\"managerId\" = ? AND e.status = "
+            . "'active'\n                UNION\n                SELECT e.id, e.\"employeeId\", "
+            . "e.\"userId\", e.\"firstName\", e.\"lastName\", e.email,\n                       "
+            . "e.department, e.position, e.status, e.avatar, e.\"joinDate\", e.\"managerId\"\n           "
+            . "     FROM employee e\n                JOIN subordinates s ON e.\"managerId\" = s.id\n     "
+            . "           WHERE e.status = 'active'\n            )\n            SELECT id, "
+            . '"employeeId", "userId", "firstName", "lastName", email, department, position, status, '
+            . "avatar, \"joinDate\", \"managerId\" FROM subordinates\n        "
+        ));
         $stmt->execute([(string)$employeeId]);
         $subordinates = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        
+
         $employeeMap = [];
         foreach ($subordinates as $emp) {
             $mgrId = $emp['managerId'];
@@ -43,16 +48,17 @@ function getSubordinateTree($conn, $employeeId, array &$employeeMap = null, arra
             }
         }
     }
-    
-    $reports = array_values(array_filter($employeeMap[$employeeId] ?? [],fn($r)=>!isset($visited[(string)$r['id']])));
-    
+
+    $reports = array_values(array_filter($employeeMap[$employeeId] ?? [], fn($r)=>!isset($visited[(string)$r['id']])));
+
     foreach ($reports as &$report) {
-        $report['reports'] = getSubordinateTree($conn, $report['id'], $employeeMap,$visited);
+        $report['reports'] = getSubordinateTree($conn, $report['id'], $employeeMap, $visited);
     }
     return $reports;
 }
 
-function flattenEmployeePerformanceTree(array $tree): array {
+function flattenEmployeePerformanceTree(array $tree): array
+{
     $flat = [];
     foreach ($tree as $node) {
         $flat[] = $node;
@@ -63,7 +69,8 @@ function flattenEmployeePerformanceTree(array $tree): array {
     return $flat;
 }
 
-function buildMonthIntervals(int $count, string $referenceDate): array {
+function buildMonthIntervals(int $count, string $referenceDate): array
+{
     $intervals = [];
     $current = new DateTime($referenceDate);
     $current->modify('first day of this month');
@@ -79,50 +86,70 @@ function buildMonthIntervals(int $count, string $referenceDate): array {
     return $intervals;
 }
 
-function normalizeStatus(string $status, ?string $checkIn): string {
+function normalizeStatus(string $status, ?string $checkIn): string
+{
     $status = strtolower(trim($status));
 
-    if (in_array($status, [
+    if (
+        in_array($status, [
         'present',
         'present (late)',
         'present (early)',
         'present (early+late)',
         'present (checkout missing)',
         'present (late+checkout missing)'
-    ], true)) {
+        ], true)
+    ) {
         return 'present';
     }
 
-    if (in_array($status, [
+    if (
+        in_array($status, [
         'paid leave',
         'unpaid leave',
         'sandwich leave',
         'missed'
-    ], true)) {
+        ], true)
+    ) {
         return 'leave';
     }
 
     return 'ignore';
 }
 
-function buildPerformanceIntervalSummary(array $employee, string $startDate, string $endDate, array $holidays, array $attendanceByEmployee): array {
+function buildPerformanceIntervalSummary(
+    array $employee,
+    string $startDate,
+    string $endDate,
+    array $holidays,
+    array $attendanceByEmployee
+): array {
     $joinDate = !empty($employee['joinDate']) ? substr($employee['joinDate'], 0, 10) : null;
     $intervalStart = substr($startDate, 0, 10);
     $intervalEnd = substr($endDate, 0, 10);
-    
+
     $emptySummary = [
         'employee' => $employee, 'totalPresent' => 0, 'totalLeave' => 0,
         'totalWorkdays' => 0, 'totalHours' => 0, 'attendancePct' => 0, 'leavePct' => 0,
     ];
 
-    if ($joinDate !== null && $joinDate > $intervalEnd) return $emptySummary;
-    if ($joinDate !== null && $joinDate > $intervalStart) $intervalStart = $joinDate;
-    if ($intervalStart > $intervalEnd) return $emptySummary;
+    if ($joinDate !== null && $joinDate > $intervalEnd) {
+        return $emptySummary;
+    }
+    if ($joinDate !== null && $joinDate > $intervalStart) {
+        $intervalStart = $joinDate;
+    }
+    if ($intervalStart > $intervalEnd) {
+        return $emptySummary;
+    }
 
     $attendanceRecords = $attendanceByEmployee[$employee['userId'] ?? $employee['id']] ?? [];
 
-    $present = 0; $leave = 0; $totalDays = 0; $totalHours = 0.0;
-    
+    $present = 0;
+    $leave = 0;
+    $totalDays = 0;
+    $totalHours = 0.0;
+
     // Parse week off
     $weekOff = 'sunday'; // default
     if (isset($employee['weekOff'])) {
@@ -135,12 +162,13 @@ function buildPerformanceIntervalSummary(array $employee, string $startDate, str
     while ($current <= $limit) {
         $date = $current->format('Y-m-d');
         $dayName = strtolower($current->format('l'));
-        
+
         $isHoliday = isset($holidays[$date]);
         $isWeekOff = in_array($dayName, $weekOffDays);
 
         $record = $attendanceRecords[$date] ?? null;
-        $status = $record !== null ? normalizeStatus($record['status'] ?? 'missed', $record['checkIn'] ?? null) : 'missed';
+        $status = $record !== null ? normalizeStatus($record['status'] ?? 'missed', $record['checkIn'] ?? null)
+            : 'missed';
 
         if ($status === 'present') {
             $present++;
@@ -166,25 +194,26 @@ function buildPerformanceIntervalSummary(array $employee, string $startDate, str
     ];
 }
 
-function buildWeeklyMetrics(array $employee, array $attendanceByEmployee, string $today): array {
+function buildWeeklyMetrics(array $employee, array $attendanceByEmployee, string $today): array
+{
     $attendanceRecords = $attendanceByEmployee[$employee['userId'] ?? $employee['id']] ?? [];
-    
+
     $currentDate = new DateTime($today);
     $dayOfWeek = (int)$currentDate->format('N'); // 1 (Mon) to 7 (Sun)
     $monday = (clone $currentDate)->modify('-' . ($dayOfWeek - 1) . ' days');
-    
+
     $weeks = [];
     for ($i = 5; $i >= 0; $i--) {
         $wStart = (clone $monday)->modify("-{$i} weeks");
         $wEnd = (clone $wStart)->modify('+6 days');
-        
+
         $startStr = $wStart->format('Y-m-d');
         $endStr = $wEnd->format('Y-m-d');
         $capEndStr = ($endStr > $today) ? $today : $endStr;
-        
+
         $totalHours = 0.0;
         $presentDays = 0;
-        
+
         $iter = clone $wStart;
         $limit = new DateTime($capEndStr);
         while ($iter <= $limit) {
@@ -199,13 +228,13 @@ function buildWeeklyMetrics(array $employee, array $attendanceByEmployee, string
             }
             $iter->modify('+1 day');
         }
-        
+
         $isCurrentWeek = ($i === 0);
         $label = $wStart->format('M d') . ' - ' . $wEnd->format('M d');
         if ($isCurrentWeek) {
             $label .= ' (This Week)';
         }
-        
+
         $weeks[] = [
             'startDate' => $startStr,
             'endDate' => $endStr,
@@ -220,25 +249,45 @@ function buildWeeklyMetrics(array $employee, array $attendanceByEmployee, string
     return $weeks;
 }
 
-function buildCurrentMonthSummary(array $employee, string $today, array $holidays, array $attendanceByEmployee): array {
+function buildCurrentMonthSummary(array $employee, string $today, array $holidays, array $attendanceByEmployee): array
+{
     $monthStart = date('Y-m-01', strtotime($today));
     $dateEnd = substr($today, 0, 10);
     return buildPerformanceIntervalSummary($employee, $monthStart, $dateEnd, $holidays, $attendanceByEmployee);
 }
 
-function buildMetrics(array $employee, array $months, array $holidays, array $attendanceByEmployee, ?string $referenceDate = null): array {
+function buildMetrics(
+    array $employee,
+    array $months,
+    array $holidays,
+    array $attendanceByEmployee,
+    ?string $referenceDate = null
+): array {
     $monthly = [];
-    $totalPresent = 0; $totalLeave = 0; $totalWorkdays = 0; $totalHours = 0.0;
+    $totalPresent = 0;
+    $totalLeave = 0;
+    $totalWorkdays = 0;
+    $totalHours = 0.0;
     $referenceDate = $referenceDate !== null ? substr($referenceDate, 0, 10) : null;
     $joinDate = !empty($employee['joinDate']) ? substr($employee['joinDate'], 0, 10) : null;
 
     foreach ($months as $month) {
         $monthEnd = $month['end'];
-        if ($referenceDate !== null && $monthEnd > $referenceDate) $monthEnd = $referenceDate;
-        if ($joinDate !== null && $joinDate > $monthEnd) continue;
+        if ($referenceDate !== null && $monthEnd > $referenceDate) {
+            $monthEnd = $referenceDate;
+        }
+        if ($joinDate !== null && $joinDate > $monthEnd) {
+            continue;
+        }
 
-        $summary = buildPerformanceIntervalSummary($employee, $month['start'], $monthEnd, $holidays, $attendanceByEmployee);
-        
+        $summary = buildPerformanceIntervalSummary(
+            $employee,
+            $month['start'],
+            $monthEnd,
+            $holidays,
+            $attendanceByEmployee
+        );
+
         $monthly[] = [
             'present' => $summary['totalPresent'],
             'leave' => $summary['totalLeave'],
@@ -271,8 +320,11 @@ function buildMetrics(array $employee, array $months, array $holidays, array $at
     ];
 }
 
-function calculatePerformanceAverage(array $items, string $field): float {
-    if (empty($items)) return 0;
+function calculatePerformanceAverage(array $items, string $field): float
+{
+    if (empty($items)) {
+        return 0;
+    }
     $sum = array_sum(array_column($items, $field));
     return round($sum / count($items), 1);
 }

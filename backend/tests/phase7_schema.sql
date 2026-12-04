@@ -73,4 +73,38 @@ BEGIN
 END
 $loan$;
 
+-- Phase 09D: verify the restored schema's date contracts, independent of session timezone.
+DO $dates$
+DECLARE n integer; zone text;
+BEGIN
+ SELECT count(*) INTO n FROM information_schema.columns
+ WHERE table_schema='public' AND data_type='date' AND
+ ( (table_name='attendance' AND column_name='date')
+ OR (table_name='employee' AND column_name IN ('joinDate','dateOfBirth'))
+ OR (table_name='leaves' AND column_name IN ('startDate','endDate'))
+ OR (table_name='company_holidays' AND column_name='holidayDate') );
+ IF n<>6 THEN RAISE EXCEPTION 'Business calendar DATE contract changed'; END IF;
+ SELECT count(*) INTO n FROM information_schema.columns
+ WHERE table_schema='public' AND table_name='attendance' AND column_name IN ('checkIn','checkOut')
+ AND data_type='timestamp without time zone';
+ IF n<>2 THEN RAISE EXCEPTION 'Legacy IST punch timestamp contract changed'; END IF;
+ SELECT count(*) INTO n FROM information_schema.columns
+ WHERE table_schema='public' AND table_name='shift_times' AND column_name IN ('startTime','endTime')
+ AND data_type='time without time zone';
+ IF n<>2 THEN RAISE EXCEPTION 'Shift wall clock contract changed'; END IF;
+ FOREACH zone IN ARRAY ARRAY['UTC','Asia/Kolkata','America/Los_Angeles','Pacific/Auckland'] LOOP
+   PERFORM set_config('TimeZone',zone,true);
+   IF (timestamptz '2026-12-31 18:30:00+00' AT TIME ZONE 'Asia/Kolkata')::date<>date '2027-01-01'
+     OR (timestamptz '2026-12-31 18:29:59+00' AT TIME ZONE 'Asia/Kolkata')::date<>date '2026-12-31'
+     THEN RAISE EXCEPTION 'IST date boundary changed in %',zone; END IF;
+   IF (timestamp '2027-01-01 09:30:00' AT TIME ZONE 'Asia/Kolkata')<>timestamptz '2027-01-01 04:00:00+00'
+     THEN RAISE EXCEPTION 'Legacy punch instant changed in %',zone; END IF;
+   IF date '2028-02-28'+1<>date '2028-02-29' OR date '2028-02-29'+1<>date '2028-03-01'
+     THEN RAISE EXCEPTION 'Leap-day arithmetic changed in %',zone; END IF;
+ END LOOP;
+ PERFORM set_config('TimeZone','UTC',true);
+ RAISE NOTICE 'Phase 09D schema and four-timezone date contracts passed';
+END
+$dates$;
+
 ROLLBACK;

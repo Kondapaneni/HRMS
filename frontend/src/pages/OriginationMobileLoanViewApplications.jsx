@@ -1,5 +1,5 @@
 import PrivateLoanImage from '../components/PrivateLoanImage';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
@@ -86,8 +86,10 @@ export default function OriginationMobileLoanViewApplications({
     formData?.timeline || application?.form_data?.timeline || []
   );
 
-  // Sync state if application is loaded via async query
-  useEffect(() => {
+  // Synchronize local editable state only when the source snapshot changes.
+  const [sourceSnapshot, setSourceSnapshot] = useState({ application, formData });
+  if (sourceSnapshot.application !== application || sourceSnapshot.formData !== formData) {
+    setSourceSnapshot({ application, formData });
     if (application) {
       if (application.status) setLocalStatus(application.status);
       const docs = formData?.documents || application.documents || application.form_data?.documents || {};
@@ -95,7 +97,7 @@ export default function OriginationMobileLoanViewApplications({
       const timeline = formData?.timeline || application.form_data?.timeline || [];
       setLocalTimeline(timeline);
     }
-  }, [application, formData]);
+  }
 
   useEffect(() => {
     if (previewDoc) {

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Search, 
@@ -218,7 +218,7 @@ const EmployeeMobileSearchBar = ({ placeholder = "Search your pages, leaves, pay
     });
 
     return items;
-  }, [user]);
+  }, [emp?.featureAccess?.canLoanOrigination, emp?.featureAccess?.canSalesOrigination, emp?.featureAccess?.canBranchOperations]);
 
   const filteredPages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

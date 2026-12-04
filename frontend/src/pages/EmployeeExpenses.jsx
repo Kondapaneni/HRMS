@@ -1,25 +1,12 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
-import { 
-  Plus, 
-  Loader2, 
-  Upload, 
-  FileText, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  Eye, 
-  Trash2,
-  IndianRupee,
-  Receipt,
-  X,
-  Sparkles
-} from 'lucide-react';
+import { Plus, Loader2, Upload, CheckCircle2, XCircle, Clock, Eye, Trash2, IndianRupee, Receipt, X } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
-import { downloadExpenseReceipt, fetchExpenseReceipt } from '../services/privateMedia';
+import { downloadExpenseReceipt } from '../services/privateMedia';
 import EmployeeMobileExpenses from './EmployeeMobileExpenses';
 import Button from '../components/ui/Button';
 
@@ -280,7 +267,7 @@ const EmployeeExpenses = () => {
                     return (
                       <tr key={exp.id} className="hover:bg-[var(--brand-tint)]/15 transition-colors">
                         <td className="p-4 font-semibold text-[var(--text)]">
-                          {new Date(exp.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {formatBusinessDate(new Date(exp.created_at),'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                         </td>
                         <td className="p-4">
                           <p className="font-semibold text-[var(--text)]">{exp.title}</p>

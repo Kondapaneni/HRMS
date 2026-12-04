@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {usePrivateAvatar} from '../PrivateAvatarImage';
 
 /**
@@ -23,9 +23,9 @@ export const Avatar = ({
   style = {},
   ...rest
 }) => {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState(null);
   const resolvedSrc=usePrivateAvatar(src);
-  useEffect(()=>setHasError(false),[resolvedSrc]);
+  const hasError = resolvedSrc != null && failedSrc === resolvedSrc;
 
   // Compute initials
   const initials = React.useMemo(() => {
@@ -109,7 +109,7 @@ export const Avatar = ({
           <img
             src={resolvedSrc}
             alt={alt || name}
-            onError={() => setHasError(true)}
+            onError={() => setFailedSrc(resolvedSrc)}
             className="w-full h-full object-cover block shrink-0"
             style={{
               width: `${pxSize}px`,

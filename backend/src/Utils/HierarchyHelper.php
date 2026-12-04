@@ -75,7 +75,9 @@ class HierarchyHelper
         }
 
         // Fetch the employee record corresponding to the logged in user
-        $stmt = $conn->prepare('SELECT id, "userId", "employeeId", department FROM employee WHERE "userId" = ? LIMIT 1');
+        $stmt = $conn->prepare(
+            'SELECT id, "userId", "employeeId", department FROM employee WHERE "userId" = ? LIMIT 1'
+        );
         $stmt->execute([$userId]);
         $currentEmp = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -120,7 +122,9 @@ class HierarchyHelper
         $employeeIds = [];
 
         foreach ($reports as $rep) {
-            if ((string)$rep['id']===(string)$currentEmp['id']) continue;
+            if ((string)$rep['id'] === (string)$currentEmp['id']) {
+                continue;
+            }
             if (!empty($rep['userId'])) {
                 $employeeUserIds[] = (string)$rep['userId'];
             }

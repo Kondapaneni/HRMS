@@ -1,13 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { formatBusinessDate, calendarDateKey, businessDateKey } from '../utils/calendarDates.js';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
-import {
-  User, Mail, Phone, MapPin, Briefcase, CalendarDays, Building2,
-  Shield, CreditCard, Heart, HeartHandshake, Globe, Clock3, Laptop,
-  Calendar, Clock, UserCheck, Users, Camera, ChevronRight, FileText,
-  X, Edit2, Sparkles, Building, CheckCircle2, AlertCircle,
-  RefreshCw, ShieldCheck
-} from 'lucide-react';
+import { User, Mail, Phone, MapPin, Briefcase, CalendarDays, Building2, Shield, CreditCard, Heart, HeartHandshake, Globe, Clock3, Laptop, Calendar, Clock, UserCheck, Users, Camera, ChevronRight, X, Edit2, Building, ShieldCheck } from 'lucide-react';
 import MfaSecurityCard from '../components/MfaSecurityCard';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -81,7 +76,7 @@ const EmployeeMobileProfile = () => {
 
   const formatDate = (val) => {
     if (!val) return 'Not set';
-    return new Date(val).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+    return formatBusinessDate(new Date(val),'en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
   };
 
   const handleImageUpload=async(e)=>{
@@ -90,7 +85,7 @@ const EmployeeMobileProfile = () => {
     setIsUploading(true);
     try{
       const form=new FormData();form.append('avatar_file',file);
-      const {data}=await api.post('/employee/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
+      await api.post('/employee/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
       queryClient.invalidateQueries({queryKey:['employee','profile']});
       await fetchProfile();
       toast.success('Profile picture updated successfully!');
@@ -160,7 +155,7 @@ const EmployeeMobileProfile = () => {
   const renderTimeline = () => {
     let history = [];
     if (timeline) {
-      try { history = JSON.parse(timeline); } catch (e) { history = []; }
+      try { history = JSON.parse(timeline); } catch { history = []; }
     }
     if (!history.length) {
       history = [{ date: joinDate, title: 'Joined Company', description: `Started as ${position || 'Employee'}` }];
@@ -171,14 +166,14 @@ const EmployeeMobileProfile = () => {
       }
     }
 
-    if (joinDate) {
-      const join = new Date(joinDate);
-      const now = new Date();
+    if (calendarDateKey(joinDate)) {
+      const join = new Date(calendarDateKey(joinDate) + 'T00:00:00Z');
+      const now = new Date(businessDateKey() + 'T00:00:00Z');
       let yearsCompleted = 0;
       while (true) {
         yearsCompleted++;
         const anniversaryDate = new Date(join);
-        anniversaryDate.setFullYear(join.getFullYear() + yearsCompleted);
+        anniversaryDate.setUTCFullYear(join.getUTCFullYear() + yearsCompleted);
         if (anniversaryDate > now) break;
         const title = `${yearsCompleted}${yearsCompleted === 1 ? 'st' : yearsCompleted === 2 ? 'nd' : yearsCompleted === 3 ? 'rd' : 'th'} Work Anniversary`;
         if (!history.some(e => e.title === title)) {

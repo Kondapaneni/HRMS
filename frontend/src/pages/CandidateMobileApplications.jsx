@@ -1,6 +1,7 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import { downloadOfferLetter } from '../utils/offerLetterFiles';
 import { downloadResume } from '../utils/resumeFiles';
-import React from 'react';
+
 import { 
   FileText, 
   ChevronRight, 
@@ -13,7 +14,7 @@ import {
 import { Link } from 'react-router-dom';
 
 const CandidateMobileApplications = ({ 
-  applications, total, getStatusBadge, setIsTimelineModalOpen, setTimelineApp 
+  applications, total, setIsTimelineModalOpen, setTimelineApp 
 }) => {
   const getBadgeStyle = (status) => {
     switch (status) {
@@ -113,7 +114,7 @@ const CandidateMobileApplications = ({
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--muted)]">Applied On</p>
                     <p className="text-xs font-semibold text-[var(--text)] mt-0.5 flex items-center gap-1">
                       <Calendar size={12} className="text-[var(--brand-deep)]" />
-                      {new Date(app.appliedDate).toLocaleDateString()}
+                      {formatBusinessDate(new Date(app.appliedDate))}
                     </p>
                   </div>
 
@@ -121,7 +122,7 @@ const CandidateMobileApplications = ({
                     <p className="text-[9px] font-semibold uppercase tracking-wider text-[var(--muted)]">Latest Activity</p>
                     <p className="text-xs font-semibold text-[var(--text)] mt-0.5 flex items-center gap-1">
                       <Clock size={12} className="text-[#1F9D55]" />
-                      {new Date(latestUpdate).toLocaleDateString()}
+                      {formatBusinessDate(new Date(latestUpdate))}
                     </p>
                   </div>
 

@@ -1,29 +1,14 @@
-import React, { useState, useRef } from 'react';
+import { formatBusinessTime, businessMonthKey, businessDateKey, calendarDateKey, formatCalendarDate, localCalendarDate, parseAttendanceTimestamp } from '../utils/calendarDates.js';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
-import { 
-  Calendar as CalendarIcon, 
-  Clock, 
-  LogIn, 
-  LogOut, 
-  Filter, 
-  ChevronLeft, 
-  ChevronRight, 
-  CheckCircle2, 
-  AlertCircle,
-  CalendarDays,
-  CalendarCheck2,
-  Loader2
-} from 'lucide-react';
+import { Clock, LogIn, LogOut, Filter, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, CalendarDays, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { motion } from 'framer-motion';
+
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
 
 const EmployeeMobileAttendance = () => {
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const [selectedMonth, setSelectedMonth] = useState(businessMonthKey);
 
   const { data: history = [], isLoading: loading, isFetching, error: queryError } = useQuery({
     queryKey: ['employee', 'attendance', selectedMonth],
@@ -35,10 +20,10 @@ const EmployeeMobileAttendance = () => {
     staleTime: 5 * 60 * 1000,
   });
 
-  const hasLoadedOnce = useRef(false);
-  if (!loading && history) {
-    hasLoadedOnce.current = true;
-  }
+
+
+
+
 
   const error = queryError ? 'Failed to load attendance history.' : null;
   const presentCount = history.filter(r => r.status?.toLowerCase().startsWith('present')).length;
@@ -59,12 +44,8 @@ const EmployeeMobileAttendance = () => {
   };
 
   const filteredHistory = history.filter(record => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const rDateZero = new Date(record.date);
-    rDateZero.setHours(0, 0, 0, 0);
-
-    if (rDateZero > today) {
+    const dateKey = calendarDateKey(record.date);
+    if (!dateKey || dateKey > businessDateKey()) {
       return false;
     }
 
@@ -125,14 +106,14 @@ const EmployeeMobileAttendance = () => {
   const formatClockTime = (isoString) => {
     if (!isoString) return '--:--';
     try {
-      const date = new Date(isoString);
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+      const date = parseAttendanceTimestamp(isoString);
+      return formatBusinessTime(date, [], { hour: '2-digit', minute: '2-digit', hour12: true });
     } catch {
       return '--:--';
     }
   };
 
-  if (!hasLoadedOnce.current && loading && !history.length) {
+  if (loading && !history.length) {
     return <PageLoader message="Loading Attendance History..." />;
   }
 
@@ -223,7 +204,7 @@ const EmployeeMobileAttendance = () => {
           </button>
 
           <span className="text-sm font-semibold text-[var(--text)] select-none flex items-center gap-1.5">
-            {format(new Date(selectedMonth + '-01'), 'MMMM yyyy')}
+            {formatCalendarDate(selectedMonth + '-01', undefined, {month:'long',year:'numeric'})}
             {isFetching && <Loader2 className="w-3.5 h-3.5 text-[var(--brand)] animate-spin inline-block" />}
           </span>
 
@@ -284,7 +265,7 @@ const EmployeeMobileAttendance = () => {
         ) : (
           <div className="space-y-3">
             {filteredHistory.map((record, index) => {
-              const dateObj = new Date(record.date);
+              const dateObj = localCalendarDate(record.date);
               const badge = getAttendanceBadge(record.status);
 
               return (

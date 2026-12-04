@@ -1,27 +1,16 @@
+import { formatBusinessDate } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
-import React, { useState } from 'react';
-import { 
-  Gift, 
-  Sparkles, 
-  PartyPopper, 
-  Calendar, 
-  Clock, 
-  Users, 
-  Heart,
-  Smile,
-  CheckCircle2,
-  Cake,
-  AlertCircle
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Sparkles, PartyPopper, Calendar, Smile, Cake, AlertCircle } from 'lucide-react';
+
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+
 import api from '../api/axios';
 import PageLoader from '../components/PageLoader';
 import toast from 'react-hot-toast';
 
 const EmployeeMobileBirthdays = () => {
-  const navigate = useNavigate();
+
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'week' | 'today'
 
   const { data: birthdays = [], isLoading: loading } = useQuery({
@@ -185,7 +174,7 @@ const EmployeeMobileBirthdays = () => {
                   {nextBirthday.department || 'Team Member'}
                 </p>
                 <p className="text-[11px] font-semibold text-[var(--brand-deep)]">
-                  {new Date(nextBirthday.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })}
+                  {formatBusinessDate(new Date(nextBirthday.date),'en-GB', { weekday: 'short', day: 'numeric', month: 'long' })}
                 </p>
               </div>
             </div>
@@ -302,7 +291,7 @@ const EmployeeMobileBirthdays = () => {
                         )}
                       </div>
                       <p className="text-[10px] text-[var(--muted)] font-medium truncate mt-0.5">
-                        {bday.department || 'Employee'} • {bdayDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                        {bday.department || 'Employee'} • {formatBusinessDate(bdayDate,'en-GB', { day: 'numeric', month: 'short' })}
                       </p>
                     </div>
                   </div>

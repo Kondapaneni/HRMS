@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   FormGrid,
@@ -14,7 +14,7 @@ import {
 } from './index';
 import { validateBusinessLoanForm, capitalizeWords, capitalizeText } from '../../utils/loanValidations';
 import { submitLoanApplication, getLoanApplications, deleteLoanApplication, updateLoanApplicationDetails } from '../../services/loanServices';
-import { Send, Save, Loader2, Download, CheckCircle2, Lock, ArrowLeft, Trash2 } from 'lucide-react';
+import { Send, Save, Loader2, CheckCircle2, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function BusinessLoanForm({ isEditMode: propEditMode, application: propApplication, onSaved }) {
@@ -107,7 +107,6 @@ export function BusinessLoanForm({ isEditMode: propEditMode, application: propAp
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDrafting, setIsDrafting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isLoadingData, setIsLoadingData] = useState(false);
   const [isAlreadySubmitted, setIsAlreadySubmitted] = useState(false);
   const [loadedAppId, setLoadedAppId] = useState(null);
   const [activeGuarantorTab, setActiveGuarantorTab] = useState(1);
@@ -204,14 +203,7 @@ export function BusinessLoanForm({ isEditMode: propEditMode, application: propAp
         if (formData[`${pfx}business_income_per_month`]) updateField(`${pfx}business_income_per_month`, '');
       }
     });
-  }, [
-    formData.gender, formData.marital_status, formData.employment, showParents, showHusband,
-    formData.has_co_applicant, formData.co_gender, formData.co_marital_status, formData.co_employment,
-    showCoParents, showCoHusband,
-    formData.guarantor_1_gender, formData.guarantor_1_marital_status, formData.guarantor_1_employment,
-    formData.guarantor_2_gender, formData.guarantor_2_marital_status, formData.guarantor_2_employment,
-    formData.guarantor_3_gender, formData.guarantor_3_marital_status, formData.guarantor_3_employment
-  ]);
+  }, [formData, updateField, showParents, showHusband, showCoParents, showCoHusband]);
 
   // Helper to populate all form fields from a saved application form_data object
   const populateFromData = (savedData) => {
@@ -298,48 +290,6 @@ export function BusinessLoanForm({ isEditMode: propEditMode, application: propAp
     });
   };
 
-  // Load saved application / draft JSON data directly from database
-  const loadSavedDataFromDB = async (showToast = false) => {
-    try {
-      setIsLoadingData(true);
-      const res = await getLoanApplications();
-      const passingLeadId = location.state?.lead_id || location.state?.id || location.state?.application?.lead_id || formData.lead_id;
-
-      if (res && res.applications && res.applications.length > 0) {
-        // Find existing application specifically matching the passing lead_id
-        const existingApp = res.applications.find(app => 
-          app.loan_type === 'Business Loan' && 
-          passingLeadId && 
-          String(app.lead_id) === String(passingLeadId) &&
-          (app.status === 'Draft' || app.status === 'Created')
-        );
-
-        if (existingApp && existingApp.status === 'Created') {
-          setIsAlreadySubmitted(true);
-        }
-
-        if (existingApp && existingApp.form_data) {
-          setLoadedAppId(existingApp.id || existingApp.application_id);
-          populateFromData(existingApp.form_data);
-          if (showToast) {
-            toast.success('Loaded saved application data!');
-          }
-        } else if (showToast) {
-          toast.error('No saved data found for this application.');
-        }
-      } else if (showToast) {
-        toast.error('No saved data found in database.');
-      }
-    } catch (err) {
-      console.error('Error loading application data from DB:', err);
-      if (showToast) {
-        toast.error('Failed to load application data from database.');
-      }
-    } finally {
-      setIsLoadingData(false);
-    }
-  };
-
   const isDraft = Boolean(
     location.state?.application?.status === 'Draft' ||
     propApplication?.status === 'Draft' ||
@@ -348,57 +298,61 @@ export function BusinessLoanForm({ isEditMode: propEditMode, application: propAp
   const isEditMode = Boolean((propEditMode || location.state?.mode === 'edit' || location.state?.isEdit) && !isDraft);
   const targetAppId = propApplication?.id || propApplication?.application_id || location.state?.application?.id || location.state?.application?.application_id || location.state?.id || loadedAppId;
 
-  // Auto-populate when profile data or navigation state resolves or on mount
-  useEffect(() => {
-    const directData = propApplication?.form_data || location.state?.application?.form_data || location.state?.form_data;
-    if (directData) {
-      populateFromData(directData);
-    }
-    
-    if (propApplication?.id || location.state?.application?.id || location.state?.application?.application_id) {
-      setLoadedAppId(propApplication?.id || location.state?.application?.id || location.state?.application?.application_id);
-    }
+  // Fetch only a matching draft/created application when navigation supplies no form data.
+  // Keep editable state separate from the fetched source; do not reload on window focus.
+  const directData = propApplication?.form_data || location.state?.application?.form_data || location.state?.form_data;
+  const passingLeadId = location.state?.lead_id || location.state?.id || location.state?.application?.lead_id || propApplication?.lead_id || formData.lead_id;
+  const shouldLoadSaved = !directData && !isEditMode && Boolean(passingLeadId);
+  const { data: savedApplication, isFetching: isLoadingData } = useQuery({
+    queryKey: ['origination', 'applications', 'draft-source', 'Business Loan', passingLeadId],
+    queryFn: async () => {
+      const res = await getLoanApplications();
+      return (res?.applications || []).find(app =>
+        app.loan_type === 'Business Loan' &&
+        String(app.lead_id) === String(passingLeadId) &&
+        (app.status === 'Draft' || app.status === 'Created')
+      ) || null;
+    },
+    enabled: shouldLoadSaved,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const savedSource = shouldLoadSaved ? savedApplication : null;
+  const [previousSource, setPreviousSource] = useState(null);
+  if (previousSource?.profile !== profile || previousSource?.route !== location.state ||
+      previousSource?.application !== propApplication || previousSource?.isEditMode !== isEditMode ||
+      previousSource?.saved !== savedSource) {
+    setPreviousSource({ profile, route: location.state, application: propApplication, isEditMode, saved: savedSource });
+    const sourceData = directData || savedSource?.form_data;
+    if (sourceData) populateFromData(sourceData);
 
-    if (!isEditMode && location.state?.application?.status === 'Created') {
+    const sourceId = propApplication?.id || location.state?.application?.id || location.state?.application?.application_id
+      || (savedSource?.form_data ? savedSource.id || savedSource.application_id : null);
+    if (sourceId) setLoadedAppId(sourceId);
+    if ((!isEditMode && location.state?.application?.status === 'Created') || savedSource?.status === 'Created') {
       setIsAlreadySubmitted(true);
     }
 
-    const nameFromSource = 
-      location.state?.name || 
-      location.state?.applicant_name || 
-      location.state?.application?.applicant_name ||
-      propApplication?.applicant_name ||
-      profile?.full_name || 
-      profile?.name || 
-      '';
+    const nameFromSource = location.state?.name || location.state?.applicant_name ||
+      location.state?.application?.applicant_name || propApplication?.applicant_name ||
+      profile?.full_name || profile?.name || '';
+    const phoneFromSource = location.state?.phone || location.state?.phone_number ||
+      location.state?.application?.phone_number || propApplication?.phone_number ||
+      profile?.phone || profile?.phone_number || profile?.mobile || '';
+    const leadIdFromSource = location.state?.lead_id || location.state?.id ||
+      location.state?.application?.lead_id || propApplication?.lead_id || '';
 
-    const phoneFromSource = 
-      location.state?.phone || 
-      location.state?.phone_number || 
-      location.state?.application?.phone_number ||
-      propApplication?.phone_number ||
-      profile?.phone || 
-      profile?.phone_number || 
-      profile?.mobile || 
-      '';
-
-    const leadIdFromSource = location.state?.lead_id || location.state?.id || location.state?.application?.lead_id || propApplication?.lead_id || '';
-
-    if (nameFromSource && !formData.applicant_name) {
+    if (nameFromSource && !formData.applicant_name && !sourceData?.applicant_name) {
       updateField('applicant_name', capitalizeWords(nameFromSource));
     }
-    if (phoneFromSource && !formData.phone_number) {
+    if (phoneFromSource && !formData.phone_number && !sourceData?.phone_number) {
       updateField('phone_number', String(phoneFromSource).replace(/\D/g, '').slice(0, 10));
     }
-    if (leadIdFromSource && !formData.lead_id) {
-      updateField('lead_id', leadIdFromSource);
-    }
-
-    // Load database application data if not populated directly
-    if (!directData && !isEditMode) {
-      loadSavedDataFromDB(false);
-    }
-  }, [profile, location.state, propApplication, isEditMode]);
+    if (leadIdFromSource && !formData.lead_id) updateField('lead_id', leadIdFromSource);
+  }
 
   const getCleanFormData = () => {
     const cleaned = {};
@@ -594,7 +548,7 @@ export function BusinessLoanForm({ isEditMode: propEditMode, application: propAp
     }
   };
 
-  const isReadOnly = Boolean(location.state?.readOnly || location.state?.isReadOnly || isAlreadySubmitted);
+
 
   const renderGuarantorForm = (idx) => {
     const pfx = `guarantor_${idx}_`;

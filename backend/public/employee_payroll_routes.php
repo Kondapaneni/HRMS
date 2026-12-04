@@ -1,4 +1,5 @@
 <?php
+
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
@@ -12,7 +13,11 @@ $app->get('/api/employee/payroll', function (Request $request, Response $respons
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('SELECT id, "employeeId", year, month, "netSalary", "detailsJson", "earningsJson", "deductionsJson", status FROM payslips WHERE "employeeId" = ? ORDER BY year DESC, month DESC');
+        $stmt = $conn->prepare((
+            'SELECT id, "employeeId", year, month, "netSalary", "detailsJson", "earningsJson", '
+            . '"deductionsJson", status FROM payslips WHERE "employeeId" = ? ORDER BY year DESC, month '
+            . 'DESC'
+        ));
         $stmt->execute([$decodedToken->id]);
         $payslips = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -24,10 +29,8 @@ $app->get('/api/employee/payroll', function (Request $request, Response $respons
             unset($ps['detailsJson'], $ps['earningsJson'], $ps['deductionsJson']);
         }
 
-        $response->getBody()->write(json_encode(['payslips' => $payslips]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
+        return \App\Utils\ApiResponse::json($response, 200, ['payslips' => $payslips]);
     } catch (Exception $e) {
-        $response->getBody()->write(json_encode(['error' => \App\Utils\SafeError::message($e)]));
-        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+        return \App\Utils\ApiResponse::json($response, 400, ['error' => \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));

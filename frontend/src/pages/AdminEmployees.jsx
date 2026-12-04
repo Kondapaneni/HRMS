@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { formatBusinessDate } from '../utils/calendarDates.js';
+import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
-import { Search, Plus, MoreVertical, Eye, Edit, Settings, Loader2, Users, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, MoreVertical, Eye, Edit, Settings, Loader2, Users, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
@@ -37,9 +38,9 @@ const AdminEmployees = () => {
   const employees = data?.employees || [];
   const total = Number(data?.total) || 0;
   const totalPages = Math.max(1, Math.ceil(total / limit));
-  useEffect(() => {
+  
     if (data && !isFetching && page > totalPages) setPage(totalPages);
-  }, [data, isFetching, page, totalPages]);
+  
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -49,7 +50,7 @@ const AdminEmployees = () => {
 
   const formatDate = (dateString) => {
     if (!dateString) return 'Not set';
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return formatBusinessDate(new Date(dateString),'en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'

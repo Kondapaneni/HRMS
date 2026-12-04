@@ -1,30 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../api/axios';
 import { fetchCompleteList } from '../api/pagedLists';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
-import {
-  ArrowLeft,
-  ArrowRight, 
-  CheckCircle2, 
-  Shield, 
-  Clock, 
-  Building2, 
-  CheckSquare, 
-  Disc, 
-  Layers, 
-  Check, 
-  Sparkles, 
-  RefreshCw,
-  FileText, 
-  Users,
-  Search
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Shield, Clock, Building2, CheckSquare, Disc, Layers, Check, Sparkles, RefreshCw, FileText, Users } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
 import Button from '../components/ui/Button';
-import StatusBadge from '../components/ui/StatusBadge';
+import '../components/ui/StatusBadge';
 
 const DEPARTMENTS = [
   'Engineering',
@@ -102,8 +86,9 @@ const AssessmentCreate = () => {
     enabled: isEditing
   });
 
-  useEffect(() => {
-    if (existingAssessment && isEditing) {
+  const [previousAssessment, setPreviousAssessment] = useState(null);
+  if (existingAssessment && isEditing && existingAssessment !== previousAssessment) {
+    setPreviousAssessment(existingAssessment);
       setForm({
         title: existingAssessment.title || '',
         department: existingAssessment.department || 'IT',
@@ -123,8 +108,7 @@ const AssessmentCreate = () => {
       const sqs = existingAssessment.selected_questions || [];
       const ids = sqs.map(q => typeof q === 'object' ? q.id : q).filter(Boolean);
       setSelectedIds(ids);
-    }
-  }, [existingAssessment, isEditing]);
+  }
 
   const saveMutation = useMutation({
     mutationFn: async (payload) => {
@@ -377,7 +361,7 @@ const AssessmentCreate = () => {
                     const isMultiple = item.question_type === 'mcq_multiple';
                     let opts = item.options || [];
                     if (typeof opts === 'string') {
-                      try { opts = JSON.parse(opts); } catch (e) { opts = []; }
+                      try { opts = JSON.parse(opts); } catch { opts = []; }
                     }
 
                     return (

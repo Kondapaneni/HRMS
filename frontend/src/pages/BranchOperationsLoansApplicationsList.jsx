@@ -1,33 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import SearchBar from '../components/ui/SearchBar';
 import ListPagination from '../components/ui/ListPagination';
-import { 
-  Search, 
-  CheckCircle2, 
-  Clock, 
-  XCircle, 
-  Briefcase, 
-  Building2, 
-  User, 
-  FileText, 
-  ChevronLeft, 
-  ChevronRight, 
-  Eye, 
-  ArrowUpRight, 
-  RefreshCw, 
-  ExternalLink, 
-  Calendar, 
-  ShieldCheck, 
-  Phone, 
-  X,
-  Check,
-  FileEdit,
-  Loader2
-} from 'lucide-react';
+import { CheckCircle2, Clock, XCircle, Briefcase, Building2, User, FileText, Eye, ArrowUpRight, RefreshCw, ExternalLink, Calendar, ShieldCheck, Phone, X, Check, FileEdit } from 'lucide-react';
 import { format } from 'date-fns';
 import { getLoanApplicationsPage } from '../services/loanServices';
 import BranchOperationsMobileLoansApplicationsList from './BranchOperationsMobileLoansApplicationsList';
@@ -44,7 +22,7 @@ const formatDateSafe = (dateStr, formatPattern = 'MMM d, yyyy') => {
   try {
     const d = new Date(dateStr);
     return isNaN(d.getTime()) ? '—' : format(d, formatPattern);
-  } catch (e) {
+  } catch {
     return '—';
   }
 };
@@ -128,12 +106,14 @@ const BranchOperationsLoansApplicationsList = () => {
 
   // Debounce search input (300ms)
   useEffect(() => {
+    // An unchanged search must never reset a page (including on initial mount).
+    if (searchTerm === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   const {data:response,isLoading,isFetching,error,refetch}=useQuery({
     queryKey:['branchOperations','applications','list',page,limit,debouncedSearch,statusFilter,loanTypeFilter,sortBy],

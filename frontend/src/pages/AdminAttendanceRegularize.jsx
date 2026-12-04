@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import { businessMonthKey, businessDateKey, calendarDateKey, businessClockKey, parseAttendanceTimestamp, formatBusinessTime, formatCalendarDate } from '../utils/calendarDates.js';
+import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
-import { ArrowLeft, Search, Calendar, MapPin, AlertCircle, X, CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Search, Calendar, MapPin, AlertCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from '../api/axios';
@@ -17,10 +18,7 @@ const AdminAttendanceRegularize = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   
   const selectedEmployeeId = searchParams.get('employee') || '';
-  const selectedMonth = searchParams.get('month') || (() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  })();
+  const selectedMonth = searchParams.get('month') || businessMonthKey();
 
   const setSelectedEmployeeId = (id) => {
     const newParams = new URLSearchParams(searchParams);
@@ -118,13 +116,13 @@ const AdminAttendanceRegularize = () => {
       return 'missing';
     }
 
-    const isToday = new Date(rec.date).toDateString() === new Date().toDateString();
+    const isToday = calendarDateKey(rec.date) === businessDateKey();
     const shiftWindow = parseShiftWindow(employeeDetails?.shiftTime);
 
     if (rec.checkIn && !rec.checkOut) {
       if (isToday) return 'present';
       if (shiftWindow) {
-        const checkInValue = new Date(rec.checkIn).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
+        const checkInValue = businessClockKey(parseAttendanceTimestamp(rec.checkIn));
         if (checkInValue > shiftWindow.start) return 'present (late+checkout missing)';
       }
       return 'present (checkout missing)';
@@ -133,8 +131,8 @@ const AdminAttendanceRegularize = () => {
     if (rec.checkIn && rec.checkOut) {
       if (!shiftWindow) return 'present';
       
-      const checkInValue = new Date(rec.checkIn).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
-      const checkOutValue = new Date(rec.checkOut).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
+      const checkInValue = businessClockKey(parseAttendanceTimestamp(rec.checkIn));
+      const checkOutValue = businessClockKey(parseAttendanceTimestamp(rec.checkOut));
 
       const isLateCheckIn = checkInValue > shiftWindow.start;
       const isEarlyCheckout = checkOutValue < shiftWindow.end;
@@ -215,7 +213,7 @@ const AdminAttendanceRegularize = () => {
         };
       case 'paid leave':
       case 'unpaid leave':
-      case 'sandwich leave':
+      case 'sandwich leave': {
         let labelStr = computedStatus.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
         if (computedStatus === 'sandwich leave') labelStr = 'Sandwich';
         return {
@@ -225,6 +223,7 @@ const AdminAttendanceRegularize = () => {
           badge: 'bg-[var(--surface)] text-[var(--accent-pink-deep)]',
           label: labelStr
         };
+      }
       case 'holiday':
         return {
           bg: 'bg-[var(--surface-alt)]',
@@ -279,8 +278,7 @@ const AdminAttendanceRegularize = () => {
 
   const formatTime = (datetime) => {
     if (!datetime) return '';
-    const date = new Date(datetime);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return formatBusinessTime(parseAttendanceTimestamp(datetime), [], { hour: '2-digit', minute: '2-digit' });
   };
 
   const calculateHours = (inTime, outTime) => {
@@ -307,12 +305,10 @@ const AdminAttendanceRegularize = () => {
     let inTime = '';
     let outTime = '';
     if (record.checkIn) {
-      const d = new Date(record.checkIn);
-      inTime = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      inTime = businessClockKey(parseAttendanceTimestamp(record.checkIn));
     }
     if (record.checkOut) {
-      const d = new Date(record.checkOut);
-      outTime = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      outTime = businessClockKey(parseAttendanceTimestamp(record.checkOut));
     }
 
     setModalCheckIn(inTime);
@@ -390,9 +386,8 @@ const AdminAttendanceRegularize = () => {
     ));
 
     const dayCells = attendanceData.map((rec, index) => {
-      const dateObj = new Date(rec.date);
-      const dayNum = dateObj.getDate();
-      const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+      const dayNum = Number(calendarDateKey(rec.date).slice(8, 10));
+      const dayName = formatCalendarDate(rec.date, 'en-US', { weekday: 'short' });
       const computedStatus = getComputedStatus(rec);
       const palette = getStatusPalette(computedStatus);
 
@@ -467,7 +462,7 @@ const AdminAttendanceRegularize = () => {
             <Calendar size={16} />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-[var(--text)]">Attendance Calendar — {new Date(`${selectedMonth}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h3>
+            <h3 className="text-sm font-semibold text-[var(--text)]">Attendance Calendar — {formatCalendarDate(`${selectedMonth}-01`, 'en-US', { month: 'long', year: 'numeric' })}</h3>
             <p className="text-xs text-[var(--muted)]">{employeeDetails ? `${employeeDetails.firstName} ${employeeDetails.lastName}` : 'Employee'} • {employeeDetails?.shiftTime || 'Default Shift'}</p>
           </div>
         </div>

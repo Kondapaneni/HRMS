@@ -1,30 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import { getBusinessCalendarDate, formatCalendarMonth } from '../utils/calendarDates.js';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
 import { fetchCompleteList } from '../api/pagedLists';
-import { 
-  IndianRupee, 
-  Search, 
-  ChevronLeft, 
-  ChevronRight, 
-  Download, 
-  Eye, 
-  Calculator, 
-  X, 
-  Layers, 
-  Trash2, 
-  TrendingUp, 
-  CheckCircle2, 
-  Clock, 
-  FileText,
-  Sparkles
-} from 'lucide-react';
+import { IndianRupee, ChevronLeft, ChevronRight, Download, Eye, Calculator, X, Layers, Trash2, TrendingUp, CheckCircle2, Clock, FileText, Sparkles } from 'lucide-react';
 import { pdf } from '@react-pdf/renderer';
 import PayslipPDF from '../components/PayslipPDF';
 import EmployeeSelect from '../components/EmployeeSelect';
@@ -55,7 +40,7 @@ function numberToWords(num) {
 }
 
 const AdminPayroll = () => {
-  const { profile } = useAuth();
+
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   
@@ -76,8 +61,8 @@ const AdminPayroll = () => {
 
   // Generate Payslip Form
   const [selectedEmployee, setSelectedEmployee] = useState('');
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState(() => getBusinessCalendarDate().month);
+  const [selectedYear, setSelectedYear] = useState(() => getBusinessCalendarDate().year);
   const [generating, setGenerating] = useState(false);
 
   // Drawer / Modal State
@@ -175,11 +160,7 @@ const AdminPayroll = () => {
     }
   };
 
-  const getMonthName = (monthNum) => {
-    const date = new Date();
-    date.setMonth(monthNum - 1);
-    return date.toLocaleString('default', { month: 'long' });
-  };
+  const getMonthName = monthNum => formatCalendarMonth(monthNum, 'default');
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-IN', {
@@ -258,8 +239,8 @@ const AdminPayroll = () => {
                 className="w-full h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] rounded-[12px] text-xs text-[var(--text)] outline-none focus:ring-2 focus:ring-[var(--brand)] transition-all cursor-pointer"
               >
                 {Array.from({length: 12}, (_, i) => i + 1).map(m => {
-                  const currentDate = new Date();
-                  const isFuture = parseInt(selectedYear) > currentDate.getFullYear() || (parseInt(selectedYear) === currentDate.getFullYear() && m > currentDate.getMonth() + 1);
+                  const currentDate = getBusinessCalendarDate();
+                  const isFuture = parseInt(selectedYear) > currentDate.year || (parseInt(selectedYear) === currentDate.year && m > currentDate.month);
                   return (
                     <option key={m} value={m} disabled={isFuture}>
                       {getMonthName(m)}
@@ -278,7 +259,7 @@ const AdminPayroll = () => {
                 onChange={(e) => setSelectedYear(e.target.value)}
                 className="w-full h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] rounded-[12px] text-xs text-[var(--text)] outline-none focus:ring-2 focus:ring-[var(--brand)] transition-all cursor-pointer"
               >
-                {[(new Date()).getFullYear() - 2, (new Date()).getFullYear() - 1, (new Date()).getFullYear()].map(y => (
+                {[getBusinessCalendarDate().year - 2, getBusinessCalendarDate().year - 1, getBusinessCalendarDate().year].map(y => (
                   <option key={y} value={y}>{y}</option>
                 ))}
               </select>

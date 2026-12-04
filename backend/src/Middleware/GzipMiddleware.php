@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Middleware;
 
 use Psr\Http\Message\ResponseInterface as Response;
@@ -24,11 +25,13 @@ class GzipMiddleware
 
         // Only compress text-based or json responses
         $contentType = $response->getHeaderLine('Content-Type');
-        if (empty($contentType) || (
+        if (
+            empty($contentType) || (
             strpos($contentType, 'application/json') === false &&
             strpos($contentType, 'text/html') === false &&
             strpos($contentType, 'text/plain') === false
-        )) {
+            )
+        ) {
             return $response;
         }
 
@@ -39,7 +42,7 @@ class GzipMiddleware
 
         // Compress the body
         $compressed = $encoding === 'gzip' ? gzencode($body, 9) : gzdeflate($body, 9);
-        
+
         // Create a new stream for the compressed body
         $stream = fopen('php://memory', 'r+');
         fwrite($stream, $compressed);

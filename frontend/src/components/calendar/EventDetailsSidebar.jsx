@@ -1,24 +1,9 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { 
-  X, 
-  Calendar as CalendarIcon, 
-  Clock, 
-  MapPin, 
-  FileText, 
-  Trash2, 
-  Edit3, 
-  CheckCircle2, 
-  RotateCcw, 
-  AlertCircle,
-  User,
-  UserCheck, 
-  ArrowRightLeft, 
-  Loader2 
-} from 'lucide-react';
+import { X, Calendar as CalendarIcon, Clock, MapPin, FileText, CheckCircle2, UserCheck, ArrowRightLeft, Loader2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
-import toast from 'react-hot-toast';
+
 
 const EventDetailsSidebar = ({ 
   isOpen, 
@@ -69,7 +54,7 @@ const EventDetailsSidebar = ({
         formattedTime = startFormatted;
       }
     }
-  } catch {}
+  } catch { /* Malformed optional dates leave the existing fallback value. */ }
 
   return createPortal(
     <div 

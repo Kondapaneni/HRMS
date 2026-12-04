@@ -1,4 +1,5 @@
-import React from 'react';
+import { formatCalendarMonth } from '../utils/calendarDates.js';
+
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer';
 
 // Create styles
@@ -185,11 +186,7 @@ const formatCurrency = (amount) => {
   return `Rs. ${formatted}`;
 };
 
-const getMonthName = (monthNum) => {
-  const date = new Date();
-  date.setMonth(monthNum - 1);
-  return date.toLocaleString('default', { month: 'long' });
-};
+const getMonthName = monthNum => formatCalendarMonth(monthNum, 'default');
 
 function numberToWords(num) {
   const a = ['','One ','Two ','Three ','Four ', 'Five ','Six ','Seven ','Eight ','Nine ','Ten ','Eleven ','Twelve ','Thirteen ','Fourteen ','Fifteen ','Sixteen ','Seventeen ','Eighteen ','Nineteen '];
