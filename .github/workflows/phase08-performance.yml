@@ -1,0 +1,51 @@
+name: Phase 08 performance baseline
+on:
+  push:
+    branches: ['fix/phase08-performance']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phase08-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare immutable baseline
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/phase08-before" d33eb7c9a99a2095cea4a11fb76c842314317395
+          mkdir -p "$GITHUB_WORKSPACE/phase08-results"
+      - name: Install isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phase08-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/phase08-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/phase08-browser/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Measure baseline build and browser
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/phase08-before"
+          cd "$root/frontend"
+          npm ci --no-audit --no-fund
+          npm run build -- --manifest
+          node "$GITHUB_WORKSPACE/scripts/phase08_measure.mjs" "$root" "$GITHUB_WORKSPACE/phase08-results/before-build.json"
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/phase08-before-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
+          node "$GITHUB_WORKSPACE/scripts/phase08_browser.mjs" "$GITHUB_WORKSPACE/phase08-results/before-browser.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase08-baseline
+          path: phase08-results/
+          retention-days: 30
