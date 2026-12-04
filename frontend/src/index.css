@@ -738,9 +738,13 @@ html[data-standalone-pwa] body {
   display: flow-root;
 }
 html[data-standalone-pwa] #root {
-  height: var(--pwa-visible-height, 100dvh);
-  margin-block-start: var(--pwa-visible-top, 0px);
+  /* Bound the app to the containing screen even when native viewport
+     measurements are late or over-report the available height. */
+  height: 100%;
+  max-height: var(--pwa-visible-height, 100%);
+  margin-block-start: 0;
   min-height: 0;
+  overflow: hidden;
 }
 html[data-standalone-pwa] .rotate-device-page,
 html[data-standalone-pwa] .auth-screen {
@@ -769,8 +773,9 @@ html[data-standalone-pwa] [data-app-shell] > main {
     flex: 0 0 auto;
     pointer-events: auto;
     z-index: auto;
-    /* The shell already reserves the system inset. Do not count it twice. */
-    padding-bottom: max(0px, calc(12px - var(--pwa-safe-bottom))) !important;
+    /* The shell reserves the system inset. Keep a separate 12px visual
+       gap so the pill and its hit targets are entirely above the home area. */
+    padding-bottom: 12px !important;
   }
   html[data-standalone-pwa] .employee-chat-panel {
     margin-bottom: 12px;

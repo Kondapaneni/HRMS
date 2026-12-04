@@ -169,17 +169,29 @@ async function checkViewportBounds(page) {
   await page.waitForFunction(()=>{
     const root=document.getElementById('root'),shell=document.querySelector('[data-app-shell]'),vv=window.visualViewport;
     if(!root||!shell||!vv)return false;
-    const r=root.getBoundingClientRect(),s=shell.getBoundingClientRect(),h=shell.querySelector('header').getBoundingClientRect();
+    const r=root.getBoundingClientRect(),s=shell.getBoundingClientRect(),body=document.body.getBoundingClientRect();
+    const h=shell.querySelector('header').getBoundingClientRect();
     const nav=shell.querySelector('[data-mobile-nav]');
     const n=nav?.getBoundingClientRect();
+    const pill=nav?.querySelector('ul');
+    const p=pill?.getBoundingClientRect();
     const safeTop=parseFloat(getComputedStyle(shell).paddingTop)||0;
     const safeBottom=parseFloat(getComputedStyle(shell).paddingBottom)||0;
-    const visibleTop=vv.pageTop-window.scrollY;
-    return Math.abs(r.height-Math.floor(vv.height))<=2
-      && Math.abs(r.top-visibleTop)<=2
-      && Math.abs(s.height-r.height)<=2
-      && h.top>=r.top+safeTop-1
-      && (!n||n.height===0||Math.abs(n.bottom-(r.bottom-safeBottom))<=2);
+    const valid=Number.isFinite(vv.height)&&vv.height>0&&Math.abs(vv.scale-1)<0.01&&Math.abs(vv.width-innerWidth)<=2;
+    const heights=[innerHeight,document.documentElement.clientHeight,body.height,...(valid?[vv.height]:[])].filter(v=>Number.isFinite(v)&&v>0);
+    const available=Math.floor(Math.min(...heights));
+    // Bounding boxes alone are insufficient: the prior test allowed a root
+    // taller than its clipping ancestor and a bottom pill outside the screen.
+    const anchored=Math.abs(r.top-body.top)<=1&&Math.abs(r.top)<=1;
+    const fit=Math.abs(r.height-available)<=2&&r.bottom<=Math.min(body.bottom,innerHeight)+1;
+    const navFit=!n||n.height===0||(p&&Math.abs(n.bottom-(r.bottom-safeBottom))<=2
+      && p.bottom<=r.bottom-safeBottom-11&&p.top>=r.top
+      && [...nav.querySelectorAll('a')].every(el=>{
+        const x=el.getBoundingClientRect();
+        const hit=(y)=>el.contains(document.elementFromPoint(x.left+x.width/2,y));
+        return x.bottom<=p.bottom+1&&x.bottom<=body.bottom+1&&hit(x.top+3)&&hit(x.bottom-3);
+      }));
+    return anchored&&fit&&Math.abs(s.height-r.height)<=2&&h.top>=r.top+safeTop-1&&navFit;
   },null,{timeout:5000});
 }
 async function standaloneViewportGeometry(engine,browser){
@@ -199,19 +211,28 @@ async function standaloneViewportGeometry(engine,browser){
     await page.locator('.rotate-device-page').waitFor({state:'visible'});
     await page.setViewportSize({width:390,height:844});
     await page.locator('.rotate-device-page').waitFor({state:'detached'});
-    // Simulate delayed native visual viewport geometry: the layout viewport
-    // is portrait, but its visible origin/height arrive in a later event.
+    // Native geometry can report a positive document offset, an oversized
+    // height, or a stale landscape width. The root must stay anchored and the
+    // complete nav pill, including the lower edge of each link, must be tappable.
+    for(const sample of [
+      {height:844,pageTop:48,offsetTop:48,width:390},
+      {height:1000,pageTop:64,offsetTop:64,width:390},
+      {height:720,pageTop:48,offsetTop:48,width:390},
+      {height:390,pageTop:0,offsetTop:0,width:844},
+      {height:844,pageTop:0,offsetTop:0,width:390}
+    ]){
+      await page.evaluate(sample=>{
+        const vv=window.visualViewport;
+        for(const [key,value] of Object.entries(sample)){
+          Object.defineProperty(vv,key,{configurable:true,get:()=>value});
+        }
+        vv.dispatchEvent(new Event('resize'));
+        vv.dispatchEvent(new Event('scroll'));
+      },sample);
+      await checkViewportBounds(page);
+    }
     await page.evaluate(()=>{
-      const vv=window.visualViewport;
-      Object.defineProperty(vv,'height',{configurable:true,get:()=>720});
-      Object.defineProperty(vv,'pageTop',{configurable:true,get:()=>48});
-      vv.dispatchEvent(new Event('resize'));
-      vv.dispatchEvent(new Event('scroll'));
-    });
-    await checkViewportBounds(page);
-    await page.evaluate(()=>{
-      delete window.visualViewport.height;
-      delete window.visualViewport.pageTop;
+      for(const key of ['height','pageTop','offsetTop','width'])delete window.visualViewport[key];
       window.visualViewport.dispatchEvent(new Event('resize'));
     });
     await checkViewportBounds(page);
@@ -224,7 +245,7 @@ async function standaloneViewportGeometry(engine,browser){
     await tap(launcher(page));
     await checkPanel(page,true);
     assert.deepEqual(s.errors,[]);
-    report(engine,'employee-pwa','390x844 / 844x390','safe-area header and bottom dock; late viewport height and origin; restored geometry and real taps','passed');
+    report(engine,'employee-pwa','390x844 / 844x390','safe-area header; clipped ancestor bounds; stale offset and oversized height; complete dock hit targets and real taps','passed');
   }catch(e){
     await page.screenshot({path:out+'/'+engine+'-pwa-geometry.png'}).catch(()=>{});
     report(engine,'employee-pwa','390x844','standalone viewport geometry','failed',e);
