@@ -97,7 +97,7 @@ $app->get('/api/admin/employees/{id}', function (Request $request, Response $res
     
     try {
         $stmt = $conn->prepare('
-            SELECT e.*, b.name as branch_name, u."isActive", u."mfaEnabled" 
+            SELECT e.id, e."userId", e."employeeId", e."firstName", e."lastName", e.email, e.phone, e.address, e.gender, e."maritalStatus", e.nationality, e."dateOfBirth", e."bloodGroup", e."workEmail", e."panNumber", e.department, e."position", e.branch, e.salary, e."employmentType", e."noticePeriod", e."shiftTime", e."workMode", e."weekOff", e."joinDate", e."managerId", e.avatar, e.status, e.timeline, e."geoFenceEnabled", e."webAttendanceEnabled", e."emergencyContact", e."emergencyPhone", e."themePreference", e."employmentStatus", e."employmentStatusDate", e."employmentStatusReason", e.created_at, e.updated_at, b.name as branch_name, u."isActive", u."mfaEnabled" 
             FROM employee e 
             LEFT JOIN branches b ON e.branch = b.id
             LEFT JOIN users u ON e."userId" = u.id

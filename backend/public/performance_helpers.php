@@ -30,7 +30,7 @@ function getSubordinateTree($conn, $employeeId, array &$employeeMap = null, arra
                 JOIN subordinates s ON e."managerId" = s.id
                 WHERE e.status = \'active\'
             )
-            SELECT * FROM subordinates
+            SELECT id, "employeeId", "userId", "firstName", "lastName", email, department, position, status, avatar, "joinDate", "managerId" FROM subordinates
         ');
         $stmt->execute([(string)$employeeId]);
         $subordinates = $stmt->fetchAll(PDO::FETCH_ASSOC);

@@ -406,7 +406,7 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
     try {
         // Fetch attempt and assessment
         $attStmt = $conn->prepare('
-            SELECT att.*, a.passing_percentage, a.result_visibility, a.id as assessment_id, a.selected_questions, a.marks_per_question, a.duration_minutes, a.assigned_employee_ids, a.status AS assessment_status
+            SELECT att.start_time, att.answers_data, a.passing_percentage, a.result_visibility, a.id as assessment_id, a.selected_questions, a.marks_per_question, a.duration_minutes, a.assigned_employee_ids, a.status AS assessment_status
             FROM assessment_attempts att
             JOIN assessments a ON att.assessment_id = a.id
             WHERE att.id = ? AND att.employee_id = ? AND att.status = \'in_progress\' FOR UPDATE OF att
@@ -578,7 +578,7 @@ $app->get('/api/employee/assessments/attempts/{attemptId}/result', function (Req
 
     try {
         $stmt = $conn->prepare('
-            SELECT att.*, a.title as assessment_title, a.result_visibility, a.passing_percentage
+            SELECT att.answers_data, att.score AS total_score, att.total_marks AS max_score, att.percentage, att.passed, att.start_time, att.end_time, a.title as assessment_title, a.result_visibility, a.passing_percentage
             FROM assessment_attempts att
             JOIN assessments a ON att.assessment_id = a.id
             WHERE att.id = ? AND att.employee_id = ? AND att.status != \'in_progress\'

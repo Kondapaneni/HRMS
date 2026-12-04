@@ -179,7 +179,7 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
 
     // Get leaves with pagination
     $query = '
-        SELECT l.*, 
+        SELECT l.id, l."employeeId", l."leaveType", l."startDate", l."endDate", l.days, l.reason, l.status, l."appliedDate", l."approvedBy", l."createdAt", l."updatedAt", 
                e."firstName" as "empFirstName", e."lastName" as "empLastName", e."employeeId" as "empCode",
                u."firstName" as "appFirstName", u."lastName" as "appLastName"
         FROM leaves l

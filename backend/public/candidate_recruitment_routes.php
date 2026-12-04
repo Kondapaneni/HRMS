@@ -368,7 +368,7 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
     try {
         // Fetch applications with job details and timeline
         $stmt = $conn->prepare('
-            SELECT a.*, r.display_name AS resume_name, j.title as job_title, j.department as job_department 
+            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name, j.title as job_title, j.department as job_department 
             FROM applications a 
             JOIN jobs j ON a.job_id = j.id
             LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id

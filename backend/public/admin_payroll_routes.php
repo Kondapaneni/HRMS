@@ -26,7 +26,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
     }
 
     $query = '
-        SELECT p.*, 
+        SELECT p.id, p."employeeId", p.month, p.year, p."earningsJson", p."deductionsJson", p."detailsJson", p."netSalary", p.status, 
                e."firstName" as "empFirstName", e."lastName" as "empLastName", e."employeeId" as "empCode"
         FROM payslips p
         LEFT JOIN employee e ON p."employeeId" = e."userId"

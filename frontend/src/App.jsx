@@ -6,102 +6,11 @@ import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import Login from './pages/Login'
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 import { Toaster } from 'react-hot-toast'
 import Offline from './pages/Offline'
 import UpdateOverlay from './components/UpdateOverlay'
 import OrientationPageGate from './components/OrientationPageGate'
 import PageLoader from './components/PageLoader'
-
 
 // Keep the public entry light; load each protected route and its layout only on demand.
 const ChangePassword = React.lazy(() => import('./pages/ChangePassword'))
@@ -229,8 +138,6 @@ const queryClient = new QueryClient({
 // Opt in only reviewed query families; retain immediate remount fetching for
 // all other workflows until their mutation/invalidation contracts are audited.
 queryClient.setQueryDefaults(['employee', 'profile'], { staleTime: 60_000, refetchOnMount: true, refetchOnWindowFocus: 'always' })
-
-
 
 /**
  * Route role definitions — must mirror the backend require_role() calls.

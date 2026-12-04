@@ -81,7 +81,7 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
     try {
         // We need to fetch jobs along with the count of applications
         $stmt = $conn->prepare("
-            SELECT j.*, 
+            SELECT j.id, j.title, j.department, j.location, j.type, j.status, j.description, j.experience, j.salary_min, j.salary_max, j.vacancy, j.skills, j.qualification, j.deadline, j.description_pdf_url, j.created_at, j.updated_at, 
                    (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id) as applications_count
             FROM jobs j
             {$where}
@@ -245,7 +245,7 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         }
 
         $sql = "
-            SELECT a.*, r.display_name AS resume_name, j.title as job_title, j.department as job_department,
+            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name, j.title as job_title, j.department as job_department,
                    (SELECT COUNT(*) FROM candidate_documents cd WHERE cd.candidate_id = a.candidate_id AND (cd.status = 'pending' OR cd.status IS NULL)) as pending_documents_count
             FROM applications a 
             JOIN jobs j ON a.job_id = j.id
@@ -437,7 +437,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
 
     try {
         $sql = "
-            SELECT a.*, r.display_name AS resume_name,
+            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name,
                    j.title as job_title, 
                    j.department as job_department,
                    j.location as job_location,
