@@ -9,7 +9,10 @@ final class CandidateFileStorage
     public const MAX_BYTES = 5242880;
     public static function validKey(string $key, string $owner): bool
     {
-        return preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{48}\.pdf\z/', $key) === 1 &&
+        return preg_match(
+            '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{48}\.pdf\z/',
+            $key
+        ) === 1 &&
             str_starts_with($key, $owner . '/');
     }
     public static function newKey(string $owner): string
@@ -56,11 +59,19 @@ final class CandidateFileStorage
             throw new \RuntimeException('Storage unavailable');
         }
         $token = bin2hex(random_bytes(32));
-        $stmt = $conn->prepare('INSERT INTO private_storage.candidate_file_tickets(token_hash,operation,object_key,byte_count,content_hash) VALUES (?,?,?,?,?)');
-        $stmt->execute([hash('sha256', $token),$operation,$key,$bytes === null ? null : strlen($bytes),$bytes === null ? null : hash('sha256', $bytes)]);
+        $stmt = $conn->prepare((
+            'INSERT INTO '
+            . 'private_storage.candidate_file_tickets(token_hash,operation,object_key,byte_count,content_'
+            . 'hash) VALUES (?,?,?,?,?)'
+        ));
+        $stmt->execute([hash('sha256', $token),$operation,$key,$bytes === null ? null : strlen($bytes),
+            $bytes === null ? null : hash('sha256', $bytes)]);
         $context = stream_context_create([
-            'http' => ['method' => 'POST','header' => "Content-Type: " . ($bytes === null ? 'application/octet-stream' : 'application/pdf') . "\r\nX-File-Ticket: " . $token . "\r\nX-File-Operation: " . $operation . "\r\nConnection: close\r\n",
-                'content' => $bytes ?? '','timeout' => 35,'ignore_errors' => true,'follow_location' => 0,'max_redirects' => 0],
+            'http' => ['method' => 'POST','header' => "Content-Type: " . ($bytes === null
+                ? 'application/octet-stream' : 'application/pdf') . "\r\nX-File-Ticket: " . $token
+                . "\r\nX-File-Operation: " . $operation . "\r\nConnection: close\r\n",
+                'content' => $bytes ?? '','timeout' => 35,'ignore_errors' => true,'follow_location' => 0,
+                    'max_redirects' => 0],
             'ssl' => ['verify_peer' => true,'verify_peer_name' => true,'allow_self_signed' => false]
         ]);
         $stream = @fopen($base . '/functions/v1/candidate-files', 'rb', false, $context);

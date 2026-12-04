@@ -24,7 +24,10 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
         $queryParams = ['%' . $search . '%'];
     }
 
-    $assignment = "CASE WHEN jsonb_typeof(tv.assigned_employee_ids)='array' THEN jsonb_array_length(tv.assigned_employee_ids) ELSE 0 END";
+    $assignment = (
+        'CASE WHEN jsonb_typeof(tv.assigned_employee_ids)=\'array\' THEN '
+        . 'jsonb_array_length(tv.assigned_employee_ids) ELSE 0 END'
+    );
     if (($params['assignment'] ?? '') === 'Assigned') {
         $conditions[] = "({$assignment}) > 0";
     }
@@ -60,9 +63,12 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
         }
         $stmtCount->execute();
         $totalCount = (int)$stmtCount->fetchColumn();
-        $stats = array_map('intval', $conn->query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE ({$assignment}) > 0) AS \"assignedCourses\",
+        $stats = array_map(
+            'intval',
+            $conn->query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE ({$assignment}) > 0) AS \"assignedCourses\",
             (SELECT COUNT(DISTINCT enrolled.value) FROM training_videos v CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(v.assigned_employee_ids)='array' THEN v.assigned_employee_ids ELSE '[]'::jsonb END) enrolled(value)) AS \"enrolledStaff\"
-            FROM training_videos tv")->fetch(PDO::FETCH_ASSOC));
+            FROM training_videos tv")->fetch(PDO::FETCH_ASSOC)
+        );
 
         foreach ($videos as &$video) {
             $video = TrainingFiles::present($video, true);
@@ -93,7 +99,10 @@ $app->post('/api/admin/training/videos', function (Request $request, Response $r
     $data = $request->getParsedBody() ?? [];
     $file = $request->getUploadedFiles()['video_file'] ?? null;
     $title = is_array($data) && is_string($data['title'] ?? null) ? trim($data['title']) : '';
-    if ($title === '' || strlen($title) > 200 || !$file instanceof \Psr\Http\Message\UploadedFileInterface || !empty($data['video_url'])) {
+    if (
+        $title === '' || strlen($title) > 200 || !$file instanceof \Psr\Http\Message\UploadedFileInterface
+        || !empty($data['video_url'])
+    ) {
         $response->getBody()->write(json_encode(['error' => 'Provide a title and a video file, not a URL.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
@@ -101,7 +110,10 @@ $app->post('/api/admin/training/videos', function (Request $request, Response $r
     try {
         ini_set('memory_limit', '256M');
         $key = PrivateMedia::upload($conn, 'training_videos', (string)$user->id, $file);
-        $stmt = $conn->prepare("INSERT INTO public.training_videos (title,video_url,created_by,assigned_employee_ids) VALUES (?,?,?,'[]'::jsonb)");
+        $stmt = $conn->prepare((
+            'INSERT INTO public.training_videos (title,video_url,created_by,assigned_employee_ids) '
+            . 'VALUES (?,?,?,\'[]\'::jsonb)'
+        ));
         $stmt->execute([$title,$key,$user->id]);
         $response->getBody()->write(json_encode(['message' => 'Video added successfully']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(201);

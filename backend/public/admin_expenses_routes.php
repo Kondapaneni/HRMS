@@ -51,7 +51,10 @@ $app->get('/api/admin/expenses', function (Request $request, Response $response,
         $queryParams = [];
 
         if (!empty($search)) {
-            $whereConditions[] = '(e."firstName" ILIKE ? OR e."lastName" ILIKE ? OR e."employeeId" ILIKE ? OR ex.title ILIKE ? OR ex.category ILIKE ?)';
+            $whereConditions[] = (
+                '(e."firstName" ILIKE ? OR e."lastName" ILIKE ? OR e."employeeId" ILIKE ? OR ex.title '
+                . 'ILIKE ? OR ex.category ILIKE ?)'
+            );
             $searchTerm = '%' . $search . '%';
             $queryParams[] = $searchTerm;
             $queryParams[] = $searchTerm;
@@ -132,7 +135,9 @@ $app->put('/api/admin/expenses/{id}', function (Request $request, Response $resp
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('UPDATE expenses SET status = ?, remarks = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
+        $stmt = $conn->prepare(
+            'UPDATE expenses SET status = ?, remarks = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
         $stmt->execute([$status, $remarks, $expenseId]);
 
         $response->getBody()->write(json_encode(['message' => 'Expense updated successfully']));

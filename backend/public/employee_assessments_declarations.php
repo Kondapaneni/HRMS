@@ -6,8 +6,16 @@ use App\Middleware\AuthMiddleware;
 use App\Config\Database;
 use App\Utils\AssessmentConstants;
 
-function queueAssessmentResultEmail($conn, $attemptId, $userId, $assessmentId, $totalScore, $maxScore, $percentage, $passed)
-{
+function queueAssessmentResultEmail(
+    $conn,
+    $attemptId,
+    $userId,
+    $assessmentId,
+    $totalScore,
+    $maxScore,
+    $percentage,
+    $passed
+) {
     try {
         $stmtUser = $conn->prepare('SELECT "firstName", "lastName", email FROM users WHERE id = ?');
         $stmtUser->execute([$userId]);
@@ -29,7 +37,8 @@ function queueAssessmentResultEmail($conn, $attemptId, $userId, $assessmentId, $
         $rawTemplate = file_get_contents($templatePath);
 
         $frontendUrl = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
-        $resultLink = !empty($frontendUrl) ? ($frontendUrl . '/employee/assessments/result?attemptId=' . $attemptId) : ('/employee/assessments/result?attemptId=' . $attemptId);
+        $resultLink = !empty($frontendUrl) ? ($frontendUrl . '/employee/assessments/result?attemptId=' . $attemptId)
+            : ('/employee/assessments/result?attemptId=' . $attemptId);
 
         $employeeName = trim(($user['firstName'] ?? '') . ' ' . ($user['lastName'] ?? ''));
         if (empty($employeeName)) {

@@ -48,7 +48,8 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         $stmt->execute();
         $assessments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $countSql = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status IS NULL OR status = '' OR lower(status)='active') AS active, COUNT(DISTINCT COALESCE(NULLIF(department,''),'General')) AS depts, COALESCE(SUM(CASE WHEN jsonb_typeof(selected_questions)='array' THEN jsonb_array_length(selected_questions) ELSE 0 END),0) AS \"totalQuestions\", COALESCE(ROUND(AVG(COALESCE(NULLIF(trunc(passing_percentage),0),70))),70) AS \"avgPass\" FROM assessments {$whereClause}";
+        $countSql =
+            "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status IS NULL OR status = '' OR lower(status)='active') AS active, COUNT(DISTINCT COALESCE(NULLIF(department,''),'General')) AS depts, COALESCE(SUM(CASE WHEN jsonb_typeof(selected_questions)='array' THEN jsonb_array_length(selected_questions) ELSE 0 END),0) AS \"totalQuestions\", COALESCE(ROUND(AVG(COALESCE(NULLIF(trunc(passing_percentage),0),70))),70) AS \"avgPass\" FROM assessments {$whereClause}";
         $stmtCount = $conn->prepare($countSql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -110,10 +111,18 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
             $whereSql .= " AND COALESCE(att.submit_reason,'') NOT IN ('','manual','normal','time_expired')";
         }
         if ($search !== '') {
-            $whereSql .= " AND (COALESCE(e.\"firstName\" || ' ' || e.\"lastName\", u.\"firstName\" || ' ' || u.\"lastName\", 'Unknown Employee') ILIKE ? OR COALESCE(e.email,u.email,'') ILIKE ? OR e.\"employeeId\" ILIKE ? OR a.title ILIKE ?)";
+            $whereSql .= (
+                ' AND (COALESCE(e."firstName" || \' \' || e."lastName", u."firstName" || \' \' || '
+                . 'u."lastName", \'Unknown Employee\') ILIKE ? OR COALESCE(e.email,u.email,\'\') ILIKE ? '
+                . 'OR e."employeeId" ILIKE ? OR a.title ILIKE ?)'
+            );
             $params = array_merge($params, array_fill(0, 4, '%' . $search . '%'));
         }
-        $from = 'FROM assessment_attempts att JOIN assessments a ON att.assessment_id = a.id LEFT JOIN employee e ON att.employee_id = e."userId" OR att.employee_id = e.id LEFT JOIN users u ON att.employee_id = u.id';
+        $from = (
+            'FROM assessment_attempts att JOIN assessments a ON att.assessment_id = a.id LEFT JOIN '
+            . 'employee e ON att.employee_id = e."userId" OR att.employee_id = e.id LEFT JOIN users u ON '
+            . 'att.employee_id = u.id'
+        );
 
         $sql = "
             SELECT att.id, att.assessment_id, att.employee_id, att.attempt_number, att.start_time, att.end_time, att.status, att.answers_data, att.score, att.total_marks, att.percentage, att.passed, att.submit_reason, att.created_at, att.updated_at, 
@@ -152,12 +161,15 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
         $totalCount = (int)$stmtCount->fetchColumn();
 
         // Global dashboard totals, independent of filters and pagination.
-        $stats = array_map('intval', $conn->query("SELECT COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE passed IS TRUE) AS \"passedCount\",
-            COALESCE(ROUND(100.0*COUNT(*) FILTER (WHERE passed IS TRUE)/NULLIF(COUNT(*),0)),0) AS \"passRate\",
-            COALESCE(ROUND(AVG(COALESCE(percentage,0))),0) AS \"avgScore\",
-            COUNT(*) FILTER (WHERE COALESCE(submit_reason,'') NOT IN ('','manual','normal','time_expired')) AS \"violationsCount\"
-            FROM assessment_attempts WHERE status != 'in_progress'")->fetch(PDO::FETCH_ASSOC));
+        $stats = array_map('intval', $conn->query((
+            "SELECT COUNT(*) AS total,\n            COUNT(*) FILTER (WHERE passed IS TRUE) AS "
+            . "\"passedCount\",\n            COALESCE(ROUND(100.0*COUNT(*) FILTER (WHERE passed IS "
+            . "TRUE)/NULLIF(COUNT(*),0)),0) AS \"passRate\",\n            "
+            . "COALESCE(ROUND(AVG(COALESCE(percentage,0))),0) AS \"avgScore\",\n            COUNT(*) "
+            . 'FILTER (WHERE COALESCE(submit_reason,\'\') NOT IN '
+            . "('','manual','normal','time_expired')) AS \"violationsCount\"\n            FROM "
+            . 'assessment_attempts WHERE status != \'in_progress\''
+        ))->fetch(PDO::FETCH_ASSOC));
 
         foreach ($attempts as &$att) {
             $att['score'] = isset($att['score']) ? (float)$att['score'] : 0;
@@ -165,7 +177,8 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
             $att['total_marks'] = isset($att['total_marks']) ? (float)$att['total_marks'] : 0;
             $att['max_score'] = $att['total_marks'];
             $att['percentage'] = isset($att['percentage']) ? round((float)$att['percentage'], 1) : 0;
-            $att['passed'] = $att['passed'] === true || $att['passed'] === 'true' || $att['passed'] == 1 || $att['passed'] === 't';
+            $att['passed'] = $att['passed'] === true || $att['passed'] === 'true' || $att['passed'] == 1 || $att[
+                'passed'] === 't';
             $rawData = json_decode($att['answers_data'] ?? '{}', true) ?: [];
             $breakdownArr = [];
             if (is_array($rawData)) {
@@ -176,8 +189,10 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
                             'correct' => !empty($val['is_correct']) || !empty($val['correct']),
                             'marks_earned' => $val['marks_awarded'] ?? ($val['marks_earned'] ?? 0),
                             'marks_possible' => $val['max_marks'] ?? ($val['marks_possible'] ?? 1),
-                            'selected_answer' => $val['answer'] ?? ($val['selected_answer'] ?? ($val['user_answer'] ?? null)),
-                            'correct_answers' => $val['correct_answers'] ?? ($val['correct_answer'] ?? ($val['correct_option'] ?? null)),
+                            'selected_answer' => $val['answer'] ?? ($val['selected_answer'] ?? ($val['user_answer']
+                                ?? null)),
+                            'correct_answers' => $val['correct_answers'] ?? ($val['correct_answer'] ?? ($val[
+                                'correct_option'] ?? null)),
                             'options' => $val['options'] ?? []
                         ];
                     }
@@ -212,7 +227,11 @@ $app->delete('/api/admin/assessments/attempts/{attemptId}', function (Request $r
         $stmt = $conn->prepare('DELETE FROM assessment_attempts WHERE id = ?');
         $stmt->execute([$attemptId]);
 
-        return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Attempt record and video deleted successfully']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            200,
+            ['message' => 'Attempt record and video deleted successfully']
+        );
     } catch (\Exception $e) {
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
@@ -225,7 +244,12 @@ $app->get('/api/admin/assessments/{id}', function (Request $request, Response $r
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, status, assessment_date, questions_count, selected_questions, assigned_employee_ids, created_by, created_at, updated_at FROM assessments WHERE id = ?');
+        $stmt = $conn->prepare((
+            'SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, '
+            . 'marks_per_question, randomize_questions, randomize_options, result_visibility, status, '
+            . 'assessment_date, questions_count, selected_questions, assigned_employee_ids, created_by, '
+            . 'created_at, updated_at FROM assessments WHERE id = ?'
+        ));
         $stmt->execute([$id]);
         $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -284,9 +308,17 @@ $app->post('/api/admin/assessments', function (Request $request, Response $respo
     $conn = $db->getConnection();
 
     try {
-        $sql = 'INSERT INTO assessments (title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, assessment_date, selected_questions, assigned_employee_ids, status, questions_count, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id';
+        $sql = (
+            'INSERT INTO assessments (title, department, duration_minutes, passing_percentage, '
+            . 'max_attempts, marks_per_question, randomize_questions, randomize_options, '
+            . 'result_visibility, assessment_date, selected_questions, assigned_employee_ids, status, '
+            . 'questions_count, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+            . 'RETURNING id'
+        );
         $stmt = $conn->prepare($sql);
-        $stmt->execute([$title, $department, $duration, $passing, $maxAttempts, $marksPerQ, $randomizeQ, $randomizeO, $visibility, $assessmentDate, $selectedQs, $assignedEmployeeIds, $status, $questionsCount, $user->id]);
+        $stmt->execute([$title, $department, $duration, $passing, $maxAttempts, $marksPerQ, $randomizeQ,
+            $randomizeO, $visibility, $assessmentDate, $selectedQs, $assignedEmployeeIds, $status, $questionsCount,
+            $user->id]);
         $assessmentId = $stmt->fetchColumn();
 
         @unlink(sys_get_temp_dir() . '/assessments_meta_cache.json');
@@ -295,7 +327,8 @@ $app->post('/api/admin/assessments', function (Request $request, Response $respo
             queueAssessmentAssignedEmail($conn, $assessmentId, $data['assigned_employee_ids']);
         }
 
-        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Assessment created successfully', 'id' => $assessmentId]);
+        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Assessment created successfully',
+            'id' => $assessmentId]);
     } catch (\Exception $e) {
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
@@ -336,9 +369,17 @@ $app->put('/api/admin/assessments/{id}', function (Request $request, Response $r
             }
         }
 
-        $sql = 'UPDATE assessments SET title = ?, department = ?, duration_minutes = ?, passing_percentage = ?, max_attempts = ?, marks_per_question = ?, randomize_questions = ?, randomize_options = ?, result_visibility = ?, assessment_date = ?, selected_questions = ?, assigned_employee_ids = ?, status = ?, questions_count = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?';
+        $sql = (
+            'UPDATE assessments SET title = ?, department = ?, duration_minutes = ?, '
+            . 'passing_percentage = ?, max_attempts = ?, marks_per_question = ?, randomize_questions = '
+            . '?, randomize_options = ?, result_visibility = ?, assessment_date = ?, selected_questions '
+            . '= ?, assigned_employee_ids = ?, status = ?, questions_count = ?, updated_at = '
+            . 'CURRENT_TIMESTAMP WHERE id = ?'
+        );
         $stmt = $conn->prepare($sql);
-        $stmt->execute([$title, $department, $duration, $passing, $maxAttempts, $marksPerQ, $randomizeQ, $randomizeO, $visibility, $assessmentDate, $selectedQs, $assignedEmployeeIds, $status, $questionsCount, $id]);
+        $stmt->execute([$title, $department, $duration, $passing, $maxAttempts, $marksPerQ, $randomizeQ,
+            $randomizeO, $visibility, $assessmentDate, $selectedQs, $assignedEmployeeIds, $status, $questionsCount,
+            $id]);
 
         @unlink(sys_get_temp_dir() . '/assessments_meta_cache.json');
 
@@ -416,7 +457,8 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         $stmt->execute();
         $questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $countSql = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE question_type IS NULL OR question_type='' OR question_type='mcq_single') AS single, COUNT(*) FILTER (WHERE question_type='mcq_multiple') AS multiple, COUNT(DISTINCT department) AS depts FROM department_question_bank {$whereClause}";
+        $countSql =
+            "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE question_type IS NULL OR question_type='' OR question_type='mcq_single') AS single, COUNT(*) FILTER (WHERE question_type='mcq_multiple') AS multiple, COUNT(DISTINCT department) AS depts FROM department_question_bank {$whereClause}";
         $stmtCount = $conn->prepare($countSql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -479,7 +521,11 @@ $app->post('/api/admin/questions', function (Request $request, Response $respons
     $primaryCorrect = $correctOptions[0] ?? 0;
 
     if (empty($department) || empty($questionText) || empty($options) || !is_array($options)) {
-        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Department, question text, and valid options are required']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            400,
+            ['error' => 'Department, question text, and valid options are required']
+        );
     }
 
     $optionsJson = json_encode(array_values($options));
@@ -489,11 +535,16 @@ $app->post('/api/admin/questions', function (Request $request, Response $respons
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('INSERT INTO department_question_bank (department, question_type, question_text, options, correct_option, correct_options, created_by) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id');
-        $stmt->execute([$department, $questionType, $questionText, $optionsJson, $primaryCorrect, $correctOptionsJson, $user->id]);
+        $stmt = $conn->prepare((
+            'INSERT INTO department_question_bank (department, question_type, question_text, options, '
+            . 'correct_option, correct_options, created_by) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id'
+        ));
+        $stmt->execute([$department, $questionType, $questionText, $optionsJson, $primaryCorrect,
+            $correctOptionsJson, $user->id]);
         $questionId = $stmt->fetchColumn();
 
-        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Question created successfully', 'id' => $questionId]);
+        return \App\Utils\ApiResponse::json($response, 201, ['message' => 'Question created successfully',
+            'id' => $questionId]);
     } catch (\Exception $e) {
         return \App\Utils\ApiResponse::json($response, 500, ['error' => \App\Utils\SafeError::message($e)]);
     }
@@ -517,7 +568,11 @@ $app->put('/api/admin/questions/{id}', function (Request $request, Response $res
     $primaryCorrect = $correctOptions[0] ?? 0;
 
     if (empty($department) || empty($questionText) || empty($options) || !is_array($options)) {
-        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Department, question text, and valid options are required']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            400,
+            ['error' => 'Department, question text, and valid options are required']
+        );
     }
 
     $optionsJson = json_encode(array_values($options));
@@ -527,8 +582,13 @@ $app->put('/api/admin/questions/{id}', function (Request $request, Response $res
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('UPDATE department_question_bank SET department = ?, question_type = ?, question_text = ?, options = ?, correct_option = ?, correct_options = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
-        $stmt->execute([$department, $questionType, $questionText, $optionsJson, $primaryCorrect, $correctOptionsJson, $id]);
+        $stmt = $conn->prepare((
+            'UPDATE department_question_bank SET department = ?, question_type = ?, question_text = ?, '
+            . 'options = ?, correct_option = ?, correct_options = ?, updated_at = CURRENT_TIMESTAMP '
+            . 'WHERE id = ?'
+        ));
+        $stmt->execute([$department, $questionType, $questionText, $optionsJson, $primaryCorrect,
+            $correctOptionsJson, $id]);
 
         return \App\Utils\ApiResponse::json($response, 200, ['message' => 'Question updated successfully']);
     } catch (\Exception $e) {

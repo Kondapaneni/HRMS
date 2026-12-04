@@ -13,7 +13,12 @@ require_once __DIR__ . '/employee_assessments_declarations.php';
 
 // GET /api/employee/assessments - List assigned assessments for current employee
 $app->get('/api/employee/assessments', function (Request $request, Response $response, $args) {
-    if (!ob_get_level() && extension_loaded('zlib') && strpos($request->getHeaderLine('Accept-Encoding'), 'gzip') !== false) {
+    if (
+        !ob_get_level() && extension_loaded('zlib') && strpos(
+            $request->getHeaderLine('Accept-Encoding'),
+            'gzip'
+        ) !== false
+    ) {
         @ob_start('ob_gzhandler');
     }
 
@@ -29,7 +34,12 @@ $app->get('/api/employee/assessments', function (Request $request, Response $res
             $metaList = json_decode(file_get_contents($cacheFile), true);
         }
         if (!is_array($metaList)) {
-            $stmtMeta = $conn->query('SELECT id, title, department, duration_minutes, marks_per_question, max_attempts, assessment_date, created_at, status, COALESCE(questions_count, 0) AS questions_count, assigned_employee_ids FROM assessments WHERE status = \'Active\' ORDER BY created_at DESC');
+            $stmtMeta = $conn->query((
+                'SELECT id, title, department, duration_minutes, marks_per_question, max_attempts, '
+                . 'assessment_date, created_at, status, COALESCE(questions_count, 0) AS questions_count, '
+                . 'assigned_employee_ids FROM assessments WHERE status = \'Active\' ORDER BY created_at '
+                . 'DESC'
+            ));
             $metaList = $stmtMeta->fetchAll(PDO::FETCH_ASSOC);
             @file_put_contents($cacheFile, json_encode($metaList));
         }
@@ -78,7 +88,8 @@ $app->get('/api/employee/assessments', function (Request $request, Response $res
             $questionsCount = (int)$meta['questions_count'];
             $marksPerQ = (int)$meta['marks_per_question'];
             $highestScore = ($att && $att['highest_score'] !== null) ? round((float)$att['highest_score'], 1) : null;
-            $hasPassed = $att ? ($att['has_passed'] === true || $att['has_passed'] === 'true' || $att['has_passed'] == 1 || $att['has_passed'] === 't') : false;
+            $hasPassed = $att ? ($att['has_passed'] === true || $att['has_passed'] === 'true' || $att[
+                'has_passed'] == 1 || $att['has_passed'] === 't') : false;
             $inProgressId = ($att && !empty($att['in_progress_attempt_id'])) ? $att['in_progress_attempt_id'] : null;
 
             $assessments[] = [
@@ -115,7 +126,12 @@ $app->get('/api/employee/assessments/{id}', function (Request $request, Response
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, assessment_date, assigned_employee_ids, status FROM assessments WHERE id = ? AND status = \'Active\'');
+        $stmt = $conn->prepare((
+            'SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, '
+            . 'marks_per_question, randomize_questions, randomize_options, result_visibility, '
+            . 'assessment_date, assigned_employee_ids, status FROM assessments WHERE id = ? AND status = '
+            . '\'Active\''
+        ));
         $stmt->execute([$id]);
         $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -156,7 +172,11 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
         $assessment = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$assessment) {
-            return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Assessment not assigned or not available']);
+            return \App\Utils\ApiResponse::json(
+                $response,
+                403,
+                ['error' => 'Assessment not assigned or not available']
+            );
         }
 
         // Check if explicitly assigned to this employee
@@ -176,7 +196,9 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
         if (!empty($assessment['assessment_date'])) {
             $today = date('Y-m-d');
             if ($today !== $assessment['assessment_date']) {
-                return \App\Utils\ApiResponse::json($response, 403, ['error' => 'This assessment is scheduled for ' . $assessment['assessment_date'] . '. You can only attempt it on that date. Today is ' . $today . '.']);
+                return \App\Utils\ApiResponse::json($response, 403, ['error' => 'This assessment is scheduled for '
+                    . $assessment['assessment_date'] . '. You can only attempt it on that date. Today is ' . $today
+                    . '.']);
             }
         }
 
@@ -192,21 +214,29 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
 
         if (!$attempt) {
             // Check attempt limit
-            $countStmt = $conn->prepare('SELECT COUNT(*) FROM assessment_attempts WHERE assessment_id = ? AND employee_id = ? AND status != \'in_progress\'');
+            $countStmt = $conn->prepare((
+                'SELECT COUNT(*) FROM assessment_attempts WHERE assessment_id = ? AND employee_id = ? '
+                . 'AND status != \'in_progress\''
+            ));
             $countStmt->execute([$id, $user->id]);
             $attemptsUsed = (int)$countStmt->fetchColumn();
 
             if ($assessment['max_attempts'] > 0 && $attemptsUsed >= $assessment['max_attempts']) {
-                return \App\Utils\ApiResponse::json($response, 403, ['error' => 'You have used all allowable attempts for this assessment.']);
+                return \App\Utils\ApiResponse::json(
+                    $response,
+                    403,
+                    ['error' => 'You have used all allowable attempts for this assessment.']
+                );
             }
 
             // Create new attempt
             $newNum = $attemptsUsed + 1;
-            $insStmt = $conn->prepare('
-                INSERT INTO assessment_attempts (assessment_id, employee_id, attempt_number, start_time, status, answers_data)
-                VALUES (?, ?, ?, CURRENT_TIMESTAMP, \'in_progress\', \'{}\'::jsonb)
-                RETURNING id, start_time
-            ');
+            $insStmt = $conn->prepare((
+                "\n                INSERT INTO assessment_attempts (assessment_id, employee_id, "
+                . "attempt_number, start_time, status, answers_data)\n                VALUES (?, ?, ?, "
+                . "CURRENT_TIMESTAMP, 'in_progress', '{}'::jsonb)\n                RETURNING id, "
+                . "start_time\n            "
+            ));
             $insStmt->execute([$id, $user->id, $newNum]);
             $row = $insStmt->fetch(PDO::FETCH_ASSOC);
             $attemptId = $row['id'];
@@ -257,7 +287,10 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
         }
         foreach ($questions as &$q) {
             $options = json_decode($q['options'], true) ?: [];
-            if ($assessment['randomize_options'] === true || $assessment['randomize_options'] === 'true' || $assessment['randomize_options'] == 1 || $assessment['randomize_options'] === 't') {
+            if (
+                $assessment['randomize_options'] === true || $assessment['randomize_options'] === 'true'
+                || $assessment['randomize_options'] == 1 || $assessment['randomize_options'] === 't'
+            ) {
                 shuffle($options);
             }
             $q['options'] = $options;
@@ -265,7 +298,10 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
             // Do NOT include correct_answers here for security!
         }
 
-        if ($assessment['randomize_questions'] === true || $assessment['randomize_questions'] === 'true' || $assessment['randomize_questions'] == 1 || $assessment['randomize_questions'] === 't') {
+        if (
+            $assessment['randomize_questions'] === true || $assessment['randomize_questions'] === 'true'
+            || $assessment['randomize_questions'] == 1 || $assessment['randomize_questions'] === 't'
+        ) {
             shuffle($questions);
         }
 
@@ -296,7 +332,11 @@ $app->post('/api/employee/assessments/{id}/start', function (Request $request, R
 })->add(new AuthMiddleware(['employee']));
 
 // PUT /api/employee/assessments/attempts/{attemptId}/save - Auto save progress
-$app->put('/api/employee/assessments/attempts/{attemptId}/save', function (Request $request, Response $response, $args) {
+$app->put('/api/employee/assessments/attempts/{attemptId}/save', function (
+    Request $request,
+    Response $response,
+    $args
+) {
     $user = $request->getAttribute('user');
     $attemptId = $args['attemptId'];
     $data = ($request->getParsedBody() ?? json_decode((string)$request->getBody(), true));
@@ -310,9 +350,12 @@ $app->put('/api/employee/assessments/attempts/{attemptId}/save', function (Reque
             return $response->withStatus(400);
         }
         $conn->beginTransaction();
-        $checkStmt = $conn->prepare("SELECT att.start_time,a.duration_minutes,a.assigned_employee_ids,a.status AS assessment_status
-            FROM assessment_attempts att JOIN assessments a ON a.id=att.assessment_id
-            WHERE att.id=? AND att.employee_id=? AND att.status='in_progress' FOR UPDATE OF att");
+        $checkStmt = $conn->prepare((
+            'SELECT att.start_time,a.duration_minutes,a.assigned_employee_ids,a.status AS '
+            . "assessment_status\n            FROM assessment_attempts att JOIN assessments a ON "
+            . "a.id=att.assessment_id\n            WHERE att.id=? AND att.employee_id=? AND "
+            . 'att.status=\'in_progress\' FOR UPDATE OF att'
+        ));
         $checkStmt->execute([$attemptId,$user->id]);
         $attempt = $checkStmt->fetch(PDO::FETCH_ASSOC);
         if (
@@ -322,13 +365,18 @@ $app->put('/api/employee/assessments/attempts/{attemptId}/save', function (Reque
             $conn->rollBack();
             return $response->withStatus(403);
         }
-        $deadline = \App\Utils\AssessmentDeadline::deadline((string)$attempt['start_time'], (int)$attempt['duration_minutes']);
+        $deadline = \App\Utils\AssessmentDeadline::deadline((string)$attempt['start_time'], (int)$attempt[
+            'duration_minutes']);
         if (!\App\Utils\AssessmentDeadline::onTime($deadline, time())) {
             $conn->rollBack();
-            $response->getBody()->write(json_encode(['error' => 'Assessment time has expired. Previously saved answers will be used.']));
+            $response->getBody()->write(json_encode(['error' =>
+                'Assessment time has expired. Previously saved answers will be used.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(409);
         }
-        $stmt = $conn->prepare("UPDATE assessment_attempts SET answers_data=?::jsonb,updated_at=CURRENT_TIMESTAMP WHERE id=? AND employee_id=? AND status='in_progress'");
+        $stmt = $conn->prepare((
+            'UPDATE assessment_attempts SET answers_data=?::jsonb,updated_at=CURRENT_TIMESTAMP WHERE '
+            . 'id=? AND employee_id=? AND status=\'in_progress\''
+        ));
         $stmt->execute([json_encode($answers, JSON_THROW_ON_ERROR),$attemptId,$user->id]);
         $conn->commit();
 
@@ -342,7 +390,11 @@ $app->put('/api/employee/assessments/attempts/{attemptId}/save', function (Reque
 })->add(new AuthMiddleware(['employee']));
 
 // POST /api/employee/assessments/attempts/{attemptId}/submit - Submit and auto-grade MCQ answers
-$app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Request $request, Response $response, $args) {
+$app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (
+    Request $request,
+    Response $response,
+    $args
+) {
     $user = $request->getAttribute('user');
     $attemptId = $args['attemptId'];
     $data = ($request->getParsedBody() ?? json_decode((string)$request->getBody(), true));
@@ -356,12 +408,14 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
 
     try {
         // Fetch attempt and assessment
-        $attStmt = $conn->prepare('
-            SELECT att.start_time, att.answers_data, a.passing_percentage, a.result_visibility, a.id as assessment_id, a.selected_questions, a.marks_per_question, a.duration_minutes, a.assigned_employee_ids, a.status AS assessment_status
-            FROM assessment_attempts att
-            JOIN assessments a ON att.assessment_id = a.id
-            WHERE att.id = ? AND att.employee_id = ? AND att.status = \'in_progress\' FOR UPDATE OF att
-        ');
+        $attStmt = $conn->prepare((
+            "\n            SELECT att.start_time, att.answers_data, a.passing_percentage, "
+            . 'a.result_visibility, a.id as assessment_id, a.selected_questions, a.marks_per_question, '
+            . "a.duration_minutes, a.assigned_employee_ids, a.status AS assessment_status\n            "
+            . "FROM assessment_attempts att\n            JOIN assessments a ON att.assessment_id = a.id\n"
+            . '            WHERE att.id = ? AND att.employee_id = ? AND att.status = \'in_progress\' FOR '
+            . "UPDATE OF att\n        "
+        ));
         $attStmt->execute([$attemptId, $user->id]);
         $attempt = $attStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -372,13 +426,22 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
             return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Attempt not found or already submitted']);
         }
 
-        if ($attempt['assessment_status'] !== 'Active' || !\App\Utils\AssessmentDeadline::assigned($attempt['assigned_employee_ids'], (string)$user->id)) {
+        if (
+            $attempt['assessment_status'] !== 'Active' || !\App\Utils\AssessmentDeadline::assigned($attempt[
+            'assigned_employee_ids'], (string)$user->id)
+        ) {
             $conn->rollBack();
             return $response->withStatus(403);
         }
-        $deadline = \App\Utils\AssessmentDeadline::deadline((string)$attempt['start_time'], (int)$attempt['duration_minutes']);
+        $deadline = \App\Utils\AssessmentDeadline::deadline((string)$attempt['start_time'], (int)$attempt[
+            'duration_minutes']);
         $saved = json_decode($attempt['answers_data'], true);
-        $answers = \App\Utils\AssessmentDeadline::answers(is_array($saved) ? $saved : [], $incomingAnswers, $deadline, time());
+        $answers = \App\Utils\AssessmentDeadline::answers(
+            is_array($saved) ? $saved : [],
+            $incomingAnswers,
+            $deadline,
+            time()
+        );
         if (!\App\Utils\AssessmentDeadline::onTime($deadline, time())) {
             $submitReason = 'timeout';
         }
@@ -415,7 +478,10 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
         foreach ($questions as $q) {
             $qId = (string)$q['id'];
             $correctAnsRaw = json_decode($q['correct_answers'], true) ?: [];
-            if (empty($correctAnsRaw) && isset($q['correct_option']) && $q['correct_option'] !== null && $q['correct_option'] !== '') {
+            if (
+                empty($correctAnsRaw) && isset($q['correct_option']) && $q['correct_option'] !== null
+                && $q['correct_option'] !== ''
+            ) {
                 $correctAnsRaw = [ (int)$q['correct_option'] ];
             }
             $origOptions = json_decode($q['options'], true) ?: [];
@@ -434,7 +500,8 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
 
             // Robust answer lookup by string ID, int ID, or raw ID
             $userAnsObj = $answers[$qId] ?? $answers[$q['id']] ?? $answers[(int)$qId] ?? [];
-            $userAnsList = is_array($userAnsObj) && isset($userAnsObj['answer']) ? $userAnsObj['answer'] : ($userAnsObj ?: []);
+            $userAnsList = is_array($userAnsObj) && isset($userAnsObj['answer']) ? $userAnsObj['answer']
+                : ($userAnsObj ?: []);
             if (!is_array($userAnsList)) {
                 $userAnsList = [$userAnsList];
             }
@@ -471,17 +538,28 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
         $passed = $percentage >= (float)$attempt['passing_percentage'];
 
         // Update attempt record to completed/graded
-        $upStmt = $conn->prepare('
-            UPDATE assessment_attempts 
-            SET status = \'graded\', end_time = CURRENT_TIMESTAMP, score = ?, total_marks = ?, percentage = ?, passed = ?, answers_data = ?::jsonb, updated_at = CURRENT_TIMESTAMP, submit_reason = ?
-            WHERE id = ?
-        ');
-        $upStmt->execute([(int)$totalScore, (int)$maxScore, $percentage, $passed ? 'true' : 'false', json_encode($evaluatedBreakdown), $submitReason, $attemptId]);
+        $upStmt = $conn->prepare((
+            "\n            UPDATE assessment_attempts \n            SET status = 'graded', end_time = "
+            . 'CURRENT_TIMESTAMP, score = ?, total_marks = ?, percentage = ?, passed = ?, answers_data = '
+            . "?::jsonb, updated_at = CURRENT_TIMESTAMP, submit_reason = ?\n            WHERE id = ?\n   "
+            . '     '
+        ));
+        $upStmt->execute([(int)$totalScore, (int)$maxScore, $percentage, $passed ? 'true' : 'false',
+            json_encode($evaluatedBreakdown), $submitReason, $attemptId]);
 
         $conn->commit();
 
         // Dispatch Assessment Results & Scorecard email
-        queueAssessmentResultEmail($conn, $attemptId, $user->id, $attempt['assessment_id'], (int)$totalScore, (int)$maxScore, $percentage, $passed);
+        queueAssessmentResultEmail(
+            $conn,
+            $attemptId,
+            $user->id,
+            $attempt['assessment_id'],
+            (int)$totalScore,
+            (int)$maxScore,
+            $percentage,
+            $passed
+        );
 
         // Build flat breakdown for frontend
         $breakdownArr = [];
@@ -511,31 +589,41 @@ $app->post('/api/employee/assessments/attempts/{attemptId}/submit', function (Re
         if ($conn->inTransaction()) {
             $conn->rollBack();
         }
-        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Evaluation failed: ' . \App\Utils\SafeError::message($e)]);
+        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Evaluation failed: '
+            . \App\Utils\SafeError::message($e)]);
     }
 })->add(new AuthMiddleware(['employee']));
 
 // Helper function for cleaning array values
 
 // GET /api/employee/assessments/attempts/{attemptId}/result - Get result for graded attempt
-$app->get('/api/employee/assessments/attempts/{attemptId}/result', function (Request $request, Response $response, $args) {
+$app->get('/api/employee/assessments/attempts/{attemptId}/result', function (
+    Request $request,
+    Response $response,
+    $args
+) {
     $user = $request->getAttribute('user');
     $attemptId = $args['attemptId'];
     $db = new Database();
     $conn = $db->getConnection();
 
     try {
-        $stmt = $conn->prepare('
-            SELECT att.answers_data, att.score AS total_score, att.total_marks AS max_score, att.percentage, att.passed, att.start_time, att.end_time, a.title as assessment_title, a.result_visibility, a.passing_percentage
-            FROM assessment_attempts att
-            JOIN assessments a ON att.assessment_id = a.id
-            WHERE att.id = ? AND att.employee_id = ? AND att.status != \'in_progress\'
-        ');
+        $stmt = $conn->prepare((
+            "\n            SELECT att.answers_data, att.score AS total_score, att.total_marks AS "
+            . 'max_score, att.percentage, att.passed, att.start_time, att.end_time, a.title as '
+            . "assessment_title, a.result_visibility, a.passing_percentage\n            FROM "
+            . "assessment_attempts att\n            JOIN assessments a ON att.assessment_id = a.id\n     "
+            . "       WHERE att.id = ? AND att.employee_id = ? AND att.status != 'in_progress'\n        "
+        ));
         $stmt->execute([$attemptId, $user->id]);
         $attempt = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$attempt) {
-            return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Result not found or assessment is in progress']);
+            return \App\Utils\ApiResponse::json(
+                $response,
+                404,
+                ['error' => 'Result not found or assessment is in progress']
+            );
         }
 
         $breakdown = json_decode($attempt['answers_data'], true) ?: [];
@@ -546,7 +634,8 @@ $app->get('/api/employee/assessments/attempts/{attemptId}/result', function (Req
             'total_score' => (float)$attempt['total_score'],
             'max_score' => (float)$attempt['max_score'],
             'percentage' => round((float)$attempt['percentage'], 1),
-            'passed' => $attempt['passed'] === true || $attempt['passed'] === 'true' || $attempt['passed'] == 1 || $attempt['passed'] === 't',
+            'passed' => $attempt['passed'] === true || $attempt['passed'] === 'true' || $attempt['passed'] == 1
+                || $attempt['passed'] === 't',
             'passing_percentage' => (int)$attempt['passing_percentage'],
             'result_visibility' => $attempt['result_visibility'],
             'start_time' => $attempt['start_time'],

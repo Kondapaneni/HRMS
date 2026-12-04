@@ -21,11 +21,17 @@ final class DashboardMetrics
         $count = static fn (string $key): int => (int) ($counts[$key] ?? 0);
         return [
             'total_leads_month' => $count('total_leads_month'),
-            'percent_change_total' => self::percentChange($count('total_leads_month'), $count('total_leads_last_month')),
+            'percent_change_total' => self::percentChange(
+                $count('total_leads_month'),
+                $count('total_leads_last_month')
+            ),
             'active_opportunities' => $count('active_opportunities'),
             'percent_change_active' => self::percentChange($count('active_this_month'), $count('active_last_month')),
             'converted_leads' => $count('converted_leads'),
-            'percent_change_converted' => self::percentChange($count('converted_this_month'), $count('converted_last_month')),
+            'percent_change_converted' => self::percentChange(
+                $count('converted_this_month'),
+                $count('converted_last_month')
+            ),
         ];
     }
 }

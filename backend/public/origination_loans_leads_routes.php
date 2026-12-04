@@ -80,12 +80,19 @@ $app->get('/api/leads/list', function (Request $request, Response $response, $ar
             $where = ' WHERE created_by = ?';
             $bindings = [$user->id];
             if ($term !== '') {
-                $where .= " AND (strpos(lower(coalesce(name,'')),lower(?)) > 0 OR strpos(lower(coalesce(phone,'')),lower(?)) > 0 OR strpos(lower(coalesce(address,'')),lower(?)) > 0 OR strpos(lower(coalesce(loan_type,'')),lower(?)) > 0)";
+                $where .= (
+                    ' AND (strpos(lower(coalesce(name,\'\')),lower(?)) > 0 OR '
+                    . 'strpos(lower(coalesce(phone,\'\')),lower(?)) > 0 OR '
+                    . 'strpos(lower(coalesce(address,\'\')),lower(?)) > 0 OR '
+                    . 'strpos(lower(coalesce(loan_type,\'\')),lower(?)) > 0)'
+                );
                 array_push($bindings, $term, $term, $term, $term);
             }
-            $counts = $conn->prepare('SELECT status, COUNT(*) AS n FROM public.loan_leads' . $where . ' GROUP BY status');
+            $counts = $conn->prepare('SELECT status, COUNT(*) AS n FROM public.loan_leads' . $where
+                . ' GROUP BY status');
             $counts->execute($bindings);
-            $stats = ['All' => 0, 'New' => 0, 'Follow Up' => 0, 'Converted' => 0, 'Not Interested' => 0, 'Active/In Progress' => 0];
+            $stats = ['All' => 0, 'New' => 0, 'Follow Up' => 0, 'Converted' => 0, 'Not Interested' => 0,
+                'Active/In Progress' => 0];
             $total = 0;
             foreach ($counts->fetchAll(PDO::FETCH_ASSOC) as $row) {
                 $n = (int)$row['n'];
@@ -96,7 +103,10 @@ $app->get('/api/leads/list', function (Request $request, Response $response, $ar
                 if (in_array($row['status'], ['Active','In Progress'], true)) {
                     $stats['Active/In Progress'] += $n;
                 }
-                if ($status === 'All' || $row['status'] === $status || ($status === 'Active/In Progress' && in_array($row['status'], ['Active','In Progress'], true))) {
+                if (
+                    $status === 'All' || $row['status'] === $status || ($status === 'Active/In Progress'
+                    && in_array($row['status'], ['Active','In Progress'], true))
+                ) {
                     $total += $n;
                 }
             }
@@ -106,9 +116,13 @@ $app->get('/api/leads/list', function (Request $request, Response $response, $ar
                 $where .= ' AND status = ?';
                 $bindings[] = $status;
             }
-            $stmt = $conn->prepare('SELECT id, name, phone, address, loan_type, status, branch, created_at FROM public.loan_leads' . $where . ' ORDER BY created_at DESC, id DESC LIMIT ' . $limit . ' OFFSET ' . $offset);
+            $stmt = $conn->prepare((
+                'SELECT id, name, phone, address, loan_type, status, branch, created_at FROM '
+                . 'public.loan_leads'
+            ) . $where . ' ORDER BY created_at DESC, id DESC LIMIT ' . $limit . ' OFFSET ' . $offset);
             $stmt->execute($bindings);
-            $response->getBody()->write(json_encode(['success' => true,'leads' => $stmt->fetchAll(PDO::FETCH_ASSOC),'total' => $total,'stats' => $stats]));
+            $response->getBody()->write(json_encode(['success' => true,'leads' => $stmt->fetchAll(PDO::FETCH_ASSOC),
+                'total' => $total,'stats' => $stats]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         }
 
@@ -120,7 +134,10 @@ $app->get('/api/leads/list', function (Request $request, Response $response, $ar
         $params = [':uid' => $user->id];
 
         if (!empty($search)) {
-            $sql .= " AND (name ILIKE :search OR phone ILIKE :search OR address ILIKE :search OR loan_type ILIKE :search)";
+            $sql .= (
+                ' AND (name ILIKE :search OR phone ILIKE :search OR address ILIKE :search OR loan_type '
+                . 'ILIKE :search)'
+            );
             $params[':search'] = '%' . $search . '%';
         }
 

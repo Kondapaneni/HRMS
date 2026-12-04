@@ -26,12 +26,19 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                 $where = ' WHERE created_by=?';
                 $bindings = [$user->id];
                 if ($search !== '') {
-                    $where .= " AND (strpos(lower(coalesce(name,'')),lower(?))>0 OR strpos(lower(coalesce(phone,'')),lower(?))>0 OR strpos(lower(coalesce(address,'')),lower(?))>0 OR strpos(lower(coalesce(product_type,'')),lower(?))>0)";
+                    $where .= (
+                        ' AND (strpos(lower(coalesce(name,\'\')),lower(?))>0 OR '
+                        . 'strpos(lower(coalesce(phone,\'\')),lower(?))>0 OR '
+                        . 'strpos(lower(coalesce(address,\'\')),lower(?))>0 OR '
+                        . 'strpos(lower(coalesce(product_type,\'\')),lower(?))>0)'
+                    );
                     array_push($bindings, $search, $search, $search, $search);
                 }
-                $counts = $conn->prepare('SELECT status,COUNT(*) AS n FROM public.sale_leads' . $where . ' GROUP BY status');
+                $counts = $conn->prepare('SELECT status,COUNT(*) AS n FROM public.sale_leads' . $where
+                    . ' GROUP BY status');
                 $counts->execute($bindings);
-                $stats = ['All' => 0,'New' => 0,'Follow Up' => 0,'Converted' => 0,'Not Interested' => 0,'Active/In Progress' => 0];
+                $stats = ['All' => 0,'New' => 0,'Follow Up' => 0,'Converted' => 0,'Not Interested' => 0,
+                    'Active/In Progress' => 0];
                 $total = 0;
                 foreach ($counts->fetchAll(PDO::FETCH_ASSOC) as $row) {
                     $n = (int)$row['n'];
@@ -42,7 +49,14 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                     if (in_array($row['status'], ['Active','In Progress'], true)) {
                         $stats['Active/In Progress'] += $n;
                     }
-                    if ($status === '' || strtolower($status) === 'all' || $row['status'] === $status || ($status === 'Active/In Progress' && in_array($row['status'], ['Active','In Progress'], true))) {
+                    if (
+                        $status === '' || strtolower($status) === 'all' || $row['status'] === $status
+                        || ($status === 'Active/In Progress' && in_array(
+                            $row['status'],
+                            ['Active','In Progress'],
+                            true
+                        ))
+                    ) {
                         $total += $n;
                     }
                 }
@@ -52,10 +66,14 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                     $where .= ' AND status=?';
                     $bindings[] = $status;
                 }
-                $stmt = $conn->prepare('SELECT id,name,phone,address,status,product_type,branch,created_at,created_by FROM public.sale_leads' . $where . ' ORDER BY created_at DESC,id DESC LIMIT ' . $limit . ' OFFSET ' . $offset);
+                $stmt = $conn->prepare((
+                    'SELECT id,name,phone,address,status,product_type,branch,created_at,created_by '
+                    . 'FROM public.sale_leads'
+                ) . $where . ' ORDER BY created_at DESC,id DESC LIMIT ' . $limit . ' OFFSET ' . $offset);
                 $stmt->execute($bindings);
                 $leads = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                $response->getBody()->write(json_encode(['success' => true,'leads' => $leads,'total' => $total,'stats' => $stats]));
+                $response->getBody()->write(json_encode(['success' => true,'leads' => $leads,'total' => $total,
+                    'stats' => $stats]));
                 return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
             }
 
@@ -72,7 +90,10 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
             }
 
             if ($search !== '') {
-                $sql .= " AND (name ILIKE :search OR phone ILIKE :search OR address ILIKE :search OR product_type ILIKE :search)";
+                $sql .= (
+                    ' AND (name ILIKE :search OR phone ILIKE :search OR address ILIKE :search OR '
+                    . 'product_type ILIKE :search)'
+                );
                 $bindings[':search'] = '%' . $search . '%';
             }
 
@@ -107,7 +128,8 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
         $phone = trim($data['phone'] ?? '');
         $address = trim($data['address'] ?? '');
         $status = trim($data['status'] ?? 'New');
-        $productType = isset($data['product_type']) && !empty(trim($data['product_type'])) ? trim($data['product_type']) : null;
+        $productType = isset($data['product_type']) && !empty(trim($data['product_type'])) ? trim($data[
+            'product_type']) : null;
         $branch = trim($data['branch'] ?? ($user->branch ?? ''));
 
         if (empty($name) || empty($phone) || empty($address)) {
@@ -160,7 +182,8 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
             return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
         } catch (\Exception $e) {
             error_log('Request failed: ' . get_class($e));
-            $response->getBody()->write(json_encode(['error' => 'Failed to create sales lead: ' . \App\Utils\SafeError::message($e)]));
+            $response->getBody()->write(json_encode(['error' => 'Failed to create sales lead: '
+                . \App\Utils\SafeError::message($e)]));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
     });
@@ -188,7 +211,10 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
             }
 
             if (!empty($productType)) {
-                $stmt = $conn->prepare("UPDATE public.sale_leads SET status = :status, product_type = :product_type WHERE id = :id AND created_by = :uid RETURNING *");
+                $stmt = $conn->prepare((
+                    'UPDATE public.sale_leads SET status = :status, product_type = :product_type WHERE '
+                    . 'id = :id AND created_by = :uid RETURNING *'
+                ));
                 $stmt->execute([
                     ':status' => $status,
                     ':product_type' => $productType,
@@ -196,7 +222,10 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                     ':uid' => $user->id
                 ]);
             } else {
-                $stmt = $conn->prepare("UPDATE public.sale_leads SET status = :status WHERE id = :id AND created_by = :uid RETURNING *");
+                $stmt = $conn->prepare((
+                    'UPDATE public.sale_leads SET status = :status WHERE id = :id AND created_by = '
+                    . ':uid RETURNING *'
+                ));
                 $stmt->execute([
                     ':status' => $status,
                     ':id' => $id,

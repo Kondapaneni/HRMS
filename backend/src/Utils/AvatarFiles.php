@@ -9,7 +9,10 @@ final class AvatarFiles
 {
     public static function path(string $kind, string $owner, string $key): ?string
     {
-        if (!in_array($kind, ['employee','candidate'], true) || !PrivateMedia::owned('avatars', $key, $owner) || !str_ends_with($key, '.webp')) {
+        if (
+            !in_array($kind, ['employee','candidate'], true) || !PrivateMedia::owned('avatars', $key, $owner)
+            || !str_ends_with($key, '.webp')
+        ) {
             return null;
         }
         return '/api/media/avatars/' . $kind . '/' . $owner . '/' . pathinfo($key, PATHINFO_FILENAME);
@@ -26,7 +29,8 @@ final class AvatarFiles
         if (!in_array($kind, ['employee','candidate'], true)) {
             throw new \InvalidArgumentException('Invalid avatar owner.');
         }
-        $s = $conn->prepare($kind === 'employee' ? 'SELECT 1 FROM public.employee WHERE id::text=?' : 'SELECT 1 FROM public.users WHERE id::text=?');
+        $s = $conn->prepare($kind === 'employee' ? 'SELECT 1 FROM public.employee WHERE id::text=?'
+            : 'SELECT 1 FROM public.users WHERE id::text=?');
         $s->execute([$owner]);
         if (!$s->fetchColumn()) {
             return null;
@@ -38,12 +42,18 @@ final class AvatarFiles
         }
         $conn->beginTransaction();
         try {
-            $s = $conn->prepare('INSERT INTO private_storage.avatar_files(kind,owner_id,storage_key) VALUES (?,?,?) ON CONFLICT(kind,owner_id) DO UPDATE SET storage_key=EXCLUDED.storage_key');
+            $s = $conn->prepare((
+                'INSERT INTO private_storage.avatar_files(kind,owner_id,storage_key) VALUES (?,?,?) ON '
+                . 'CONFLICT(kind,owner_id) DO UPDATE SET storage_key=EXCLUDED.storage_key'
+            ));
             $s->execute([$kind,$owner,$key]);
             if ($kind === 'employee') {
                 $s = $conn->prepare('UPDATE public.employee SET avatar=? WHERE id::text=?');
             } else {
-                $s = $conn->prepare('INSERT INTO public.candidate_profiles(avatar_url,user_id) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET avatar_url=EXCLUDED.avatar_url,updated_at=now()');
+                $s = $conn->prepare((
+                    'INSERT INTO public.candidate_profiles(avatar_url,user_id) VALUES (?,?) ON '
+                    . 'CONFLICT(user_id) DO UPDATE SET avatar_url=EXCLUDED.avatar_url,updated_at=now()'
+                ));
             }
             $s->execute([$path,$owner]);
             if ($s->rowCount() !== 1) {
@@ -68,13 +78,21 @@ final class AvatarFiles
             if ($actor->id !== $id && !AccessPolicy::hasFeature($conn, $actor, 'recruitment')) {
                 return null;
             }
-            $sql = "SELECT a.storage_key FROM private_storage.avatar_files a JOIN public.candidate_profiles cp ON cp.user_id=a.owner_id AND cp.avatar_url=a.display_url WHERE a.kind='candidate' AND a.owner_id::text=? AND a.display_url=?";
+            $sql = (
+                'SELECT a.storage_key FROM private_storage.avatar_files a JOIN '
+                . 'public.candidate_profiles cp ON cp.user_id=a.owner_id AND cp.avatar_url=a.display_url '
+                . 'WHERE a.kind=\'candidate\' AND a.owner_id::text=? AND a.display_url=?'
+            );
             $params = [$id,$url];
         } else {
             if (!in_array($actor->role, ['admin','employee'], true)) {
                 return null;
             }
-            $sql = "SELECT a.storage_key FROM private_storage.avatar_files a JOIN public.employee e ON e.id=a.owner_id AND e.avatar=a.display_url WHERE a.kind='employee' AND a.owner_id::text=? AND a.display_url=?";
+            $sql = (
+                'SELECT a.storage_key FROM private_storage.avatar_files a JOIN public.employee e ON '
+                . 'e.id=a.owner_id AND e.avatar=a.display_url WHERE a.kind=\'employee\' AND '
+                . 'a.owner_id::text=? AND a.display_url=?'
+            );
             $params = [$id,$url];
             if (!AccessPolicy::hasFeature($conn, $actor, 'employees')) {
                 $sql .= " AND (e.status='Active' OR e.\"userId\"::text=?)";

@@ -130,13 +130,17 @@ $app->get('/api/admin/audit-logs', function (Request $request, Response $respons
             foreach (array_chunk($uuidList, 100) as $chunk) {
                 $placeholders = implode(',', array_fill(0, count($chunk), '?'));
 
-                $stmtU = $conn->prepare("SELECT id, \"firstName\" || ' ' || \"lastName\" as name FROM users WHERE id IN ($placeholders)");
+                $stmtU = $conn->prepare(
+                    "SELECT id, \"firstName\" || ' ' || \"lastName\" as name FROM users WHERE id IN ($placeholders)"
+                );
                 $stmtU->execute($chunk);
                 while ($row = $stmtU->fetch(PDO::FETCH_ASSOC)) {
                     $idMap[$row['id']] = $row['name'];
                 }
 
-                $stmtE = $conn->prepare("SELECT id, \"firstName\" || ' ' || \"lastName\" as name FROM employee WHERE id IN ($placeholders)");
+                $stmtE = $conn->prepare(
+                    "SELECT id, \"firstName\" || ' ' || \"lastName\" as name FROM employee WHERE id IN ($placeholders)"
+                );
                 $stmtE->execute($chunk);
                 while ($row = $stmtE->fetch(PDO::FETCH_ASSOC)) {
                     // if it already exists, no need to overwrite, but append if needed

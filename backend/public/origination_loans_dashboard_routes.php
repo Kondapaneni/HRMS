@@ -23,60 +23,74 @@ $app->group('/api/leads', function (\Slim\Routing\RouteCollectorProxy $group) {
             // all scan the same table filtered by the same created_by.
             // Combined into a single query using conditional aggregation —
             // same 4 numbers, 1 round trip instead of 4.
-            $stmt = $conn->prepare("
-                SELECT
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')) AS total_leads_month,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month')) AS total_leads_last_month,
-                    COUNT(*) FILTER (WHERE status IN ('New', 'Active', 'In Progress')) AS active_opportunities,
-                    COUNT(*) FILTER (WHERE status = 'Converted') AS converted_leads,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND (status IN ('New', 'Active', 'In Progress'))) AS active_this_month,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month') AND (status IN ('New', 'Active', 'In Progress'))) AS active_last_month,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') AND (status = 'Converted')) AS converted_this_month,
-                    COUNT(*) FILTER (WHERE date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month') AND (status = 'Converted')) AS converted_last_month
-                FROM public.loan_leads
-                WHERE created_by = :uid
-            ");
+            $stmt = $conn->prepare((
+                "\n                SELECT\n                    COUNT(*) FILTER (WHERE "
+                . 'date_trunc(\'month\', created_at AT TIME ZONE \'Asia/Kolkata\') = '
+                . 'date_trunc(\'month\', CURRENT_TIMESTAMP AT TIME ZONE \'Asia/Kolkata\')) AS '
+                . "total_leads_month,\n                    COUNT(*) FILTER (WHERE date_trunc('month', "
+                . 'created_at AT TIME ZONE \'Asia/Kolkata\') = (date_trunc(\'month\', CURRENT_TIMESTAMP '
+                . "AT TIME ZONE 'Asia/Kolkata') - INTERVAL '1 month')) AS total_leads_last_month,\n      "
+                . '              COUNT(*) FILTER (WHERE status IN (\'New\', \'Active\', \'In '
+                . "Progress')) AS active_opportunities,\n                    COUNT(*) FILTER (WHERE "
+                . "status = 'Converted') AS converted_leads,\n                    COUNT(*) FILTER (WHERE "
+                . 'date_trunc(\'month\', created_at AT TIME ZONE \'Asia/Kolkata\') = '
+                . 'date_trunc(\'month\', CURRENT_TIMESTAMP AT TIME ZONE \'Asia/Kolkata\') AND (status IN '
+                . "('New', 'Active', 'In Progress'))) AS active_this_month,\n                    "
+                . 'COUNT(*) FILTER (WHERE date_trunc(\'month\', created_at AT TIME ZONE '
+                . '\'Asia/Kolkata\') = (date_trunc(\'month\', CURRENT_TIMESTAMP AT TIME ZONE '
+                . '\'Asia/Kolkata\') - INTERVAL \'1 month\') AND (status IN (\'New\', \'Active\', \'In '
+                . "Progress'))) AS active_last_month,\n                    COUNT(*) FILTER (WHERE "
+                . 'date_trunc(\'month\', created_at AT TIME ZONE \'Asia/Kolkata\') = '
+                . 'date_trunc(\'month\', CURRENT_TIMESTAMP AT TIME ZONE \'Asia/Kolkata\') AND (status = '
+                . "'Converted')) AS converted_this_month,\n                    COUNT(*) FILTER (WHERE "
+                . 'date_trunc(\'month\', created_at AT TIME ZONE \'Asia/Kolkata\') = '
+                . '(date_trunc(\'month\', CURRENT_TIMESTAMP AT TIME ZONE \'Asia/Kolkata\') - INTERVAL '
+                . "'1 month') AND (status = 'Converted')) AS converted_last_month\n                FROM "
+                . "public.loan_leads\n                WHERE created_by = :uid\n            "
+            ));
             $stmt->execute([':uid' => $user->id]);
             $counts = $stmt->fetch(PDO::FETCH_ASSOC);
 
             $stats = \App\Utils\DashboardMetrics::fromCounts($counts ?: []);
 
             // Daily Trends (Last 7 Days)
-            $stmt = $conn->prepare("
-                WITH last_7_days AS (
-                    SELECT generate_series((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '6 days', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date, '1 day'::interval)::date AS d
-                )
-                SELECT
-                    to_char(d, 'Dy') as name,
-                    COALESCE(SUM(CASE WHEN status != 'Converted' THEN 1 ELSE 0 END), 0) as leads,
-                    COALESCE(SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) as converted
-                FROM last_7_days
-                LEFT JOIN public.loan_leads ON date(created_at AT TIME ZONE 'Asia/Kolkata') = d AND created_by = :uid
-                GROUP BY d
-                ORDER BY d ASC;
-            ");
+            $stmt = $conn->prepare((
+                "\n                WITH last_7_days AS (\n                    SELECT "
+                . 'generate_series((CURRENT_TIMESTAMP AT TIME ZONE \'Asia/Kolkata\')::date - INTERVAL '
+                . '\'6 days\', (CURRENT_TIMESTAMP AT TIME ZONE \'Asia/Kolkata\')::date, \'1 '
+                . "day'::interval)::date AS d\n                )\n                SELECT\n               "
+                . "     to_char(d, 'Dy') as name,\n                    COALESCE(SUM(CASE WHEN status != "
+                . "'Converted' THEN 1 ELSE 0 END), 0) as leads,\n                    COALESCE(SUM(CASE "
+                . "WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) as converted\n                FROM "
+                . "last_7_days\n                LEFT JOIN public.loan_leads ON date(created_at AT TIME "
+                . "ZONE 'Asia/Kolkata') = d AND created_by = :uid\n                GROUP BY d\n          "
+                . "      ORDER BY d ASC;\n            "
+            ));
             $stmt->execute([':uid' => $user->id]);
             $dailyData = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             // Monthly Trends (Last 6 Months)
-            $stmt = $conn->prepare("
-                WITH last_6_months AS (
-                    SELECT generate_series(date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date) - INTERVAL '5 months', date_trunc('month', (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date), '1 month'::interval)::date AS m
-                )
-                SELECT
-                    to_char(m, 'Mon') as name,
-                    COALESCE(SUM(CASE WHEN status != 'Converted' THEN 1 ELSE 0 END), 0) as leads,
-                    COALESCE(SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) as converted
-                FROM last_6_months
-                LEFT JOIN public.loan_leads ON date_trunc('month', created_at AT TIME ZONE 'Asia/Kolkata') = m AND created_by = :uid
-                GROUP BY m
-                ORDER BY m ASC;
-            ");
+            $stmt = $conn->prepare((
+                "\n                WITH last_6_months AS (\n                    SELECT "
+                . 'generate_series(date_trunc(\'month\', (CURRENT_TIMESTAMP AT TIME ZONE '
+                . '\'Asia/Kolkata\')::date) - INTERVAL \'5 months\', date_trunc(\'month\', '
+                . '(CURRENT_TIMESTAMP AT TIME ZONE \'Asia/Kolkata\')::date), \'1 '
+                . "month'::interval)::date AS m\n                )\n                SELECT\n             "
+                . "       to_char(m, 'Mon') as name,\n                    COALESCE(SUM(CASE WHEN status "
+                . "!= 'Converted' THEN 1 ELSE 0 END), 0) as leads,\n                    "
+                . "COALESCE(SUM(CASE WHEN status = 'Converted' THEN 1 ELSE 0 END), 0) as converted\n     "
+                . "           FROM last_6_months\n                LEFT JOIN public.loan_leads ON "
+                . 'date_trunc(\'month\', created_at AT TIME ZONE \'Asia/Kolkata\') = m AND created_by = '
+                . ":uid\n                GROUP BY m\n                ORDER BY m ASC;\n            "
+            ));
             $stmt->execute([':uid' => $user->id]);
             $monthlyData = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             // The two responsive views only render the five newest owner-scoped leads.
-            $stmt = $conn->prepare("SELECT id, name, phone, address, status, loan_type, created_at FROM public.loan_leads WHERE created_by = :uid ORDER BY created_at DESC, id DESC LIMIT 5");
+            $stmt = $conn->prepare((
+                'SELECT id, name, phone, address, status, loan_type, created_at FROM public.loan_leads '
+                . 'WHERE created_by = :uid ORDER BY created_at DESC, id DESC LIMIT 5'
+            ));
             $stmt->execute([':uid' => $user->id]);
             $recentLeads = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -109,4 +123,5 @@ $app->group('/api/leads', function (\Slim\Routing\RouteCollectorProxy $group) {
             return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
         }
     });
-})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination')); // Use the existing AuthMiddleware for security
+})->add(new \App\Middleware\AuthMiddleware(['admin'], 'loanOrigination'));
+    // Use the existing AuthMiddleware for security

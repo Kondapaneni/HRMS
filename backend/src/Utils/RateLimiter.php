@@ -34,8 +34,14 @@ class RateLimiter
         return $attempts < $maxAttempts;
     }
 
-    public static function reserve(PDO $conn, string $ip, string $action, int $maxAttempts, int $windowMinutes, ?string $subject = null): bool
-    {
+    public static function reserve(
+        PDO $conn,
+        string $ip,
+        string $action,
+        int $maxAttempts,
+        int $windowMinutes,
+        ?string $subject = null
+    ): bool {
         $maxAttempts = max(1, min(100, $maxAttempts));
         $windowMinutes = max(1, min(1440, $windowMinutes));
         $buckets = [$ip => $subject === null ? $maxAttempts : min(1000, $maxAttempts * 10)];
@@ -74,8 +80,13 @@ class RateLimiter
      * Gets the remaining time in seconds until the lockout expires.
      * Returns null if not locked out.
      */
-    public static function getLockoutRemainingTime(PDO $conn, string $ip, string $action, int $maxAttempts, int $windowMinutes): ?int
-    {
+    public static function getLockoutRemainingTime(
+        PDO $conn,
+        string $ip,
+        string $action,
+        int $maxAttempts,
+        int $windowMinutes
+    ): ?int {
         $stmt = $conn->prepare("
             SELECT created_at 
             FROM rate_limits 
@@ -105,8 +116,14 @@ class RateLimiter
         return $remaining > 0 ? $remaining : null;
     }
 
-    public static function remainingFor(PDO $conn, string $ip, string $action, int $maxAttempts, int $windowMinutes, string $subject): int
-    {
+    public static function remainingFor(
+        PDO $conn,
+        string $ip,
+        string $action,
+        int $maxAttempts,
+        int $windowMinutes,
+        string $subject
+    ): int {
         $maxAttempts = max(1, min(100, $maxAttempts));
         $windowMinutes = max(1, min(1440, $windowMinutes));
         $account = 'account:' . hash('sha256', strtolower(trim($subject)));

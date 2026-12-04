@@ -13,7 +13,10 @@ $app->get('/api/admin/reports/employees', function (Request $request, Response $
     $queryParams = $request->getQueryParams();
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
+    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(
+        1,
+        (int)$queryParams['page']
+    ) - 1) * $limit : 0);
     $limit = max(1, min(200, $limit));
     if ($offset < 0) {
         $offset = 0;
@@ -51,7 +54,10 @@ $app->get('/api/admin/reports/employees', function (Request $request, Response $
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader(
+                'Cache-Control',
+                'no-store'
+            )->withStatus(200);
         }
 
         $stmt = $conn->query('
@@ -84,7 +90,10 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
     $month = $queryParams['month'] ?? date('Y-m'); // Expected format: YYYY-MM
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
+    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(
+        1,
+        (int)$queryParams['page']
+    ) - 1) * $limit : 0);
     $limit = max(1, min(200, $limit));
     if ($offset < 0) {
         $offset = 0;
@@ -121,7 +130,10 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
             $stmt->execute();
             $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            $stmtCount = $conn->prepare('SELECT COUNT(*) FROM attendance a JOIN employee e ON a."employeeId" = e."userId" WHERE a.date::text >= ? AND a.date::text <= ?');
+            $stmtCount = $conn->prepare((
+                'SELECT COUNT(*) FROM attendance a JOIN employee e ON a."employeeId" = e."userId" '
+                . 'WHERE a.date::text >= ? AND a.date::text <= ?'
+            ));
             $stmtCount->execute([$startDate, $endDate]);
             $totalCount = (int)$stmtCount->fetchColumn();
 
@@ -129,7 +141,10 @@ $app->get('/api/admin/reports/attendance', function (Request $request, Response 
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader(
+                'Cache-Control',
+                'no-store'
+            )->withStatus(200);
         }
 
         $stmt = $conn->prepare('
@@ -163,7 +178,10 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
     $month = $queryParams['month'] ?? date('Y-m'); // Expected format: YYYY-MM
     $format = $queryParams['format'] ?? 'csv';
     $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 100;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
+    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(
+        1,
+        (int)$queryParams['page']
+    ) - 1) * $limit : 0);
     $limit = max(1, min(200, $limit));
     if ($offset < 0) {
         $offset = 0;
@@ -202,7 +220,10 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
             $stmt->execute();
             $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            $stmtCount = $conn->prepare('SELECT COUNT(*) FROM payslips p JOIN employee e ON p."employeeId" = e."userId" WHERE p.month = ? AND p.year = ?');
+            $stmtCount = $conn->prepare((
+                'SELECT COUNT(*) FROM payslips p JOIN employee e ON p."employeeId" = e."userId" WHERE '
+                . 'p.month = ? AND p.year = ?'
+            ));
             $stmtCount->execute([$reqMonth, $reqYear]);
             $totalCount = (int)$stmtCount->fetchColumn();
 
@@ -210,7 +231,10 @@ $app->get('/api/admin/reports/payroll', function (Request $request, Response $re
                 'data' => $data,
                 'total' => $totalCount
             ]));
-            return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);
+            return $response->withHeader('Content-Type', 'application/json')->withHeader(
+                'Cache-Control',
+                'no-store'
+            )->withStatus(200);
         }
 
         $stmt = $conn->prepare('

@@ -70,19 +70,17 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
         }
 
         // 5. Salary Distribution (Active employees only)
-        $salaryStmt = $conn->query("
-            SELECT 
-                CASE 
-                    WHEN COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 50000 THEN '0-50k'
-                    WHEN COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC >= 50000 AND COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 100000 THEN '50k-100k'
-                    WHEN COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC >= 100000 AND COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 150000 THEN '100k-150k'
-                    ELSE '150k+' 
-                END as range,
-                COUNT(*) as count
-            FROM employee
-            WHERE status = 'active'
-            GROUP BY range
-        ");
+        $salaryStmt = $conn->query((
+            "\n            SELECT \n                CASE \n                    WHEN "
+            . "COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 50000 THEN '0-50k'\n                   "
+            . ' WHEN COALESCE(NULLIF(salary::TEXT, \'\'), \'0\')::NUMERIC >= 50000 AND '
+            . "COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 100000 THEN '50k-100k'\n               "
+            . '     WHEN COALESCE(NULLIF(salary::TEXT, \'\'), \'0\')::NUMERIC >= 100000 AND '
+            . "COALESCE(NULLIF(salary::TEXT, ''), '0')::NUMERIC < 150000 THEN '100k-150k'\n              "
+            . "      ELSE '150k+' \n                END as range,\n                COUNT(*) as count\n   "
+            . "         FROM employee\n            WHERE status = 'active'\n            GROUP BY range\n "
+            . '       '
+        ));
         $salaryData = $salaryStmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($salaryData as &$row) {
             $row['count'] = (int)$row['count'];
@@ -150,7 +148,8 @@ $app->get('/api/admin/dashboard/stats', function (Request $request, Response $re
             'totalEmployees' => $totalEmployees,
             'presentToday' => $presentToday,
             'onLeaveToday' => $onLeaveToday,
-            'attendanceRate' => $totalEmployees > 0 ? round((($presentToday + $onLeaveToday) / $totalEmployees) * 100) . '%' : '0%',
+            'attendanceRate' => $totalEmployees > 0 ? round((($presentToday + $onLeaveToday) / $totalEmployees) *
+                100) . '%' : '0%',
             'attendanceData' => $attendanceData,
             'salaryData' => empty($salaryData) ? [['range' => 'No Data', 'count' => 1]] : $salaryData,
             'activities' => $formattedActivities

@@ -31,13 +31,12 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         }
 
         // Fetch user's assigned branch matching employee_profile_routes.php
-        $empStmt = $conn->prepare('
-            SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
-                   b.name as branch_name
-            FROM employee e
-            LEFT JOIN branches b ON e.branch = b.id
-            WHERE e."userId" = ? LIMIT 1
-        ');
+        $empStmt = $conn->prepare((
+            "\n            SELECT e.id, e.\"employeeId\", e.\"userId\", e.\"firstName\", "
+            . "e.\"lastName\", e.email, e.department, e.position, e.branch,\n                   b.name "
+            . "as branch_name\n            FROM employee e\n            LEFT JOIN branches b ON e.branch "
+            . "= b.id\n            WHERE e.\"userId\" = ? LIMIT 1\n        "
+        ));
         $empStmt->execute([$userId]);
         $emp = $empStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -69,30 +68,22 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         }
 
         // Fetch strictly the distinct creators who created leads and applications belonging to this branch
-        $creatorsStmt = $conn->prepare("
-            SELECT DISTINCT
-                e.\"userId\" as user_id,
-                e.\"firstName\",
-                e.\"lastName\",
-                e.email,
-                active_creators.has_loans,
-                active_creators.has_sales
-            FROM (
-                SELECT uid,
-                       bool_or(is_loan) as has_loans,
-                       bool_or(is_sale) as has_sales
-                FROM (
-                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL
-                    UNION ALL
-                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL
-                    UNION ALL
-                    SELECT created_by as uid, false as is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS NOT NULL
-                ) combined
-                GROUP BY uid
-            ) active_creators
-            JOIN public.employee e ON active_creators.uid = e.\"userId\"
-            ORDER BY e.\"firstName\" ASC, e.\"lastName\" ASC
-        ");
+        $creatorsStmt = $conn->prepare((
+            "\n            SELECT DISTINCT\n                e.\"userId\" as user_id,\n                "
+            . "e.\"firstName\",\n                e.\"lastName\",\n                e.email,\n             "
+            . "   active_creators.has_loans,\n                active_creators.has_sales\n            "
+            . "FROM (\n                SELECT uid,\n                       bool_or(is_loan) as "
+            . "has_loans,\n                       bool_or(is_sale) as has_sales\n                FROM (\n"
+            . '                    SELECT created_by as uid, true as is_loan, false as is_sale FROM '
+            . "public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL\n                    "
+            . "UNION ALL\n                    SELECT created_by as uid, true as is_loan, false as "
+            . "is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL\n "
+            . "                   UNION ALL\n                    SELECT created_by as uid, false as "
+            . 'is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS '
+            . "NOT NULL\n                ) combined\n                GROUP BY uid\n            ) "
+            . "active_creators\n            JOIN public.employee e ON active_creators.uid = "
+            . "e.\"userId\"\n            ORDER BY e.\"firstName\" ASC, e.\"lastName\" ASC\n        "
+        ));
         $creatorsStmt->execute([':branch' => $userBranch]);
         $creatorsRows = $creatorsStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -122,9 +113,11 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
 
         // Define the target leads table expression based on pipeline
         if ($selectedPipeline === 'sales') {
-            $leadsTable = "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter)";
+            $leadsTable =
+                "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter)";
         } elseif ($selectedPipeline === 'loans') {
-            $leadsTable = "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
+            $leadsTable =
+                "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
         } else {
             $leadsTable = "(
                 SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
@@ -271,10 +264,18 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\PDOException $e) {
         error_log('Request failed: ' . get_class($e));
-        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'Database error while fetching branch dashboard data']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            500,
+            ['error' => 'Database error while fetching branch dashboard data']
+        );
     } catch (\Exception $e) {
         error_log('Request failed: ' . get_class($e));
-        return \App\Utils\ApiResponse::json($response, 500, ['error' => 'An error occurred while fetching branch dashboard data']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            500,
+            ['error' => 'An error occurred while fetching branch dashboard data']
+        );
     }
 })->add(new AuthMiddleware(['admin'], 'branchOperations'));
 
@@ -303,13 +304,12 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         }
 
         // Fetch user's assigned branch
-        $empStmt = $conn->prepare('
-            SELECT e.id, e."employeeId", e."userId", e."firstName", e."lastName", e.email, e.department, e.position, e.branch,
-                   b.name as branch_name
-            FROM employee e
-            LEFT JOIN branches b ON e.branch = b.id
-            WHERE e."userId" = ? LIMIT 1
-        ');
+        $empStmt = $conn->prepare((
+            "\n            SELECT e.id, e.\"employeeId\", e.\"userId\", e.\"firstName\", "
+            . "e.\"lastName\", e.email, e.department, e.position, e.branch,\n                   b.name "
+            . "as branch_name\n            FROM employee e\n            LEFT JOIN branches b ON e.branch "
+            . "= b.id\n            WHERE e.\"userId\" = ? LIMIT 1\n        "
+        ));
         $empStmt->execute([$userId]);
         $emp = $empStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -341,30 +341,22 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         }
 
         // Fetch creators for this branch so the dropdown filter can be populated
-        $creatorsStmt = $conn->prepare("
-            SELECT DISTINCT
-                e.\"userId\" as user_id,
-                e.\"firstName\",
-                e.\"lastName\",
-                e.email,
-                active_creators.has_loans,
-                active_creators.has_sales
-            FROM (
-                SELECT uid,
-                       bool_or(is_loan) as has_loans,
-                       bool_or(is_sale) as has_sales
-                FROM (
-                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL
-                    UNION ALL
-                    SELECT created_by as uid, true as is_loan, false as is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL
-                    UNION ALL
-                    SELECT created_by as uid, false as is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS NOT NULL
-                ) combined
-                GROUP BY uid
-            ) active_creators
-            JOIN public.employee e ON active_creators.uid = e.\"userId\"
-            ORDER BY e.\"firstName\" ASC, e.\"lastName\" ASC
-        ");
+        $creatorsStmt = $conn->prepare((
+            "\n            SELECT DISTINCT\n                e.\"userId\" as user_id,\n                "
+            . "e.\"firstName\",\n                e.\"lastName\",\n                e.email,\n             "
+            . "   active_creators.has_loans,\n                active_creators.has_sales\n            "
+            . "FROM (\n                SELECT uid,\n                       bool_or(is_loan) as "
+            . "has_loans,\n                       bool_or(is_sale) as has_sales\n                FROM (\n"
+            . '                    SELECT created_by as uid, true as is_loan, false as is_sale FROM '
+            . "public.loan_leads WHERE branch = :branch AND created_by IS NOT NULL\n                    "
+            . "UNION ALL\n                    SELECT created_by as uid, true as is_loan, false as "
+            . "is_sale FROM public.loan_applications WHERE branch = :branch AND created_by IS NOT NULL\n "
+            . "                   UNION ALL\n                    SELECT created_by as uid, false as "
+            . 'is_loan, true as is_sale FROM public.sale_leads WHERE branch = :branch AND created_by IS '
+            . "NOT NULL\n                ) combined\n                GROUP BY uid\n            ) "
+            . "active_creators\n            JOIN public.employee e ON active_creators.uid = "
+            . "e.\"userId\"\n            ORDER BY e.\"firstName\" ASC, e.\"lastName\" ASC\n        "
+        ));
         $creatorsStmt->execute([':branch' => $userBranch]);
         $creatorsRows = $creatorsStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -396,9 +388,11 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
 
         // Base leads tables based on pipeline
         if ($selectedPipeline === 'sales') {
-            $leadsTable = "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter)";
+            $leadsTable =
+                "(SELECT id, name, phone, address, status, product_type as loan_type, branch, created_at, created_by, true as is_sale, 'Sales' as pipeline_name FROM public.sale_leads WHERE branch = :branch $empFilter)";
         } elseif ($selectedPipeline === 'loans') {
-            $leadsTable = "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
+            $leadsTable =
+                "(SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter)";
         } else {
             $leadsTable = "(
                 SELECT id, name, phone, address, status, loan_type, branch, created_at, created_by, false as is_sale, 'Loans' as pipeline_name FROM public.loan_leads WHERE branch = :branch $empFilter
@@ -465,7 +459,9 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
         $pageSql = '';
         if ($paged) {
             [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams, 25);
-            $totalStmt = $conn->prepare("SELECT COUNT(*) FROM $leadsTable l LEFT JOIN public.employee e ON l.created_by=e.\"userId\" $extraWhere");
+            $totalStmt = $conn->prepare(
+                "SELECT COUNT(*) FROM $leadsTable l LEFT JOIN public.employee e ON l.created_by=e.\"userId\" $extraWhere"
+            );
             $totalStmt->execute($queryParamsList);
             $total = (int)$totalStmt->fetchColumn();
             $pageSql = ' LIMIT ' . $limit . ' OFFSET ' . $offset;

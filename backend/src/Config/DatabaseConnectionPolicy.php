@@ -21,8 +21,13 @@ final class DatabaseConnectionPolicy
         return [$configuredMode,$configuredCert];
     }
 
-    public static function dsn(string $host, string $port, string $database, string $sslMode = 'require', string $rootCert = ''): string
-    {
+    public static function dsn(
+        string $host,
+        string $port,
+        string $database,
+        string $sslMode = 'require',
+        string $rootCert = ''
+    ): string {
         if (
             !preg_match('/\A[a-zA-Z0-9._-]+\z/', $host) ||
             !ctype_digit($port) || (int)$port < 1 || (int)$port > 65535 ||

@@ -23,7 +23,10 @@ require_once __DIR__ . '/attendance_helpers.php';
 $app->get('/api/admin/attendance', function (Request $request, Response $response, $args) {
     $queryParams = $request->getQueryParams();
     $date = $queryParams['date'] ?? date('Y-m-d');
-    if (!is_string($date) || !preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+    if (
+        !is_string($date) || !preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts) || !checkdate((int)$parts[
+        2], (int)$parts[3], (int)$parts[1])
+    ) {
         return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid attendance date.']);
     }
     $search = $queryParams['search'] ?? '';
@@ -55,7 +58,11 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
         }
 
         // Build employee query
-        $empSql = "SELECT id, \"userId\", \"employeeId\" as \"employeeCode\", \"firstName\", \"lastName\", \"weekOff\", \"shiftTime\", \"joinDate\" FROM employee WHERE status = 'active' AND \"joinDate\" IS NOT NULL AND CAST(\"joinDate\" AS DATE) <= CAST(? AS DATE)";
+        $empSql = (
+            'SELECT id, "userId", "employeeId" as "employeeCode", "firstName", "lastName", "weekOff", '
+            . '"shiftTime", "joinDate" FROM employee WHERE status = \'active\' AND "joinDate" IS NOT '
+            . 'NULL AND CAST("joinDate" AS DATE) <= CAST(? AS DATE)'
+        );
         $empParams = [$date];
 
         if ($scope['isRestricted']) {
@@ -117,7 +124,8 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
         }
 
         // Fetch approved leaves for these employees on the given date
-        $leaveSql = "SELECT \"employeeId\" FROM leaves WHERE status ILIKE 'approved' AND CAST(\"startDate\" AS DATE) <= ? AND CAST(\"endDate\" AS DATE) >= ? AND \"employeeId\" IN ($placeholders)";
+        $leaveSql =
+            "SELECT \"employeeId\" FROM leaves WHERE status ILIKE 'approved' AND CAST(\"startDate\" AS DATE) <= ? AND CAST(\"endDate\" AS DATE) >= ? AND \"employeeId\" IN ($placeholders)";
         $leaveParams = array_merge([$date, $date], $userIds);
         $stmtLeave = $conn->prepare($leaveSql);
         $stmtLeave->execute($leaveParams);
@@ -129,7 +137,10 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
         }
 
         // Fetch holiday for the date
-        $stmtHols = $conn->prepare('SELECT id, "holidayDate", "holidayName", "holidayImage", "isActive" FROM company_holidays WHERE "holidayDate" = ? AND "isActive" = 1');
+        $stmtHols = $conn->prepare((
+            'SELECT id, "holidayDate", "holidayName", "holidayImage", "isActive" FROM company_holidays '
+            . 'WHERE "holidayDate" = ? AND "isActive" = 1'
+        ));
         $stmtHols->execute([$date]);
         $holiday = $stmtHols->fetch(PDO::FETCH_ASSOC);
 
@@ -159,7 +170,8 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
                     $status = 'holiday';
                 }
 
-                $status = applyShiftStatusModifiers($status, $rec['checkIn'], $rec['checkOut'], $emp['shiftTime'] ?? null, $shiftTimesMap);
+                $status = applyShiftStatusModifiers($status, $rec['checkIn'], $rec['checkOut'], $emp['shiftTime']
+                    ?? null, $shiftTimesMap);
 
                 $row = array_merge($baseRow, [
                     'id' => 'att-' . $rec['attendanceRecordId'],
@@ -432,17 +444,34 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
     // Check reporting hierarchy access restriction
     $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $adminUser);
     if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employeeId)) {
-        return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Access denied. You can only regularize attendance for your direct reporting employees.']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            403,
+            ['error' => 'Access denied. You can only regularize attendance for your direct reporting employees.']
+        );
     }
 
     // Attendance is based on employment joining date, not invitation acceptance.
-    if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+    if (
+        !preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts) || !checkdate(
+            (int)$parts[2],
+            (int)$parts[3],
+            (int)$parts[1]
+        )
+    ) {
         return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Invalid attendance date.']);
     }
-    $stmtJoined = $conn->prepare('SELECT "userId" FROM employee WHERE "userId" = ? AND "joinDate" IS NOT NULL AND CAST("joinDate" AS DATE) <= CAST(? AS DATE)');
+    $stmtJoined = $conn->prepare((
+        'SELECT "userId" FROM employee WHERE "userId" = ? AND "joinDate" IS NOT NULL AND '
+        . 'CAST("joinDate" AS DATE) <= CAST(? AS DATE)'
+    ));
     $stmtJoined->execute([$employeeId, $date]);
     if (!$stmtJoined->fetchColumn()) {
-        return \App\Utils\ApiResponse::json($response, 422, ['error' => 'Attendance cannot be regularized before the employee joining date.']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            422,
+            ['error' => 'Attendance cannot be regularized before the employee joining date.']
+        );
     }
 
     $checkIn = null;
@@ -451,7 +480,11 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
 
     if ($status === 'present') {
         if (!$checkInTime) {
-            return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Check-in time is required for Present status.']);
+            return \App\Utils\ApiResponse::json(
+                $response,
+                400,
+                ['error' => 'Check-in time is required for Present status.']
+            );
         }
 
         $checkIn = $date . ' ' . $checkInTime . ':00';
@@ -471,7 +504,10 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
         }
 
         // Calculate late/early/missing based on shift
-        $stmtEmpShift = $conn->prepare('SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ?');
+        $stmtEmpShift = $conn->prepare((
+            'SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s '
+            . 'ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ?'
+        ));
         $stmtEmpShift->execute([$employeeId]);
         $empShift = $stmtEmpShift->fetch(PDO::FETCH_ASSOC);
 
@@ -503,7 +539,12 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
     try {
         $conn->beginTransaction();
 
-        $stmtOldAtt = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE "employeeId" = ? AND date = ?');
+        $stmtOldAtt = $conn->prepare((
+            'SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", '
+            . '"checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", '
+            . '"checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE "employeeId" = ? '
+            . 'AND date = ?'
+        ));
         $stmtOldAtt->execute([$employeeId, $date]);
         $oldAtt = $stmtOldAtt->fetch(PDO::FETCH_ASSOC);
 
@@ -511,36 +552,82 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
             adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId);
 
             if ($oldAtt) {
-                $stmtUpdate = $conn->prepare('UPDATE attendance SET status = ?, "checkIn" = ?, "checkOut" = ?, hours = ?, "isRegularized" = ? WHERE id = ?');
+                $stmtUpdate = $conn->prepare((
+                    'UPDATE attendance SET status = ?, "checkIn" = ?, "checkOut" = ?, hours = ?, '
+                    . '"isRegularized" = ? WHERE id = ?'
+                ));
                 $stmtUpdate->execute([$status, $checkIn, $checkOut, $hours, 'true', $oldAtt['id']]);
 
-                $stmtNewAtt = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE id = ?');
+                $stmtNewAtt = $conn->prepare((
+                    'SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, '
+                    . '"isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", '
+                    . '"checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance '
+                    . 'WHERE id = ?'
+                ));
                 $stmtNewAtt->execute([$oldAtt['id']]);
                 $newAtt = $stmtNewAtt->fetch(PDO::FETCH_ASSOC);
 
-                logAttendanceAudit($conn, $adminId, 'update', 'attendance', $oldAtt['id'], $oldAtt, $newAtt, 'Regularized attendance.');
+                logAttendanceAudit(
+                    $conn,
+                    $adminId,
+                    'update',
+                    'attendance',
+                    $oldAtt['id'],
+                    $oldAtt,
+                    $newAtt,
+                    'Regularized attendance.'
+                );
             } else {
-                $stmtInsert = $conn->prepare('INSERT INTO attendance ("employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id');
+                $stmtInsert = $conn->prepare((
+                    'INSERT INTO attendance ("employeeId", date, status, "checkIn", "checkOut", hours, '
+                    . '"isRegularized") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id'
+                ));
                 $stmtInsert->execute([$employeeId, $date, $status, $checkIn, $checkOut, $hours, 'true']);
                 $newId = $stmtInsert->fetchColumn();
 
-                $stmtNewAtt = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE id = ?');
+                $stmtNewAtt = $conn->prepare((
+                    'SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, '
+                    . '"isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", '
+                    . '"checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance '
+                    . 'WHERE id = ?'
+                ));
                 $stmtNewAtt->execute([$newId]);
                 $newAtt = $stmtNewAtt->fetch(PDO::FETCH_ASSOC);
 
-                logAttendanceAudit($conn, $adminId, 'create', 'attendance', $newId, null, $newAtt, 'Regularized attendance.');
+                logAttendanceAudit(
+                    $conn,
+                    $adminId,
+                    'create',
+                    'attendance',
+                    $newId,
+                    null,
+                    $newAtt,
+                    'Regularized attendance.'
+                );
             }
         } elseif ($status === 'not-marked') {
             if ($oldAtt) {
                 $conn->prepare('DELETE FROM attendance WHERE id = ?')->execute([$oldAtt['id']]);
-                logAttendanceAudit($conn, $adminId, 'delete', 'attendance', $oldAtt['id'], $oldAtt, null, 'Deleted attendance record.');
+                logAttendanceAudit(
+                    $conn,
+                    $adminId,
+                    'delete',
+                    'attendance',
+                    $oldAtt['id'],
+                    $oldAtt,
+                    null,
+                    'Deleted attendance record.'
+                );
             }
             adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId);
         } elseif ($status === 'leave') {
             // We just need to find the old attendance and update it, no need to delete.
             // But we do need to create the leave record.
 
-            $stmtFindLeave = $conn->prepare('SELECT id, "leaveType" FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\'');
+            $stmtFindLeave = $conn->prepare((
+                'SELECT id, "leaveType" FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS '
+                . 'DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\''
+            ));
             $stmtFindLeave->execute([$employeeId, $date, $date]);
             $existingLeave = $stmtFindLeave->fetch(PDO::FETCH_ASSOC);
 
@@ -548,13 +635,20 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
                 $monthStart = date('Y-m-01', strtotime($date));
                 $monthEnd = date('Y-m-t', strtotime($date));
 
-                $stmtPaidLeave = $conn->prepare('SELECT COUNT(*) FROM leaves WHERE "employeeId" = ? AND "leaveType" = \'Paid\' AND status ILIKE \'approved\' AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ?');
+                $stmtPaidLeave = $conn->prepare((
+                    'SELECT COUNT(*) FROM leaves WHERE "employeeId" = ? AND "leaveType" = \'Paid\' AND '
+                    . 'status ILIKE \'approved\' AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" '
+                    . 'AS DATE) >= ?'
+                ));
                 $stmtPaidLeave->execute([$employeeId, $monthEnd, $monthStart]);
                 $hasPaidLeaveThisMonth = $stmtPaidLeave->fetchColumn() > 0;
 
                 $leaveType = 'Unpaid';
                 if (!$hasPaidLeaveThisMonth) {
-                    $stmtBalance = $conn->prepare('SELECT "paidTotal", "paidUsed" FROM leave_balances WHERE "employeeId" = ? LIMIT 1');
+                    $stmtBalance = $conn->prepare((
+                        'SELECT "paidTotal", "paidUsed" FROM leave_balances WHERE "employeeId" = ? '
+                        . 'LIMIT 1'
+                    ));
                     $stmtBalance->execute([$employeeId]);
                     $balance = $stmtBalance->fetch(PDO::FETCH_ASSOC);
                     if (!$balance || ((int)$balance['paidTotal'] - (int)$balance['paidUsed']) > 0) {
@@ -562,21 +656,43 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
                     }
                 }
 
-                $stmtInsLeave = $conn->prepare('INSERT INTO leaves ("employeeId", "leaveType", "startDate", "endDate", days, reason, status, "approvedBy") VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id');
-                $stmtInsLeave->execute([$employeeId, $leaveType, $date, $date, 1, 'Regularized to Leave by Admin', 'approved', $adminId]);
+                $stmtInsLeave = $conn->prepare((
+                    'INSERT INTO leaves ("employeeId", "leaveType", "startDate", "endDate", days, '
+                    . 'reason, status, "approvedBy") VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id'
+                ));
+                $stmtInsLeave->execute([$employeeId, $leaveType, $date, $date, 1, 'Regularized to Leave by Admin',
+                    'approved', $adminId]);
                 $newLeaveId = $stmtInsLeave->fetchColumn();
 
                 if ($leaveType === 'Paid') {
-                    $conn->prepare('UPDATE leave_balances SET "paidUsed" = "paidUsed" + 1 WHERE "employeeId" = ?')->execute([$employeeId]);
+                    $conn->prepare(
+                        'UPDATE leave_balances SET "paidUsed" = "paidUsed" + 1 WHERE "employeeId" = ?'
+                    )->execute([
+                        $employeeId]);
                 } else {
-                    $conn->prepare('UPDATE leave_balances SET "unpaidUsed" = "unpaidUsed" + 1 WHERE "employeeId" = ?')->execute([$employeeId]);
+                    $conn->prepare((
+                        'UPDATE leave_balances SET "unpaidUsed" = "unpaidUsed" + 1 WHERE "employeeId" '
+                        . '= ?'
+                    ))->execute([$employeeId]);
                 }
 
-                $stmtNewLeave = $conn->prepare('SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, "appliedDate", "approvedBy" FROM leaves WHERE id = ?');
+                $stmtNewLeave = $conn->prepare((
+                    'SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, '
+                    . 'status, "appliedDate", "approvedBy" FROM leaves WHERE id = ?'
+                ));
                 $stmtNewLeave->execute([$newLeaveId]);
                 $newLeave = $stmtNewLeave->fetch(PDO::FETCH_ASSOC);
 
-                logAttendanceAudit($conn, $adminId, 'create', 'leave', $newLeaveId, null, $newLeave, 'Regularized attendance to leave.');
+                logAttendanceAudit(
+                    $conn,
+                    $adminId,
+                    'create',
+                    'leave',
+                    $newLeaveId,
+                    null,
+                    $newLeave,
+                    'Regularized attendance to leave.'
+                );
             }
 
             $finalLeaveType = $existingLeave ? $existingLeave['leaveType'] : $leaveType;
@@ -591,10 +707,11 @@ $app->post('/api/admin/attendance/regularize', function (Request $request, Respo
                 ');
                 $stmtAtt->execute([$attendanceStatus, $oldAtt['id']]);
             } else {
-                $stmtAtt = $conn->prepare('
-                    INSERT INTO attendance ("employeeId", "date", status, hours, "isRegularized", "checkIn", "checkOut")
-                    VALUES (?, ?, ?, 0, false, null, null)
-                ');
+                $stmtAtt = $conn->prepare((
+                    "\n                    INSERT INTO attendance (\"employeeId\", \"date\", status, "
+                    . "hours, \"isRegularized\", \"checkIn\", \"checkOut\")\n                    VALUES "
+                    . "(?, ?, ?, 0, false, null, null)\n                "
+                ));
                 $stmtAtt->execute([$employeeId, $date, $attendanceStatus]);
             }
         }
@@ -618,13 +735,19 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
 
     try {
         // Fetch employee details to verify existence
-        $stmtEmp = $conn->prepare('SELECT id, "employeeId" as "employeeCode", "firstName", "lastName", "weekOff", "shiftTime", "joinDate" FROM employee WHERE "userId" = ?');
+        $stmtEmp = $conn->prepare((
+            'SELECT id, "employeeId" as "employeeCode", "firstName", "lastName", "weekOff", '
+            . '"shiftTime", "joinDate" FROM employee WHERE "userId" = ?'
+        ));
         $stmtEmp->execute([$employeeId]);
         $employee = $stmtEmp->fetch(PDO::FETCH_ASSOC);
 
         if (!$employee) {
             // Fallback: check if id passed was actually employee table id
-            $stmtEmp2 = $conn->prepare('SELECT id, "userId", "employeeId" as "employeeCode", "firstName", "lastName", "weekOff", "shiftTime", "joinDate" FROM employee WHERE id = ?');
+            $stmtEmp2 = $conn->prepare((
+                'SELECT id, "userId", "employeeId" as "employeeCode", "firstName", "lastName", '
+                . '"weekOff", "shiftTime", "joinDate" FROM employee WHERE id = ?'
+            ));
             $stmtEmp2->execute([$employeeId]);
             $employee = $stmtEmp2->fetch(PDO::FETCH_ASSOC);
             if ($employee) {
@@ -637,8 +760,15 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
         // Check reporting hierarchy access restriction
         $user = $request->getAttribute('user');
         $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $user);
-        if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employeeId) && !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employee['id'] ?? null)) {
-            return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Access denied. You can only view attendance for your direct reporting employees.']);
+        if (
+            !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employeeId)
+            && !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employee['id'] ?? null)
+        ) {
+            return \App\Utils\ApiResponse::json(
+                $response,
+                403,
+                ['error' => 'Access denied. You can only view attendance for your direct reporting employees.']
+            );
         }
 
         if (!is_string($month) || !preg_match('/\A(\d{4})-(0[1-9]|1[0-2])\z/', $month)) {
@@ -655,7 +785,10 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
         $shiftTimesMap = getShiftTimesMap($conn);
 
         // Fetch attendance records for the month
-        $attSql = "SELECT id as \"attendanceRecordId\", \"employeeId\", date, \"checkIn\", \"checkOut\", hours, status, \"isRegularized\" FROM attendance WHERE \"employeeId\" = ? AND date >= ? AND date <= ?";
+        $attSql = (
+            'SELECT id as "attendanceRecordId", "employeeId", date, "checkIn", "checkOut", hours, '
+            . 'status, "isRegularized" FROM attendance WHERE "employeeId" = ? AND date >= ? AND date <= ?'
+        );
         $stmtAtt = $conn->prepare($attSql);
         $stmtAtt->execute([$employeeId, $startDate, $endDate]);
         $attendanceRecords = $stmtAtt->fetchAll(PDO::FETCH_ASSOC);
@@ -666,7 +799,10 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
         }
 
         // Fetch company holidays for the month
-        $stmtHols = $conn->prepare('SELECT id, "holidayDate", "holidayName", "holidayImage", "isActive" FROM company_holidays WHERE "holidayDate" >= ? AND "holidayDate" <= ? AND "isActive" = 1');
+        $stmtHols = $conn->prepare((
+            'SELECT id, "holidayDate", "holidayName", "holidayImage", "isActive" FROM company_holidays '
+            . 'WHERE "holidayDate" >= ? AND "holidayDate" <= ? AND "isActive" = 1'
+        ));
         $stmtHols->execute([$startDate, $endDate]);
         $holidays = $stmtHols->fetchAll(PDO::FETCH_ASSOC);
 
@@ -677,7 +813,10 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
 
         // Fetch approved leaves for the month
         // We only care about overlaps
-        $leaveSql = "SELECT \"startDate\", \"endDate\", \"leaveType\" FROM leaves WHERE \"employeeId\" = ? AND status ILIKE 'approved' AND CAST(\"startDate\" AS DATE) <= ? AND CAST(\"endDate\" AS DATE) >= ?";
+        $leaveSql = (
+            'SELECT "startDate", "endDate", "leaveType" FROM leaves WHERE "employeeId" = ? AND status '
+            . 'ILIKE \'approved\' AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ?'
+        );
         $stmtLeave = $conn->prepare($leaveSql);
         $stmtLeave->execute([$employeeId, $endDate, $startDate]);
         $leaves = $stmtLeave->fetchAll(PDO::FETCH_ASSOC);
@@ -714,8 +853,14 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
                 'employeeName' => trim($employee['firstName'] . ' ' . $employee['lastName'])
             ];
 
-            if (isset($leaveDates[$dateStr]) || (isset($attMap[$dateStr]) && strpos(strtolower($attMap[$dateStr]['status']), 'leave') !== false)) {
-                $leaveStatus = isset($attMap[$dateStr]) && strpos(strtolower($attMap[$dateStr]['status']), 'leave') !== false ? strtolower($attMap[$dateStr]['status']) : $leaveDates[$dateStr];
+            if (
+                isset($leaveDates[$dateStr]) || (isset($attMap[$dateStr]) && strpos(strtolower($attMap[$dateStr][
+                'status']), 'leave') !== false)
+            ) {
+                $leaveStatus = isset($attMap[$dateStr]) && strpos(
+                    strtolower($attMap[$dateStr]['status']),
+                    'leave'
+                ) !== false ? strtolower($attMap[$dateStr]['status']) : $leaveDates[$dateStr];
                 $days[] = array_merge($baseDay, [
                     'id' => 'leave-' . $dateStr,
                     'attendanceRecordId' => isset($attMap[$dateStr]) ? $attMap[$dateStr]['attendanceRecordId'] : null,
@@ -724,9 +869,19 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
                     'hours' => null,
                     'status' => $leaveStatus
                 ]);
-            } elseif (isset($attMap[$dateStr]) && (!empty($attMap[$dateStr]['checkIn']) || (isset($attMap[$dateStr]['isRegularized']) && ($attMap[$dateStr]['isRegularized'] === true || $attMap[$dateStr]['isRegularized'] === 'true' || $attMap[$dateStr]['isRegularized'] === 'yes')))) {
+            } elseif (
+                isset($attMap[$dateStr]) && (!empty($attMap[$dateStr]['checkIn']) || (isset($attMap[$dateStr][
+                'isRegularized']) && ($attMap[$dateStr]['isRegularized'] === true || $attMap[$dateStr][
+                'isRegularized'] === 'true' || $attMap[$dateStr]['isRegularized'] === 'yes')))
+            ) {
                 $rec = $attMap[$dateStr];
-                $status = applyShiftStatusModifiers($rec['status'], $rec['checkIn'], $rec['checkOut'], $employee['shiftTime'] ?? null, $shiftTimesMap);
+                $status = applyShiftStatusModifiers(
+                    $rec['status'],
+                    $rec['checkIn'],
+                    $rec['checkOut'],
+                    $employee['shiftTime'] ?? null,
+                    $shiftTimesMap
+                );
                 $days[] = array_merge($baseDay, [
                     'id' => 'att-' . $rec['attendanceRecordId'],
                     'attendanceRecordId' => $rec['attendanceRecordId'],
@@ -758,7 +913,13 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
                 ]);
             } elseif (isset($attMap[$dateStr])) {
                 $rec = $attMap[$dateStr];
-                $status = applyShiftStatusModifiers($rec['status'], $rec['checkIn'], $rec['checkOut'], $employee['shiftTime'] ?? null, $shiftTimesMap);
+                $status = applyShiftStatusModifiers(
+                    $rec['status'],
+                    $rec['checkIn'],
+                    $rec['checkOut'],
+                    $employee['shiftTime'] ?? null,
+                    $shiftTimesMap
+                );
                 $days[] = array_merge($baseDay, [
                     'id' => 'att-' . $rec['attendanceRecordId'],
                     'attendanceRecordId' => $rec['attendanceRecordId'],
@@ -823,7 +984,11 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
     }
 
     try {
-        $stmt = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE id = ?');
+        $stmt = $conn->prepare((
+            'SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", '
+            . '"checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", '
+            . '"checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE id = ?'
+        ));
         $stmt->execute([$id]);
         $record = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -831,18 +996,31 @@ $app->get('/api/admin/attendance/location/{id}', function (Request $request, Res
             return \App\Utils\ApiResponse::json($response, 404, ['error' => 'Attendance record not found']);
         }
 
-        $stmt = $conn->prepare('SELECT id, "userId", "employeeId" as "employeeCode", "firstName", "lastName" FROM employee WHERE id = ? OR "userId" = ?');
+        $stmt = $conn->prepare((
+            'SELECT id, "userId", "employeeId" as "employeeCode", "firstName", "lastName" FROM '
+            . 'employee WHERE id = ? OR "userId" = ?'
+        ));
         $stmt->execute([$record['employeeId'], $record['employeeId']]);
         $employee = $stmt->fetch(PDO::FETCH_ASSOC);
 
         // Check reporting hierarchy access restriction
         $user = $request->getAttribute('user');
         $scope = \App\Utils\HierarchyHelper::getReportingScope($conn, $user);
-        if (!\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $record['employeeId']) && !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employee['id'] ?? null)) {
-            return \App\Utils\ApiResponse::json($response, 403, ['error' => 'Access denied. You can only view location details for your direct reporting employees.']);
+        if (
+            !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $record['employeeId'])
+            && !\App\Utils\HierarchyHelper::isEmployeeAllowed($scope, $employee['id'] ?? null)
+        ) {
+            return \App\Utils\ApiResponse::json(
+                $response,
+                403,
+                ['error' => 'Access denied. You can only view location details for your direct reporting employees.']
+            );
         }
 
-        $stmt = $conn->prepare('SELECT id, "attendanceId", "employeeId", "punchTime", latitude, longitude, address, photo FROM attendance_punches WHERE "attendanceId" = ? ORDER BY "punchTime" ASC');
+        $stmt = $conn->prepare((
+            'SELECT id, "attendanceId", "employeeId", "punchTime", latitude, longitude, address, photo '
+            . 'FROM attendance_punches WHERE "attendanceId" = ? ORDER BY "punchTime" ASC'
+        ));
         $stmt->execute([$id]);
         $punches = $stmt->fetchAll(PDO::FETCH_ASSOC);
 

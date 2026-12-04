@@ -4,7 +4,10 @@ namespace App\Utils;
 
 final class EmployeeProfile
 {
-    public const REQUIRED = ['firstName','lastName','email','phone','department','position','branch','joinDate','salary','gender','maritalStatus','nationality','address','panNumber','dateOfBirth','bloodGroup','workEmail','employmentType','noticePeriod','shiftTime','workMode','weekOff','emergencyContact','emergencyPhone'];
+    public const REQUIRED = ['firstName','lastName','email','phone','department','position','branch','joinDate',
+        'salary','gender','maritalStatus','nationality','address','panNumber','dateOfBirth','bloodGroup',
+        'workEmail','employmentType','noticePeriod','shiftTime','workMode','weekOff','emergencyContact',
+        'emergencyPhone'];
 
     public static function validate(array $input): array
     {
@@ -12,7 +15,10 @@ final class EmployeeProfile
         foreach (self::REQUIRED as $field) {
             $value = $input[$field] ?? null;
             if ($field === 'salary' || $field === 'noticePeriod') {
-                if ((!is_string($value) && !is_int($value) && !is_float($value)) || !is_numeric($value) || !is_finite((float)$value) || (float)$value < 0) {
+                if (
+                    (!is_string($value) && !is_int($value) && !is_float($value)) || !is_numeric($value)
+                    || !is_finite((float)$value) || (float)$value < 0
+                ) {
                     throw new \InvalidArgumentException('A valid ' . $field . ' is required.');
                 }
                 $value = (string)$value;
@@ -37,11 +43,20 @@ final class EmployeeProfile
         $profile['email'] = strtolower($profile['email']);
         foreach (['joinDate','dateOfBirth'] as $field) {
             $v = $profile[$field];
-            if (!preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $v, $parts) || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]) || ($field === 'dateOfBirth' && $v > date('Y-m-d'))) {
+            if (
+                !preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $v, $parts) || !checkdate(
+                    (int)$parts[2],
+                    (int)$parts[3],
+                    (int)$parts[1]
+                ) || ($field === 'dateOfBirth' && $v > date('Y-m-d'))
+            ) {
                 throw new \InvalidArgumentException('Invalid ' . $field . '.');
             }
         }
-        $options = ['gender' => ['Male','Female','Other'],'maritalStatus' => ['Single','Married','Divorced','Widowed'],'bloodGroup' => ['A+','A-','B+','B-','AB+','AB-','O+','O-'],'employmentType' => ['full-time','part-time','freelancer'],'workMode' => ['office','remote','hybrid'],'weekOff' => ['Sunday','Monday','Saturday']];
+        $options = ['gender' => ['Male','Female','Other'],'maritalStatus' => ['Single','Married','Divorced',
+            'Widowed'],'bloodGroup' => ['A+','A-','B+','B-','AB+','AB-','O+','O-'],'employmentType' => ['full-time',
+            'part-time','freelancer'],'workMode' => ['office','remote','hybrid'],'weekOff' => ['Sunday','Monday',
+            'Saturday']];
         foreach ($options as $field => $values) {
             $i = array_search(strtolower($profile[$field]), array_map('strtolower', $values), true);
             if ($i === false) {
@@ -55,7 +70,12 @@ final class EmployeeProfile
         }
         $profile['managerId'] = is_string($manager) && trim($manager) !== '' ? trim($manager) : null;
         foreach (['branch','managerId'] as $field) {
-            if ($profile[$field] !== null && !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $profile[$field])) {
+            if (
+                $profile[$field] !== null && !preg_match(
+                    '/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i',
+                    $profile[$field]
+                )
+            ) {
                 throw new \InvalidArgumentException('Invalid ' . $field . '.');
             }
         }

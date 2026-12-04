@@ -36,7 +36,10 @@ function queueLeaveEmail($conn, $empId, $leaveType, $startDate, $endDate, $statu
 
 function insertSandwichLeave($conn, $employeeId, $dateStr, $adminId)
 {
-    $stmtCheck = $conn->prepare('SELECT id FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\'');
+    $stmtCheck = $conn->prepare((
+        'SELECT id FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND '
+        . 'CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\''
+    ));
     $stmtCheck->execute([$employeeId, $dateStr, $dateStr]);
     if ($stmtCheck->fetchColumn()) {
         return;
@@ -49,14 +52,15 @@ function insertSandwichLeave($conn, $employeeId, $dateStr, $adminId)
     ');
     $stmtInsert->execute([$employeeId, $dateStr, $dateStr, $adminId]);
 
-    $conn->prepare('UPDATE leave_balances SET "unpaidUsed" = "unpaidUsed" + 1 WHERE "employeeId" = ?')->execute([$employeeId]);
+    $conn->prepare('UPDATE leave_balances SET "unpaidUsed" = "unpaidUsed" + 1 WHERE "employeeId" = ?')->execute([
+        $employeeId]);
 
-    $stmtAtt = $conn->prepare('
-        INSERT INTO attendance ("employeeId", "date", status, hours, "isRegularized", "checkIn", "checkOut")
-        VALUES (?, ?, \'sandwich leave\', 0, false, null, null)
-        ON CONFLICT ("employeeId", "date") 
-        DO UPDATE SET status = \'sandwich leave\', hours = 0, "isRegularized" = false, "checkIn" = null, "checkOut" = null
-    ');
+    $stmtAtt = $conn->prepare((
+        "\n        INSERT INTO attendance (\"employeeId\", \"date\", status, hours, \"isRegularized\", "
+        . "\"checkIn\", \"checkOut\")\n        VALUES (?, ?, 'sandwich leave', 0, false, null, null)\n   "
+        . "     ON CONFLICT (\"employeeId\", \"date\") \n        DO UPDATE SET status = 'sandwich "
+        . "leave', hours = 0, \"isRegularized\" = false, \"checkIn\" = null, \"checkOut\" = null\n    "
+    ));
     $stmtAtt->execute([$employeeId, $dateStr]);
 }
 
@@ -66,7 +70,10 @@ function applySandwichPolicy($conn, $employeeId, $startDate, $endDate, $adminId)
     $holidaysMap = getActiveHolidaysMap($conn);
 
     // Prepare stmtLeave once outside loops instead of preparing repeatedly inside loops
-    $stmtLeave = $conn->prepare('SELECT COUNT(*) FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\'');
+    $stmtLeave = $conn->prepare((
+        'SELECT COUNT(*) FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND '
+        . 'CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\''
+    ));
 
     // Backward check
     $prevDate = strtotime('-1 day', strtotime($startDate));

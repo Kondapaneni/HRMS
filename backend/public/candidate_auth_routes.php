@@ -59,11 +59,11 @@ $app->post('/api/candidate/register', function (Request $request, Response $resp
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
     $activationToken = bin2hex(random_bytes(32));
 
-    $stmt = $conn->prepare('
-        INSERT INTO users ("firstName", "lastName", email, password, role, "isActive", activation_token_hash, activation_expires_at) 
-        VALUES (:first, :last, :email, :pass, :role, :active, :token, now()+interval \'24 hours\')
-        RETURNING id
-    ');
+    $stmt = $conn->prepare((
+        "\n        INSERT INTO users (\"firstName\", \"lastName\", email, password, role, "
+        . "\"isActive\", activation_token_hash, activation_expires_at) \n        VALUES (:first, :last, "
+        . ":email, :pass, :role, :active, :token, now()+interval '24 hours')\n        RETURNING id\n    "
+    ));
 
     $stmt->execute([
         'first' => $firstName,
@@ -79,7 +79,8 @@ $app->post('/api/candidate/register', function (Request $request, Response $resp
 
     // Queue confirmation email
     $frontendUrl = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
-    $activationLink = !empty($frontendUrl) ? ($frontendUrl . "/candidate/activate?token=" . $activationToken) : ("/candidate/activate?token=" . $activationToken);
+    $activationLink = !empty($frontendUrl) ? ($frontendUrl . "/candidate/activate?token=" . $activationToken)
+        : ("/candidate/activate?token=" . $activationToken);
 
     // Load and parse HTML template
     $templatePath = __DIR__ . '/../src/Templates/candidate_activate_email.html';
@@ -101,7 +102,8 @@ $app->post('/api/candidate/register', function (Request $request, Response $resp
     ]);
 
 
-    $response->getBody()->write(json_encode(['message' => 'Registration successful! Please check your email to activate your account.']));
+    $response->getBody()->write(json_encode(['message' =>
+        'Registration successful! Please check your email to activate your account.']));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(201);
 });
 
@@ -122,7 +124,11 @@ $app->post('/api/candidate/activate', function (Request $request, Response $resp
         $response->getBody()->write(json_encode(['error' => 'Too many activation attempts.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
-    $stmt = $conn->prepare('UPDATE users SET "isActive"=true, activation_token_hash=NULL,activation_expires_at=NULL WHERE activation_token_hash=? AND activation_expires_at>now() AND role=? AND "isActive"=false RETURNING id');
+    $stmt = $conn->prepare((
+        'UPDATE users SET "isActive"=true, activation_token_hash=NULL,activation_expires_at=NULL WHERE '
+        . 'activation_token_hash=? AND activation_expires_at>now() AND role=? AND "isActive"=false '
+        . 'RETURNING id'
+    ));
     $stmt->execute([hash('sha256', (string)$token),'candidate']);
     if (!$stmt->fetchColumn()) {
         $response->getBody()->write(json_encode(['error' => 'Invalid or expired activation token']));
@@ -155,14 +161,19 @@ $app->post('/api/candidate/login', function (Request $request, Response $respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
 
-    $stmt = $conn->prepare('SELECT id, email, password, "firstName", "lastName", role, department, position, "isActive", "forcePasswordChange",auth_version FROM users WHERE email = ? AND role = \'candidate\'');
+    $stmt = $conn->prepare((
+        'SELECT id, email, password, "firstName", "lastName", role, department, position, "isActive", '
+        . '"forcePasswordChange",auth_version FROM users WHERE email = ? AND role = \'candidate\''
+    ));
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
     if ($user && password_verify($password, $user['password'])) {
-        $isActive = ($user['isActive'] === true || $user['isActive'] === 'true' || $user['isActive'] === 't' || $user['isActive'] == 1);
+        $isActive = ($user['isActive'] === true || $user['isActive'] === 'true' || $user['isActive'] === 't'
+            || $user['isActive'] == 1);
         if (!$isActive) {
-            $response->getBody()->write(json_encode(['error' => 'Please activate your account by clicking the link sent to your email.']));
+            $response->getBody()->write(json_encode(['error' =>
+                'Please activate your account by clicking the link sent to your email.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
         }
 

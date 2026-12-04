@@ -53,7 +53,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
     // =========================================================================
     if (preg_match('/\b(hi|hello|hey|good morning|good afternoon|good evening|greetings)\b/i', $msg)) {
         $res = "Hello **Administrator**.\n\n";
-        $res .= "I am your comprehensive **Admin HR Assistant**, connected to all **" . count($employees) . "** employees and all portal modules.\n\n";
+        $res .= "I am your comprehensive **Admin HR Assistant**, connected to all **" . count($employees)
+            . "** employees and all portal modules.\n\n";
         $res .= "Here is what I can pull for you instantly:\n";
         $res .= "* **Employees**: \"Who is Rahul?\", \"Show Dhashna details\", \"List all active employees\"\n";
         $res .= "* **Attendance**: \"Attendance today\", \"Who is late today?\", \"Present count\"\n";
@@ -77,9 +78,14 @@ function fallbackAdminLocalRuleEngine($message, array $data)
         str_contains($msg, 'reimbursement')
     ) {
         $res = "### Admin Expenses Summary\n";
-        $res .= "* **Total Submitted Claims**: **{$expenseStats['totalCount']}** (Value: **₹" . number_format($expenseStats['totalAmount']) . "**)\n";
-        $res .= "* **Pending Approvals**: **{$expenseStats['pendingCount']}** claims awaiting review (Value: **₹" . number_format($expenseStats['pendingAmount']) . "**)\n";
-        $res .= "* **Approved Claims**: **{$expenseStats['approvedCount']}** (Value: **₹" . number_format($expenseStats['approvedAmount']) . "**)\n";
+        $res .= "* **Total Submitted Claims**: **{$expenseStats['totalCount']}** (Value: **₹" . number_format(
+            $expenseStats['totalAmount']
+        ) . "**)\n";
+        $res .= "* **Pending Approvals**: **{$expenseStats['pendingCount']}** claims awaiting review (Value: **₹"
+            . number_format($expenseStats['pendingAmount']) . "**)\n";
+        $res .= "* **Approved Claims**: **{$expenseStats['approvedCount']}** (Value: **₹" . number_format(
+            $expenseStats['approvedAmount']
+        ) . "**)\n";
 
         if (!empty($recentExpenses)) {
             $res .= "\n**Recent Expense Submissions:**\n";
@@ -89,7 +95,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                     $eName = 'Employee';
                 }
                 $statusFormatted = ucfirst($ex['status'] ?: 'Pending');
-                $res .= "* **{$ex['title']}** - ₹" . number_format((float)$ex['amount']) . " | Category: {$ex['category']} | By: **{$eName}** | Status: **{$statusFormatted}**\n";
+                $res .= "* **{$ex['title']}** - ₹" . number_format((float)$ex['amount'])
+                    . " | Category: {$ex['category']} | By: **{$eName}** | Status: **{$statusFormatted}**\n";
             }
         }
         return $res;
@@ -114,7 +121,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             foreach (array_slice($assetsList, 0, 6) as $as) {
                 $holder = trim(($as['firstName'] ?? '') . ' ' . ($as['lastName'] ?? ''));
                 $assignedText = !empty($holder) ? "Assigned to **{$holder}**" : "Available";
-                $res .= "* **{$as['name']}** ({$as['category']}) - S/N: `{$as['serial_number']}` | Status: {$as['status']} | {$assignedText}\n";
+                $res .=
+                    "* **{$as['name']}** ({$as['category']}) - S/N: `{$as['serial_number']}` | Status: {$as['status']} | {$assignedText}\n";
             }
         }
         return $res;
@@ -141,7 +149,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                     $applicant = 'Employee';
                 }
                 $statusFormatted = ucfirst($lv['status'] ?: 'Pending');
-                $res .= "* **{$applicant}** (`{$lv['employeeId']}`) - {$lv['leaveType']} ({$lv['days']} day(s) from {$lv['startDate']} to {$lv['endDate']}) | Status: **{$statusFormatted}**\n";
+                $res .=
+                    "* **{$applicant}** (`{$lv['employeeId']}`) - {$lv['leaveType']} ({$lv['days']} day(s) from {$lv['startDate']} to {$lv['endDate']}) | Status: **{$statusFormatted}**\n";
             }
         }
         return $res;
@@ -212,14 +221,17 @@ function fallbackAdminLocalRuleEngine($message, array $data)
         $res = "### Admin Payroll & Salary Analytics\n";
         $res .= "* **Total Monthly Employee Payroll**: **₹" . number_format($totalPayroll) . "**\n";
         $res .= "* **Average Base Salary**: **₹" . number_format($avgSal) . "**\n";
-        $res .= "* **Total Processed Payslips in Records**: **{$payrollStats['total_payslips']}** (Value: **₹" . number_format($payrollStats['total_net_payroll']) . "**)\n";
+        $res .= "* **Total Processed Payslips in Records**: **{$payrollStats['total_payslips']}** (Value: **₹"
+            . number_format($payrollStats['total_net_payroll']) . "**)\n";
         if ($highest) {
-            $res .= "* **Top Earner**: **{$highest['name']}** ({$highest['role']} - {$highest['dept']}) at **₹" . number_format($highest['salary']) . "**\n";
+            $res .= "* **Top Earner**: **{$highest['name']}** ({$highest['role']} - {$highest['dept']}) at **₹"
+                . number_format($highest['salary']) . "**\n";
         }
 
         $res .= "\n**Top Compensated Profiles:**\n";
         foreach (array_slice($salaries, 0, 5) as $s) {
-            $res .= "* **{$s['name']}** (`{$s['empId']}`): ₹" . number_format($s['salary']) . " ({$s['role']} - {$s['dept']})\n";
+            $res .= "* **{$s['name']}** (`{$s['empId']}`): ₹" . number_format($s['salary'])
+                . " ({$s['role']} - {$s['dept']})\n";
         }
         return $res;
     }
@@ -258,7 +270,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             $res .= "\n**Recent Candidate Profiles:**\n";
             foreach (array_slice($candidates, 0, 5) as $c) {
                 $cName = trim(($c['firstName'] ?? '') . ' ' . ($c['lastName'] ?? ''));
-                $res .= "* **{$cName}** ({$c['email']}) - Registered: " . date('d M Y', strtotime($c['created_at'])) . "\n";
+                $res .= "* **{$cName}** ({$c['email']}) - Registered: " . date('d M Y', strtotime($c['created_at']))
+                    . "\n";
             }
         }
         return $res;
@@ -279,7 +292,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
         if (!empty($assessments)) {
             $res .= "\n**Available Assessments:**\n";
             foreach (array_slice($assessments, 0, 4) as $ass) {
-                $res .= "* **{$ass['title']}** ({$ass['department']}) - {$ass['questions_count']} questions | {$ass['duration_minutes']} min\n";
+                $res .=
+                    "* **{$ass['title']}** ({$ass['department']}) - {$ass['questions_count']} questions | {$ass['duration_minutes']} min\n";
             }
         }
         if (!empty($trainingVideos)) {
@@ -318,7 +332,10 @@ function fallbackAdminLocalRuleEngine($message, array $data)
     // 11. WHO REPORTS TO [MANAGER NAME] / DIRECT REPORTS
     // =========================================================================
     if (
-        preg_match('/(?:who reports to|reports to|reportees of|subordinates of|team of|direct reports of)\s+([a-z0-9\s]+)/i', $msg, $m) ||
+        preg_match((
+            '/(?:who reports to|reports to|reportees of|subordinates of|team of|direct reports '
+            . 'of)\\s+([a-z0-9\\s]+)/i'
+        ), $msg, $m) ||
         (str_contains($msg, 'reports to') || str_contains($msg, 'who report to'))
     ) {
         $targetManager = '';
@@ -339,23 +356,29 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                     (!empty($mFirst) && str_contains($mFirst, $targetManager)) ||
                     (!empty($mLast) && str_contains($mLast, $targetManager)) ||
                     (!empty($mFull) && str_contains($mFull, $targetManager)) ||
-                    (!empty($targetManager) && (str_contains($mFirst, $targetManager) || str_contains($targetManager, $mFirst)))
+                    (!empty($targetManager) && (str_contains($mFirst, $targetManager) || str_contains(
+                        $targetManager,
+                        $mFirst
+                    )))
                 ) {
                     $matchedReports[] = $e;
                 }
             }
 
             if (!empty($matchedReports)) {
-                $mgrDisplayName = trim(($matchedReports[0]['managerFirstName'] ?? '') . ' ' . ($matchedReports[0]['managerLastName'] ?? ''));
+                $mgrDisplayName = trim(($matchedReports[0]['managerFirstName'] ?? '') . ' ' . ($matchedReports[0][
+                    'managerLastName'] ?? ''));
                 $res = "### Direct Reports for **{$mgrDisplayName}** (" . count($matchedReports) . " Employees)\n";
                 foreach ($matchedReports as $r) {
                     $rName = trim(($r['firstName'] ?? '') . ' ' . ($r['lastName'] ?? ''));
                     $rBranch = !empty($r['branchName']) ? $r['branchName'] : ($r['branch'] ?: 'Corporate Office');
-                    $res .= "* **{$rName}** (`{$r['employeeId']}`) - {$r['position']} | Dept: {$r['department']} | Branch: {$rBranch}\n";
+                    $res .=
+                        "* **{$rName}** (`{$r['employeeId']}`) - {$r['position']} | Dept: {$r['department']} | Branch: {$rBranch}\n";
                 }
                 return $res;
             } else {
-                return "No employees currently report directly to **\"" . ucwords($targetManager) . "\"** in the system.";
+                return "No employees currently report directly to **\"" . ucwords($targetManager)
+                    . "\"** in the system.";
             }
         }
     }
@@ -400,7 +423,12 @@ function fallbackAdminLocalRuleEngine($message, array $data)
     // 1. Match by exact employee ID (e.g. EMP001, EMP-8D48C9)
     foreach ($employees as $emp) {
         $empCode = strtolower(trim($emp['employeeId'] ?? ''));
-        if (!empty($empCode) && (preg_match('/\b' . preg_quote($empCode, '/') . '\b/i', $msg) || str_contains($msg, $empCode))) {
+        if (
+            !empty($empCode) && (preg_match('/\b' . preg_quote($empCode, '/') . '\b/i', $msg) || str_contains(
+                $msg,
+                $empCode
+            ))
+        ) {
             $foundEmployee = $emp;
             break;
         }
@@ -483,15 +511,21 @@ function fallbackAdminLocalRuleEngine($message, array $data)
 
     if ($foundEmployee) {
         $fullName = trim(($foundEmployee['firstName'] ?? '') . ' ' . ($foundEmployee['lastName'] ?? ''));
-        $branchName = !empty($foundEmployee['branchName']) ? $foundEmployee['branchName'] : ($foundEmployee['branch'] ?: 'Corporate Office');
-        $managerName = trim(($foundEmployee['managerFirstName'] ?? '') . ' ' . ($foundEmployee['managerLastName'] ?? ''));
+        $branchName = !empty($foundEmployee['branchName']) ? $foundEmployee['branchName'] : ($foundEmployee[
+            'branch'] ?: 'Corporate Office');
+        $managerName = trim(($foundEmployee['managerFirstName'] ?? '') . ' ' . ($foundEmployee['managerLastName']
+            ?? ''));
         if (empty($managerName)) {
             $managerName = 'Not assigned';
         }
 
         // Check if user asked specifically for Salary
-        if (str_contains($msg, 'salary') || str_contains($msg, 'pay') || str_contains($msg, 'compensation') || str_contains($msg, 'package')) {
-            $salFormatted = !empty($foundEmployee['salary']) ? '₹' . number_format((float)$foundEmployee['salary']) : 'Not set';
+        if (
+            str_contains($msg, 'salary') || str_contains($msg, 'pay') || str_contains($msg, 'compensation')
+            || str_contains($msg, 'package')
+        ) {
+            $salFormatted = !empty($foundEmployee['salary']) ? '₹' . number_format((float)$foundEmployee[
+                'salary']) : 'Not set';
             $res = "### Salary Details: **{$fullName}** (`{$foundEmployee['employeeId']}`)\n";
             $res .= "* **Employee Name**: **{$fullName}**\n";
             $res .= "* **Designation**: {$foundEmployee['position']}\n";
@@ -503,7 +537,10 @@ function fallbackAdminLocalRuleEngine($message, array $data)
         }
 
         // Check if user asked specifically for Attendance
-        if (str_contains($msg, 'attendance') || str_contains($msg, 'present') || str_contains($msg, 'punch') || str_contains($msg, 'check in') || str_contains($msg, 'late')) {
+        if (
+            str_contains($msg, 'attendance') || str_contains($msg, 'present') || str_contains($msg, 'punch')
+            || str_contains($msg, 'check in') || str_contains($msg, 'late')
+        ) {
             $attRecord = null;
             foreach ($todayAttendanceLogs as $log) {
                 if (($log['employeeId'] ?? '') === ($foundEmployee['employeeId'] ?? '')) {
@@ -516,7 +553,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             $res .= "* **Designation**: {$foundEmployee['position']}\n";
             if ($attRecord) {
                 $checkIn = !empty($attRecord['checkIn']) ? date('h:i A', strtotime($attRecord['checkIn'])) : 'N/A';
-                $checkOut = !empty($attRecord['checkOut']) ? date('h:i A', strtotime($attRecord['checkOut'])) : 'Not checked out yet';
+                $checkOut = !empty($attRecord['checkOut']) ? date('h:i A', strtotime($attRecord['checkOut']))
+                    : 'Not checked out yet';
                 $res .= "* **Today's Status**: **" . ucfirst($attRecord['status'] ?: 'Present') . "**\n";
                 $res .= "* **Check-In Time**: {$checkIn}\n";
                 $res .= "* **Check-Out Time**: {$checkOut}\n";
@@ -524,27 +562,37 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                     $res .= "* **Total Hours**: {$attRecord['hours']} hrs\n";
                 }
             } else {
-                $res .= "* **Today's Status**: **Not marked present / No punch recorded today** (" . date('d M Y') . ")\n";
-                $res .= "* **Designated Shift**: " . ($foundEmployee['shiftTime'] ?: 'Standard 09:30 AM - 06:30 PM') . "\n";
+                $res .= "* **Today's Status**: **Not marked present / No punch recorded today** (" . date('d M Y')
+                    . ")\n";
+                $res .= "* **Designated Shift**: " . ($foundEmployee['shiftTime'] ?: 'Standard 09:30 AM - 06:30 PM')
+                    . "\n";
             }
             return $res;
         }
 
         // Check if user asked specifically for Reporting Manager
-        if (str_contains($msg, 'manager') || str_contains($msg, 'reports to') || str_contains($msg, 'supervisor') || str_contains($msg, 'boss')) {
+        if (
+            str_contains($msg, 'manager') || str_contains($msg, 'reports to') || str_contains($msg, 'supervisor')
+            || str_contains($msg, 'boss')
+        ) {
             $res = "### Reporting Manager: **{$fullName}** (`{$foundEmployee['employeeId']}`)\n";
             $res .= "* **Employee**: **{$fullName}** ({$foundEmployee['position']})\n";
-            $res .= "* **Reporting Manager**: **{$managerName}**" . (!empty($foundEmployee['managerEmail']) ? " ({$foundEmployee['managerEmail']})" : '') . "\n";
+            $res .= "* **Reporting Manager**: **{$managerName}**" . (!empty($foundEmployee['managerEmail'])
+                ? " ({$foundEmployee['managerEmail']})" : '') . "\n";
             $res .= "* **Department**: {$foundEmployee['department']}\n";
             $res .= "* **Branch**: {$branchName}\n";
             return $res;
         }
 
         // Check if user asked specifically for Contact Info
-        if (str_contains($msg, 'phone') || str_contains($msg, 'contact') || str_contains($msg, 'mobile') || str_contains($msg, 'email') || str_contains($msg, 'mail')) {
+        if (
+            str_contains($msg, 'phone') || str_contains($msg, 'contact') || str_contains($msg, 'mobile')
+            || str_contains($msg, 'email') || str_contains($msg, 'mail')
+        ) {
             $res = "### Contact Information: **{$fullName}** (`{$foundEmployee['employeeId']}`)\n";
             $res .= "* **Full Name**: **{$fullName}**\n";
-            $res .= "* **Official Email**: {$foundEmployee['email']}" . (!empty($foundEmployee['workEmail']) ? " / {$foundEmployee['workEmail']}" : '') . "\n";
+            $res .= "* **Official Email**: {$foundEmployee['email']}" . (!empty($foundEmployee['workEmail'])
+                ? " / {$foundEmployee['workEmail']}" : '') . "\n";
             $res .= "* **Phone Number**: " . ($foundEmployee['phone'] ?: 'Not recorded in profile') . "\n";
             $res .= "* **Department**: {$foundEmployee['department']}\n";
             $res .= "* **Branch**: {$branchName}\n";
@@ -566,7 +614,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                 $res .= "\n**Recent Applications:**\n";
                 foreach ($empLeaves as $el) {
                     $st = ucfirst($el['status'] ?: 'Pending');
-                    $res .= "* **{$el['leaveType']}** ({$el['days']} day(s) from {$el['startDate']} to {$el['endDate']}) - Status: **{$st}**\n";
+                    $res .=
+                        "* **{$el['leaveType']}** ({$el['days']} day(s) from {$el['startDate']} to {$el['endDate']}) - Status: **{$st}**\n";
                 }
             } else {
                 $res .= "* **Status**: No recent leave applications found for this employee.\n";
@@ -575,7 +624,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
         }
 
         // Full Profile Card
-        $salFormatted = !empty($foundEmployee['salary']) ? '₹' . number_format((float)$foundEmployee['salary']) : 'N/A';
+        $salFormatted = !empty($foundEmployee['salary']) ? '₹' . number_format((float)$foundEmployee['salary'])
+            : 'N/A';
         $res = "### Employee Profile: **{$fullName}**\n";
         $res .= "* **Full Name**: **{$fullName}**\n";
         $res .= "* **Employee ID**: **{$foundEmployee['employeeId']}**\n";
@@ -584,7 +634,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
         $res .= "* **Assigned Branch**: **{$branchName}**\n";
         $res .= "* **Employment Status**: **" . ucfirst($foundEmployee['status'] ?: 'Active') . "**\n";
         $res .= "* **Employment Type**: " . ($foundEmployee['employmentType'] ?: 'Full-Time') . "\n";
-        $res .= "* **Reporting Manager**: {$managerName}" . (!empty($foundEmployee['managerEmail']) ? " ({$foundEmployee['managerEmail']})" : '') . "\n";
+        $res .= "* **Reporting Manager**: {$managerName}" . (!empty($foundEmployee['managerEmail'])
+            ? " ({$foundEmployee['managerEmail']})" : '') . "\n";
         $res .= "* **Work Email**: {$foundEmployee['email']}\n";
         $res .= "* **Phone**: " . ($foundEmployee['phone'] ?: 'Not recorded') . "\n";
         $res .= "* **Salary**: {$salFormatted}\n";
@@ -597,7 +648,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             $cName = trim(($c['firstName'] ?? '') . ' ' . ($c['lastName'] ?? ''));
             $cBranch = !empty($c['branchName']) ? $c['branchName'] : ($c['branch'] ?: 'Corporate Office');
             $cSal = !empty($c['salary']) ? ' | Salary: ₹' . number_format((float)$c['salary']) : '';
-            $res .= "* **{$cName}** (`{$c['employeeId']}`) - {$c['position']} | {$c['department']} | {$cBranch}{$cSal}\n";
+            $res .=
+                "* **{$cName}** (`{$c['employeeId']}`) - {$c['position']} | {$c['department']} | {$cBranch}{$cSal}\n";
         }
         return $res;
     }
@@ -620,7 +672,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
                 $eName = trim(($emp['firstName'] ?? '') . ' ' . ($emp['lastName'] ?? ''));
                 $eBranch = !empty($emp['branchName']) ? $emp['branchName'] : ($emp['branch'] ?: 'Corporate Office');
                 $eStatus = ucfirst($emp['status'] ?: 'Active');
-                $res .= "* **{$eName}** (`{$emp['employeeId']}`) - {$emp['position']} | Branch: {$eBranch} | Status: {$eStatus}\n";
+                $res .=
+                    "* **{$eName}** (`{$emp['employeeId']}`) - {$emp['position']} | Branch: {$eBranch} | Status: {$eStatus}\n";
             }
             return $res;
         }
@@ -644,7 +697,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             foreach ($branchEmployees as $emp) {
                 $eName = trim(($emp['firstName'] ?? '') . ' ' . ($emp['lastName'] ?? ''));
                 $eStatus = ucfirst($emp['status'] ?: 'Active');
-                $res .= "* **{$eName}** (`{$emp['employeeId']}`) - {$emp['position']} | Dept: {$emp['department']} | Status: {$eStatus}\n";
+                $res .=
+                    "* **{$eName}** (`{$emp['employeeId']}`) - {$emp['position']} | Dept: {$emp['department']} | Status: {$eStatus}\n";
             }
             return $res;
         }
@@ -666,7 +720,9 @@ function fallbackAdminLocalRuleEngine($message, array $data)
         $res .= "* **Active Branch Locations**: **" . count($branchesMap) . "**\n";
         $res .= "* **Total Company Assets**: **{$assetStats['total']}**\n";
         $res .= "* **Pending Leave Applications**: **{$leaveStats['pending']}**\n";
-        $res .= "* **Pending Expense Claims**: **{$expenseStats['pendingCount']}** (₹" . number_format($expenseStats['pendingAmount']) . ")\n";
+        $res .= "* **Pending Expense Claims**: **{$expenseStats['pendingCount']}** (₹" . number_format(
+            $expenseStats['pendingAmount']
+        ) . ")\n";
         return $res;
     }
 
@@ -684,7 +740,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
             $fullName = trim(($emp['firstName'] ?? '') . ' ' . ($emp['lastName'] ?? ''));
             $branch = !empty($emp['branchName']) ? $emp['branchName'] : ($emp['branch'] ?: 'Corporate Office');
             $status = ucfirst($emp['status'] ?: 'Active');
-            $res .= "* **{$fullName}** (`{$emp['employeeId']}`) - {$emp['position']} | **{$emp['department']}** | {$branch} | Status: {$status}\n";
+            $res .=
+                "* **{$fullName}** (`{$emp['employeeId']}`) - {$emp['position']} | **{$emp['department']}** | {$branch} | Status: {$status}\n";
         }
         return $res;
     }
@@ -713,7 +770,8 @@ function fallbackAdminLocalRuleEngine($message, array $data)
         foreach (array_slice($fuzzyMatches, 0, 10) as $f) {
             $fName = trim(($f['firstName'] ?? '') . ' ' . ($f['lastName'] ?? ''));
             $fBranch = !empty($f['branchName']) ? $f['branchName'] : ($f['branch'] ?: 'Corporate Office');
-            $res .= "* **{$fName}** (`{$f['employeeId']}`) - {$f['position']} | Dept: {$f['department']} | Branch: {$fBranch} | Status: " . ucfirst($f['status'] ?: 'Active') . "\n";
+            $res .=
+                "* **{$fName}** (`{$f['employeeId']}`) - {$f['position']} | Dept: {$f['department']} | Branch: {$fBranch} | Status: " . ucfirst($f['status'] ?: 'Active') . "\n";
         }
         return $res;
     }

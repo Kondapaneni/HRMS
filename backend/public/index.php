@@ -32,7 +32,13 @@ $app->addBodyParsingMiddleware();
 
 // Return safe JSON for uncaught API failures, never PHP/SQL details.
 $errorMiddleware = $app->addErrorMiddleware(false, true, false);
-$errorMiddleware->setDefaultErrorHandler(function (Request $request, \Throwable $exception, bool $displayErrorDetails, bool $logErrors, bool $logErrorDetails) use ($app): Response {
+$errorMiddleware->setDefaultErrorHandler(function (
+    Request $request,
+    \Throwable $exception,
+    bool $displayErrorDetails,
+    bool $logErrors,
+    bool $logErrorDetails
+) use ($app): Response {
     if ($exception instanceof \App\Config\DatabaseUnavailableException) {
         $status = 503;
     } elseif ($exception instanceof \Slim\Exception\HttpException) {
@@ -64,24 +70,29 @@ $errorMiddleware->setDefaultErrorHandler(function (Request $request, \Throwable 
 // Sanitize explicit 5xx API responses from legacy route-level catch blocks.
 $app->add(function (Request $request, $handler) use ($app) {
     $path = $request->getUri()->getPath();
-    $tokenRoutes = ['/api/login', '/api/auth/otp/verify', '/api/auth/mfa/verify', '/api/candidate/login', '/api/mfa/confirm'];
+    $tokenRoutes = ['/api/login', '/api/auth/otp/verify', '/api/auth/mfa/verify', '/api/candidate/login',
+        '/api/mfa/confirm'];
     if ($request->getMethod() === 'POST' && in_array($path, $tokenRoutes, true)) {
         $secret = $_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET');
         if (!is_string($secret) || trim($secret) === '') {
             error_log('Authentication configuration missing: JWT_SECRET');
             $safe = $app->getResponseFactory()->createResponse(503);
-            $safe->getBody()->write(json_encode(['error' => 'Service temporarily unavailable. Please try again later.']));
+            $safe->getBody()->write(json_encode(['error' =>
+                'Service temporarily unavailable. Please try again later.']));
             return $safe->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
         }
     }
     $response = $handler->handle($request);
     if ($request->getMethod() === 'POST' && in_array($path, $tokenRoutes, true)) {
         try {
-            $response = \App\Utils\BrowserSession::establish($response, (string)($_ENV['JWT_SECRET'] ?? getenv('JWT_SECRET')));
+            $response = \App\Utils\BrowserSession::establish($response, (string)($_ENV['JWT_SECRET'] ?? getenv(
+                'JWT_SECRET'
+            )));
         } catch (\Throwable $e) {
             error_log('Browser session establishment failed');
             $response = $app->getResponseFactory()->createResponse(503);
-            $response->getBody()->write(json_encode(['error' => 'Unable to establish a secure session. Please sign in again.']));
+            $response->getBody()->write(json_encode(['error' =>
+                'Unable to establish a secure session. Please sign in again.']));
             $response = $response->withHeader('Content-Type', 'application/json');
         }
     }
@@ -98,7 +109,11 @@ $app->add(function (Request $request, $handler) use ($app) {
         $safe->getBody()->write(json_encode(['error' => $message]));
         return $safe->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
     }
-    if (in_array($path, $tokenRoutes, true) || in_array($path, ['/api/me','/api/logout','/api/change-password','/api/forgot-password','/api/reset-password','/api/accept-employee-invitation','/api/auth/otp/send','/api/candidate/activate','/api/candidate/register'], true) || str_starts_with($path, '/api/mfa/')) {
+    if (
+        in_array($path, $tokenRoutes, true) || in_array($path, ['/api/me','/api/logout','/api/change-password',
+        '/api/forgot-password','/api/reset-password','/api/accept-employee-invitation','/api/auth/otp/send',
+        '/api/candidate/activate','/api/candidate/register'], true) || str_starts_with($path, '/api/mfa/')
+    ) {
         return $response->withHeader('Cache-Control', 'no-store');
     }
     return str_starts_with($path, '/api/') ? $response->withHeader('Cache-Control', 'private, no-store') : $response;
@@ -119,12 +134,15 @@ $app->add(function (Request $request, $handler) use ($app) {
     $path = $request->getUri()->getPath();
     if (str_starts_with($path, '/api/') && !\App\Utils\BrowserSession::csrfAllowed($request)) {
         $response = $app->getResponseFactory()->createResponse(403);
-        $response->getBody()->write(json_encode(['error' => 'Request origin or verification header is not permitted.']));
+        $response->getBody()->write(json_encode(['error' =>
+            'Request origin or verification header is not permitted.']));
         $response = $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
     } else {
         $response = $handler->handle($request);
     }
-    $response = $response->withoutHeader('Access-Control-Allow-Origin')->withoutHeader('Access-Control-Allow-Credentials');
+    $response = $response->withoutHeader('Access-Control-Allow-Origin')->withoutHeader(
+        'Access-Control-Allow-Credentials'
+    );
     if ($origin !== '' && \App\Utils\BrowserSession::allowedOrigin($origin)) {
         $response = $response->withHeader('Access-Control-Allow-Origin', $origin)
             ->withHeader('Access-Control-Allow-Credentials', 'true')
@@ -188,7 +206,10 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
     $action = 'login';
 
     // Fetch dynamic settings from global_settings
-    $stmt = $conn->query('SELECT login_rate_limit_attempts, login_rate_limit_window, session_timeout FROM global_settings ORDER BY id ASC LIMIT 1');
+    $stmt = $conn->query((
+        'SELECT login_rate_limit_attempts, login_rate_limit_window, session_timeout FROM '
+        . 'global_settings ORDER BY id ASC LIMIT 1'
+    ));
     $settings = $stmt->fetch(PDO::FETCH_ASSOC);
     $maxAttempts = $settings['login_rate_limit_attempts'] ?? 5;
     $windowMinutes = $settings['login_rate_limit_window'] ?? 15;
@@ -203,18 +224,20 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
 
-    $stmt = $conn->prepare('
-        SELECT u.id, u.email, u.password, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference", u."mfaEnabled", u.auth_version
-        FROM users u
-        WHERE u.email = ?
-    ');
+    $stmt = $conn->prepare((
+        "\n        SELECT u.id, u.email, u.password, u.\"firstName\", u.\"lastName\", u.role, "
+        . 'u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference", '
+        . "u.\"mfaEnabled\", u.auth_version\n        FROM users u\n        WHERE u.email = ?\n    "
+    ));
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($user && password_verify($password, $user['password'])) {
-        $isActive = ($user['isActive'] === true || $user['isActive'] === 'true' || $user['isActive'] === 't' || $user['isActive'] == 1);
+        $isActive = ($user['isActive'] === true || $user['isActive'] === 'true' || $user['isActive'] === 't'
+            || $user['isActive'] == 1);
         if (!$isActive) {
-            $response->getBody()->write(json_encode(['error' => 'Your account has been deactivated. Please contact your administrator.']));
+            $response->getBody()->write(json_encode(['error' =>
+                'Your account has been deactivated. Please contact your administrator.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
         }
 
@@ -243,7 +266,11 @@ $app->post('/api/login', function (Request $request, Response $response, $args) 
 
         unset($user['password']); // Don't return password hash
 
-        $faStmt = $conn->prepare('SELECT "canAttendance", "canLeave", "canPayroll", "canExpenses", "canEmployees", "canRecruitment", "canAssets", "canLoanOrigination", "canSalesOrigination", "canBranchOperations", "canAdminAssessments" FROM user_feature_access WHERE "userId" = ?');
+        $faStmt = $conn->prepare((
+            'SELECT "canAttendance", "canLeave", "canPayroll", "canExpenses", "canEmployees", '
+            . '"canRecruitment", "canAssets", "canLoanOrigination", "canSalesOrigination", '
+            . '"canBranchOperations", "canAdminAssessments" FROM user_feature_access WHERE "userId" = ?'
+        ));
         $faStmt->execute([$user['id']]);
         $fa = $faStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -308,12 +335,16 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
 
 
     // Verify user exists and is active
-    $stmt = $conn->prepare('SELECT id, email, "firstName", "lastName", "isActive", auth_version FROM users WHERE LOWER(email) = LOWER(?)');
+    $stmt = $conn->prepare((
+        'SELECT id, email, "firstName", "lastName", "isActive", auth_version FROM users WHERE '
+        . 'LOWER(email) = LOWER(?)'
+    ));
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$user || !in_array($user['isActive'], [true,1,'1','true','t'], true)) {
-        $response->getBody()->write(json_encode(['status' => 'success','message' => 'If an eligible account exists, a verification code will be sent.']));
+        $response->getBody()->write(json_encode(['status' => 'success',
+            'message' => 'If an eligible account exists, a verification code will be sent.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     }
 
@@ -323,11 +354,15 @@ $app->post('/api/auth/otp/send', function (Request $request, Response $response,
 
     // Save only a keyed digest in users, in the same transaction as the queued message.
     $conn->beginTransaction();
-    $updateStmt = $conn->prepare("UPDATE users SET otp_code=public.auth_otp_digest(id,?),otp_expires_at=now()+interval '10 minutes' WHERE id=? AND auth_version=? AND \"isActive\"=true");
+    $updateStmt = $conn->prepare((
+        'UPDATE users SET otp_code=public.auth_otp_digest(id,?),otp_expires_at=now()+interval \'10 '
+        . 'minutes\' WHERE id=? AND auth_version=? AND "isActive"=true'
+    ));
     $updateStmt->execute([$otp,$user['id'],$user['auth_version']]);
     if ($updateStmt->rowCount() !== 1) {
         $conn->rollBack();
-        $response->getBody()->write(json_encode(['status' => 'success','message' => 'If an eligible account exists, a verification code will be sent.']));
+        $response->getBody()->write(json_encode(['status' => 'success',
+            'message' => 'If an eligible account exists, a verification code will be sent.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     }
 
@@ -387,11 +422,12 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
 
-    $stmt = $conn->prepare('
-        SELECT u.id, u.email, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference", u.otp_code, u.otp_expires_at, u.auth_version
-        FROM users u
-        WHERE LOWER(u.email) = LOWER(?)
-    ');
+    $stmt = $conn->prepare((
+        "\n        SELECT u.id, u.email, u.\"firstName\", u.\"lastName\", u.role, u.department, "
+        . 'u.position, u."isActive", u."forcePasswordChange", u."themePreference", u.otp_code, '
+        . "u.otp_expires_at, u.auth_version\n        FROM users u\n        WHERE LOWER(u.email) = "
+        . "LOWER(?)\n    "
+    ));
     $stmt->execute([$email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -401,7 +437,11 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     }
 
     // OTP matched! Clear OTP immediately
-    $clearStmt = $conn->prepare('UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ? AND otp_code = public.auth_otp_digest(id,?) AND otp_expires_at > CURRENT_TIMESTAMP AND "isActive" = true AND auth_version = ?');
+    $clearStmt = $conn->prepare((
+        'UPDATE users SET otp_code = NULL, otp_expires_at = NULL WHERE id = ? AND otp_code = '
+        . 'public.auth_otp_digest(id,?) AND otp_expires_at > CURRENT_TIMESTAMP AND "isActive" = true AND '
+        . 'auth_version = ?'
+    ));
     $clearStmt->execute([$user['id'], $otp,$user['auth_version']]);
     if ($clearStmt->rowCount() !== 1) {
         $response->getBody()->write(json_encode(['error' => 'Invalid or expired verification code.']));
@@ -411,7 +451,8 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     $mfaStmt->execute([$user['id']]);
     if ($mfaStmt->fetchColumn()) {
         $pending = \App\Utils\SessionSecurity::issue($conn, $user, 5, false, true);
-        $response->getBody()->write(json_encode(['mfaRequired' => true,'mfaToken' => $pending,'email' => $user['email']]));
+        $response->getBody()->write(json_encode(['mfaRequired' => true,'mfaToken' => $pending,'email' => $user[
+            'email']]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     }
 
@@ -426,7 +467,11 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
     unset($user['otp_code'], $user['otp_expires_at']);
 
     // Fetch feature access
-    $faStmt = $conn->prepare('SELECT "canAttendance", "canLeave", "canPayroll", "canExpenses", "canEmployees", "canRecruitment", "canAssets", "canLoanOrigination", "canSalesOrigination", "canBranchOperations", "canAdminAssessments" FROM user_feature_access WHERE "userId" = ?');
+    $faStmt = $conn->prepare((
+        'SELECT "canAttendance", "canLeave", "canPayroll", "canExpenses", "canEmployees", '
+        . '"canRecruitment", "canAssets", "canLoanOrigination", "canSalesOrigination", '
+        . '"canBranchOperations", "canAdminAssessments" FROM user_feature_access WHERE "userId" = ?'
+    ));
     $faStmt->execute([$user['id']]);
     $fa = $faStmt->fetch(PDO::FETCH_ASSOC);
 
@@ -457,7 +502,10 @@ $app->post('/api/auth/otp/verify', function (Request $request, Response $respons
 $app->post('/api/logout', function (Request $request, Response $response, $args) {
     $token = $request->getAttribute('user');
     $conn = (new Database())->getConnection();
-    $stmt = $conn->prepare('UPDATE auth_sessions SET revoked_at=now() WHERE token_id=? AND user_id=? AND revoked_at IS NULL');
+    $stmt = $conn->prepare((
+        'UPDATE auth_sessions SET revoked_at=now() WHERE token_id=? AND user_id=? AND revoked_at IS '
+        . 'NULL'
+    ));
     $stmt->execute([$token->jti,$token->id]);
     $response->getBody()->write(json_encode(['message' => 'Logged out']));
     return $response
@@ -470,7 +518,10 @@ $app->get('/api/news', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();
 
-    $stmt = $conn->query('SELECT news_headlines, maintenance_mode, maintenance_message FROM global_settings ORDER BY id ASC LIMIT 1');
+    $stmt = $conn->query((
+        'SELECT news_headlines, maintenance_mode, maintenance_message FROM global_settings ORDER BY id '
+        . 'ASC LIMIT 1'
+    ));
     $settings = $stmt->fetch(PDO::FETCH_ASSOC);
     $headlines = isset($settings['news_headlines']) ? json_decode($settings['news_headlines'], true) : [];
     $maintenanceMode = \App\Middleware\AuthMiddleware::maintenanceEnabled($settings['maintenance_mode'] ?? false);
@@ -491,19 +542,23 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
     $db = new Database();
     $conn = $db->getConnection();
 
-    $stmt = $conn->prepare('
-        SELECT u.id, u.email, u."firstName", u."lastName", u.role, u.department, u.position, u."isActive", u."forcePasswordChange", u."themePreference", e.avatar, e."employeeId", e."geoFenceEnabled", e."webAttendanceEnabled",
-               fa."canAttendance", fa."canLeave", fa."canPayroll", fa."canExpenses", fa."canEmployees", fa."canRecruitment", fa."canAssets", fa."canLoanOrigination", fa."canSalesOrigination", fa."canBranchOperations", fa."canAdminAssessments"
-        FROM users u 
-        LEFT JOIN employee e ON u.id = e."userId" 
-        LEFT JOIN user_feature_access fa ON u.id = fa."userId"
-        WHERE u.id = ?
-    ');
+    $stmt = $conn->prepare((
+        "\n        SELECT u.id, u.email, u.\"firstName\", u.\"lastName\", u.role, u.department, "
+        . 'u.position, u."isActive", u."forcePasswordChange", u."themePreference", e.avatar, '
+        . "e.\"employeeId\", e.\"geoFenceEnabled\", e.\"webAttendanceEnabled\",\n               "
+        . 'fa."canAttendance", fa."canLeave", fa."canPayroll", fa."canExpenses", fa."canEmployees", '
+        . 'fa."canRecruitment", fa."canAssets", fa."canLoanOrigination", fa."canSalesOrigination", '
+        . "fa.\"canBranchOperations\", fa.\"canAdminAssessments\"\n        FROM users u \n        LEFT "
+        . "JOIN employee e ON u.id = e.\"userId\" \n        LEFT JOIN user_feature_access fa ON u.id = "
+        . "fa.\"userId\"\n        WHERE u.id = ?\n    "
+    ));
     $stmt->execute([$decodedToken->id]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($user) {
-        $stmtSettings = $conn->query('SELECT admin_avatar, news_headlines FROM global_settings ORDER BY id ASC LIMIT 1');
+        $stmtSettings = $conn->query(
+            'SELECT admin_avatar, news_headlines FROM global_settings ORDER BY id ASC LIMIT 1'
+        );
         $settings = $stmtSettings->fetch(PDO::FETCH_ASSOC);
 
         if ($user['role'] === 'admin' && !empty($settings['admin_avatar'])) {
@@ -515,7 +570,10 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
             $s->execute([$decodedToken->id]);
             $user['avatar'] = $s->fetchColumn() ?: null;
         }
-        $user['news_headlines'] = isset($settings['news_headlines']) ? json_decode($settings['news_headlines'], true) : [];
+        $user['news_headlines'] = isset($settings['news_headlines']) ? json_decode(
+            $settings['news_headlines'],
+            true
+        ) : [];
 
         if (isset($user['canAttendance'])) {
             $user['featureAccess'] = [
@@ -532,7 +590,19 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
                 'canAdminAssessments' => (bool)($user['canAdminAssessments'] ?? false),
             ];
         }
-        unset($user['canAttendance'], $user['canLeave'], $user['canPayroll'], $user['canExpenses'], $user['canEmployees'], $user['canRecruitment'], $user['canAssets'], $user['canLoanOrigination'], $user['canSalesOrigination'], $user['canBranchOperations'], $user['canAdminAssessments']);
+        unset(
+            $user['canAttendance'],
+            $user['canLeave'],
+            $user['canPayroll'],
+            $user['canExpenses'],
+            $user['canEmployees'],
+            $user['canRecruitment'],
+            $user['canAssets'],
+            $user['canLoanOrigination'],
+            $user['canSalesOrigination'],
+            $user['canBranchOperations'],
+            $user['canAdminAssessments']
+        );
 
         $response->getBody()->write(json_encode($user));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
@@ -549,7 +619,8 @@ $app->put('/api/user/theme', function (Request $request, Response $response, $ar
     $theme = strtolower(trim($body['theme'] ?? $body['themePreference'] ?? 'system'));
 
     if (!in_array($theme, ['light', 'dark', 'system'])) {
-        $response->getBody()->write(json_encode(['error' => 'Invalid theme preference. Allowed values: light, dark, system']));
+        $response->getBody()->write(json_encode(['error' =>
+            'Invalid theme preference. Allowed values: light, dark, system']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
@@ -557,10 +628,15 @@ $app->put('/api/user/theme', function (Request $request, Response $response, $ar
     $conn = $db->getConnection();
 
     try {
-        $stmtUser = $conn->prepare('UPDATE users SET "themePreference" = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?');
+        $stmtUser = $conn->prepare(
+            'UPDATE users SET "themePreference" = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+        );
         $stmtUser->execute([$theme, $decodedToken->id]);
 
-        $stmtEmp = $conn->prepare('UPDATE employee SET "themePreference" = ?, updated_at = CURRENT_TIMESTAMP WHERE "userId" = ?');
+        $stmtEmp = $conn->prepare((
+            'UPDATE employee SET "themePreference" = ?, updated_at = CURRENT_TIMESTAMP WHERE "userId" '
+            . '= ?'
+        ));
         $stmtEmp->execute([$theme, $decodedToken->id]);
 
         $response->getBody()->write(json_encode([
@@ -595,7 +671,16 @@ $app->put('/api/change-password', function (Request $request, Response $response
     $conn = $db->getConnection();
 
     try {
-        if (!RateLimiter::reserve($conn, RateLimiter::getClientIp(), 'change_password', 5, 15, (string)$decodedToken->id)) {
+        if (
+            !RateLimiter::reserve(
+                $conn,
+                RateLimiter::getClientIp(),
+                'change_password',
+                5,
+                15,
+                (string)$decodedToken->id
+            )
+        ) {
             $response->getBody()->write(json_encode(['error' => 'Too many password change attempts.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
         }
@@ -611,7 +696,11 @@ $app->put('/api/change-password', function (Request $request, Response $response
         }
         $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
 
-        $stmt = $conn->prepare('UPDATE users SET password = ?, "forcePasswordChange" = false, reset_token=NULL, reset_token_expires=NULL, otp_code=NULL, otp_expires_at=NULL WHERE id = ? AND auth_version = ?');
+        $stmt = $conn->prepare((
+            'UPDATE users SET password = ?, "forcePasswordChange" = false, reset_token=NULL, '
+            . 'reset_token_expires=NULL, otp_code=NULL, otp_expires_at=NULL WHERE id = ? AND '
+            . 'auth_version = ?'
+        ));
         $stmt->execute([$hashedPassword, $decodedToken->id,$decodedToken->ver]);
         if ($stmt->rowCount() !== 1) {
             $response->getBody()->write(json_encode(['error' => 'Session changed. Sign in again.']));
@@ -690,7 +779,10 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
     $action = 'forgot_password';
 
     // Fetch dynamic rate limits from global_settings
-    $stmt = $conn->query('SELECT forgot_password_rate_limit_attempts, forgot_password_rate_limit_window FROM global_settings ORDER BY id ASC LIMIT 1');
+    $stmt = $conn->query((
+        'SELECT forgot_password_rate_limit_attempts, forgot_password_rate_limit_window FROM '
+        . 'global_settings ORDER BY id ASC LIMIT 1'
+    ));
     $settings = $stmt->fetch(PDO::FETCH_ASSOC);
     $maxAttempts = $settings['forgot_password_rate_limit_attempts'] ?? 3;
     $windowMinutes = $settings['forgot_password_rate_limit_window'] ?? 60;
@@ -706,7 +798,10 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
 
 
     // Check if user exists
-    $stmt = $conn->prepare('SELECT id,email,auth_version,"firstName","lastName" FROM users WHERE LOWER(email)=LOWER(:email) AND "isActive" = true');
+    $stmt = $conn->prepare((
+        'SELECT id,email,auth_version,"firstName","lastName" FROM users WHERE '
+        . 'LOWER(email)=LOWER(:email) AND "isActive" = true'
+    ));
     $stmt->execute(['email' => $email]);
     $user = $stmt->fetch();
 
@@ -717,17 +812,23 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
 
         // Store a SHA-256 digest of the high-entropy reset token, never the raw token.
         $conn->beginTransaction();
-        $updateStmt = $conn->prepare("UPDATE users SET reset_token=:token,reset_token_expires=now()+interval '1 hour' WHERE id=:id AND auth_version=:version AND \"isActive\"=true");
-        $updateStmt->execute(['token' => 'v1:' . hash('sha256', $token),'id' => $user['id'],'version' => $user['auth_version']]);
+        $updateStmt = $conn->prepare((
+            'UPDATE users SET reset_token=:token,reset_token_expires=now()+interval \'1 hour\' WHERE '
+            . 'id=:id AND auth_version=:version AND "isActive"=true'
+        ));
+        $updateStmt->execute(['token' => 'v1:' . hash('sha256', $token),'id' => $user['id'],'version' => $user[
+            'auth_version']]);
         if ($updateStmt->rowCount() !== 1) {
             $conn->rollBack();
-            $response->getBody()->write(json_encode(['message' => 'If an account with that email exists, a password reset link has been sent.']));
+            $response->getBody()->write(json_encode(['message' =>
+                'If an account with that email exists, a password reset link has been sent.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
         }
 
         // Build reset link from environment variable
         $frontendUrl = rtrim($_ENV['FRONTEND_URL'] ?? '', '/');
-        $resetLink = !empty($frontendUrl) ? ($frontendUrl . "/reset-password?token=" . $token) : ("/reset-password?token=" . $token);
+        $resetLink = !empty($frontendUrl) ? ($frontendUrl . "/reset-password?token=" . $token)
+            : ("/reset-password?token=" . $token);
 
         // Load and prepare email template
         $templatePath = __DIR__ . '/../src/Templates/reset_password.html';
@@ -741,7 +842,9 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
         }
 
         // Queue email
-        $queueStmt = $conn->prepare("INSERT INTO email_queue (to_email, subject, body) VALUES (:email, :subject, :body)");
+        $queueStmt = $conn->prepare(
+            "INSERT INTO email_queue (to_email, subject, body) VALUES (:email, :subject, :body)"
+        );
         $queueStmt->execute([
             'email' => $user['email'],
             'subject' => 'Password Reset - KaryaHR',
@@ -751,7 +854,8 @@ $app->post('/api/forgot-password', function (Request $request, Response $respons
     }
 
     // Always return success even if email not found (security best practice)
-    $response->getBody()->write(json_encode(['message' => 'If an account with that email exists, a password reset link has been sent.']));
+    $response->getBody()->write(json_encode(['message' =>
+        'If an account with that email exists, a password reset link has been sent.']));
     return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
 });
 
@@ -761,22 +865,35 @@ $app->post('/api/reset-password', function (Request $request, Response $response
     $token = $data['token'] ?? '';
     $newPassword = $data['newPassword'] ?? '';
 
-    if (!is_string($token) || !preg_match('/\A[a-f0-9]{64}\z/', $token) || !is_string($newPassword) || strlen($newPassword) < 8) {
-        $response->getBody()->write(json_encode(['error' => 'Valid token and a password of at least 8 characters are required']));
+    if (
+        !is_string($token) || !preg_match('/\A[a-f0-9]{64}\z/', $token) || !is_string($newPassword) || strlen(
+            $newPassword
+        ) < 8
+    ) {
+        $response->getBody()->write(json_encode(['error' =>
+            'Valid token and a password of at least 8 characters are required']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
     $db = new Database();
     $conn = $db->getConnection();
 
-    if (!RateLimiter::reserve($conn, RateLimiter::getClientIp(), 'password_reset_verify', 8, 15, hash('sha256', $token))) {
+    if (
+        !RateLimiter::reserve($conn, RateLimiter::getClientIp(), 'password_reset_verify', 8, 15, hash(
+            'sha256',
+            $token
+        ))
+    ) {
         $response->getBody()->write(json_encode(['error' => 'Too many password reset attempts.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(429);
     }
     $token = 'v1:' . hash('sha256', $token);
 
     // Find valid token
-    $stmt = $conn->prepare("SELECT id, role FROM users WHERE reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP AND \"isActive\" = true");
+    $stmt = $conn->prepare((
+        'SELECT id, role FROM users WHERE reset_token = :token AND reset_token_expires > '
+        . 'CURRENT_TIMESTAMP AND "isActive" = true'
+    ));
     $stmt->execute(['token' => $token]);
     $user = $stmt->fetch();
 
@@ -794,7 +911,11 @@ $app->post('/api/reset-password', function (Request $request, Response $response
     $passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
 
     // Update password and clear token
-    $updateStmt = $conn->prepare("UPDATE users SET password = :hash, reset_token = NULL, reset_token_expires = NULL, otp_code=NULL, otp_expires_at=NULL, \"forcePasswordChange\" = false WHERE id = :id AND reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP AND \"isActive\" = true");
+    $updateStmt = $conn->prepare((
+        'UPDATE users SET password = :hash, reset_token = NULL, reset_token_expires = NULL, '
+        . 'otp_code=NULL, otp_expires_at=NULL, "forcePasswordChange" = false WHERE id = :id AND '
+        . 'reset_token = :token AND reset_token_expires > CURRENT_TIMESTAMP AND "isActive" = true'
+    ));
     $updateStmt->execute([
         'hash' => $passwordHash,
         'id' => $user['id'],
@@ -835,11 +956,19 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
     try {
         $conn->beginTransaction();
         // Lock the pending invitation; only one acceptance can create the account.
-        $stmt = $conn->prepare('SELECT id,email,profile FROM employee_invitations WHERE token_hash=? AND expires_at>now() FOR UPDATE');
+        $stmt = $conn->prepare((
+            'SELECT id,email,profile FROM employee_invitations WHERE token_hash=? AND expires_at>now() '
+            . 'FOR UPDATE'
+        ));
         $stmt->execute([$digest]);
         $invitation = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($invitation) {
-            $profile = \App\Utils\EmployeeProfile::validate(json_decode($invitation['profile'], true, 512, JSON_THROW_ON_ERROR));
+            $profile = \App\Utils\EmployeeProfile::validate(json_decode(
+                $invitation['profile'],
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            ));
             if ($profile['email'] !== $invitation['email']) {
                 throw new \InvalidArgumentException('Invalid invitation.');
             }
@@ -849,13 +978,22 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
             if ($existing->fetchColumn()) {
                 throw new \InvalidArgumentException('An account already exists. Contact your HR administrator.');
             }
-            $user = $conn->prepare('INSERT INTO users (email,password,"firstName","lastName",role,department,position,"forcePasswordChange","isActive") VALUES (?,?,?,?,\'employee\',?,?,false,true) RETURNING id');
-            $user->execute([$profile['email'],password_hash($password, PASSWORD_DEFAULT),$profile['firstName'],$profile['lastName'],$profile['department'],$profile['position']]);
+            $user = $conn->prepare((
+                'INSERT INTO users '
+                . '(email,password,"firstName","lastName",role,department,position,"forcePasswordChange",'
+                . '"isActive") VALUES (?,?,?,?,\'employee\',?,?,false,true) RETURNING id'
+            ));
+            $user->execute([$profile['email'],password_hash($password, PASSWORD_DEFAULT),$profile['firstName'],
+                $profile['lastName'],$profile['department'],$profile['position']]);
             $userId = $user->fetchColumn();
-            $employee = ['employeeId' => 'EMP-' . strtoupper(bin2hex(random_bytes(6))),'userId' => $userId,'status' => 'active'] + $profile;
+            $employee = ['employeeId' => 'EMP-' . strtoupper(bin2hex(random_bytes(6))),'userId' => $userId,
+                'status' => 'active'] + $profile;
             // All dynamic identifiers originate from the fixed profile allowlist.
             $columns = array_map(static fn($key)=>'"' . $key . '"', array_keys($employee));
-            $insert = $conn->prepare('INSERT INTO employee (' . implode(',', $columns) . ') VALUES (' . implode(',', array_fill(0, count($employee), '?')) . ')');
+            $insert = $conn->prepare('INSERT INTO employee (' . implode(',', $columns) . ') VALUES (' . implode(
+                ',',
+                array_fill(0, count($employee), '?')
+            ) . ')');
             $insert->execute(array_values($employee));
             $consume = $conn->prepare('DELETE FROM employee_invitations WHERE id=?');
             $consume->execute([$invitation['id']]);
@@ -869,10 +1007,18 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
             // Compatibility for invitations issued before the new staging table.
             // auth_version=1 limits invitations to unchanged, newly created accounts.
             // A deactivated, reassigned, or identity-changed account cannot be reactivated by an old invitation.
-            $stmt = $conn->prepare('UPDATE users u SET password = ?, "isActive" = true, "forcePasswordChange" = false, activation_token_hash = NULL, activation_expires_at = NULL, reset_token = NULL, reset_token_expires = NULL, otp_code = NULL, otp_expires_at = NULL WHERE u.activation_token_hash = ? AND u.activation_expires_at > now() AND u.role = \'employee\' AND u."isActive" = false AND u.auth_version = 1 AND EXISTS (SELECT 1 FROM employee e WHERE e."userId" = u.id AND e.status = \'active\') RETURNING u.id');
+            $stmt = $conn->prepare((
+                'UPDATE users u SET password = ?, "isActive" = true, "forcePasswordChange" = false, '
+                . 'activation_token_hash = NULL, activation_expires_at = NULL, reset_token = NULL, '
+                . 'reset_token_expires = NULL, otp_code = NULL, otp_expires_at = NULL WHERE '
+                . 'u.activation_token_hash = ? AND u.activation_expires_at > now() AND u.role = '
+                . '\'employee\' AND u."isActive" = false AND u.auth_version = 1 AND EXISTS (SELECT 1 '
+                . 'FROM employee e WHERE e."userId" = u.id AND e.status = \'active\') RETURNING u.id'
+            ));
             $stmt->execute([password_hash($password, PASSWORD_DEFAULT), $digest]);
             if (!$stmt->fetchColumn()) {
-                $response->getBody()->write(json_encode(['error' => 'Invalid or expired invitation. Please contact your HR administrator.']));
+                $response->getBody()->write(json_encode(['error' =>
+                    'Invalid or expired invitation. Please contact your HR administrator.']));
                 return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
             }
         }
@@ -887,11 +1033,15 @@ $app->post('/api/accept-employee-invitation', function (Request $request, Respon
             $conn->rollBack();
         }
         error_log('Employee invitation acceptance failed: ' . get_class($e) . ' (code ' . $e->getCode() . ')');
-        $response->getBody()->write(json_encode(['error' => 'Unable to accept the invitation. Contact your HR administrator or try again.']));
+        $response->getBody()->write(json_encode(['error' =>
+            'Unable to accept the invitation. Contact your HR administrator or try again.']));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
     }
     $response->getBody()->write(json_encode(['message' => 'Invitation accepted. You can now sign in.']));
-    return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store')->withStatus(200);
+    return $response->withHeader('Content-Type', 'application/json')->withHeader(
+        'Cache-Control',
+        'no-store'
+    )->withStatus(200);
 });
 
 // Resume proxy route for clean URLs
@@ -915,7 +1065,13 @@ $app->get('/Offer-Letter/{filename:.+}', function (Request $request, Response $r
 $app->get('/api/media/avatars/{kind}/{id}/{version}', function (Request $request, Response $response, $args) {
     try {
         $conn = (new Database())->getConnection();
-        $key = \App\Utils\AvatarFiles::readKey($conn, $request->getAttribute('user'), $args['kind'], $args['id'], $args['version']);
+        $key = \App\Utils\AvatarFiles::readKey(
+            $conn,
+            $request->getAttribute('user'),
+            $args['kind'],
+            $args['id'],
+            $args['version']
+        );
         if ($key === null) {
             return $response->withStatus(404)->withHeader('Cache-Control', 'no-store');
         }

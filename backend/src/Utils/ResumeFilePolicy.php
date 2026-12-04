@@ -82,7 +82,10 @@ final class ResumeFilePolicy
             $types = $zip->getFromName('[Content_Types].xml', 262145);
             if (
                 !is_string($types) || strlen($types) > 262144 ||
-                !str_contains($types, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml') ||
+                !str_contains(
+                    $types,
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml'
+                ) ||
                 stripos($types, 'macroEnabled') !== false || stripos($types, 'vbaProject') !== false ||
                 !isset($seen['word/document.xml']) || !isset($seen['_rels/.rels'])
             ) {

@@ -110,7 +110,20 @@ function calculateWorkingDaysBetween($conn, $employeeId, $startDate, $endDate)
 
 function generateUUIDv4()
 {
-    return sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x', mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0x0fff) | 0x4000, mt_rand(0, 0x3fff) | 0x8000, mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff));
+    return sprintf(
+        '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
+        mt_rand(0, 0xffff),
+        mt_rand(0, 0xffff),
+        mt_rand(
+            0,
+            0xffff
+        ),
+        mt_rand(0, 0x0fff) | 0x4000,
+        mt_rand(0, 0x3fff) | 0x8000,
+        mt_rand(0, 0xffff),
+        mt_rand(0, 0xffff),
+        mt_rand(0, 0xffff)
+    );
 }
 
 function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId)
@@ -127,7 +140,11 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId)
         return true;
     }
 
-    $stmtFindLeave = $conn->prepare('SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, "appliedDate", "approvedBy" FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) <= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\'');
+    $stmtFindLeave = $conn->prepare((
+        'SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, '
+        . '"appliedDate", "approvedBy" FROM leaves WHERE "employeeId" = ? AND CAST("startDate" AS DATE) '
+        . '<= ? AND CAST("endDate" AS DATE) >= ? AND status ILIKE \'approved\''
+    ));
     $stmtFindLeave->execute([$employeeId, $date, $date]);
     $leave = $stmtFindLeave->fetch(PDO::FETCH_ASSOC);
 
@@ -142,14 +159,32 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId)
         $removedDays = calculateWorkingDaysBetween($conn, $employeeId, $leave['startDate'], $leave['endDate']);
         $stmt = $conn->prepare("DELETE FROM leaves WHERE id = ?");
         $stmt->execute([$leave['id']]);
-        logAttendanceAudit($conn, $adminId, 'delete', 'leave', $leave['id'], $leave, null, 'Deleted single-day leave to regularize attendance.');
+        logAttendanceAudit(
+            $conn,
+            $adminId,
+            'delete',
+            'leave',
+            $leave['id'],
+            $leave,
+            null,
+            'Deleted single-day leave to regularize attendance.'
+        );
     } elseif ($leave['startDate'] === $date) {
         $removedDays = 1;
         $newStart = getNextLeaveWorkingDate($conn, $employeeId, $date);
         if ($newStart > $leave['endDate']) {
             $stmt = $conn->prepare("DELETE FROM leaves WHERE id = ?");
             $stmt->execute([$leave['id']]);
-            logAttendanceAudit($conn, $adminId, 'delete', 'leave', $leave['id'], $leave, null, 'Deleted leave because no working days left after regularization.');
+            logAttendanceAudit(
+                $conn,
+                $adminId,
+                'delete',
+                'leave',
+                $leave['id'],
+                $leave,
+                null,
+                'Deleted leave because no working days left after regularization.'
+            );
         } else {
             $newDays = calculateWorkingDaysBetween($conn, $employeeId, $newStart, $leave['endDate']);
             $stmt = $conn->prepare("UPDATE leaves SET \"startDate\" = ?, days = ? WHERE id = ?");
@@ -158,7 +193,16 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId)
             $newLeave = $leave;
             $newLeave['startDate'] = $newStart;
             $newLeave['days'] = $newDays;
-            logAttendanceAudit($conn, $adminId, 'update', 'leave', $leave['id'], $leave, $newLeave, 'Adjusted leave start date to regularize attendance.');
+            logAttendanceAudit(
+                $conn,
+                $adminId,
+                'update',
+                'leave',
+                $leave['id'],
+                $leave,
+                $newLeave,
+                'Adjusted leave start date to regularize attendance.'
+            );
         }
     } elseif ($leave['endDate'] === $date) {
         $removedDays = 1;
@@ -166,7 +210,16 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId)
         if ($newEnd < $leave['startDate']) {
             $stmt = $conn->prepare("DELETE FROM leaves WHERE id = ?");
             $stmt->execute([$leave['id']]);
-            logAttendanceAudit($conn, $adminId, 'delete', 'leave', $leave['id'], $leave, null, 'Deleted leave because no working days left after regularization.');
+            logAttendanceAudit(
+                $conn,
+                $adminId,
+                'delete',
+                'leave',
+                $leave['id'],
+                $leave,
+                null,
+                'Deleted leave because no working days left after regularization.'
+            );
         } else {
             $newDays = calculateWorkingDaysBetween($conn, $employeeId, $leave['startDate'], $newEnd);
             $stmt = $conn->prepare("UPDATE leaves SET \"endDate\" = ?, days = ? WHERE id = ?");
@@ -175,7 +228,16 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId)
             $newLeave = $leave;
             $newLeave['endDate'] = $newEnd;
             $newLeave['days'] = $newDays;
-            logAttendanceAudit($conn, $adminId, 'update', 'leave', $leave['id'], $leave, $newLeave, 'Adjusted leave end date to regularize attendance.');
+            logAttendanceAudit(
+                $conn,
+                $adminId,
+                'update',
+                'leave',
+                $leave['id'],
+                $leave,
+                $newLeave,
+                'Adjusted leave end date to regularize attendance.'
+            );
         }
     } else {
         $removedDays = 1;
@@ -188,27 +250,58 @@ function adjustApprovedLeaveRecordForDate($conn, $employeeId, $date, $adminId)
         $newLeave1 = $leave;
         $newLeave1['endDate'] = $newEnd;
         $newLeave1['days'] = $firstDays;
-        logAttendanceAudit($conn, $adminId, 'update', 'leave', $leave['id'], $leave, $newLeave1, 'Split multi-day leave (part 1).');
+        logAttendanceAudit(
+            $conn,
+            $adminId,
+            'update',
+            'leave',
+            $leave['id'],
+            $leave,
+            $newLeave1,
+            'Split multi-day leave (part 1).'
+        );
 
         $secondStart = getNextLeaveWorkingDate($conn, $employeeId, $date);
         if ($secondStart <= $oldEnd) {
             $secondDays = calculateWorkingDaysBetween($conn, $employeeId, $secondStart, $oldEnd);
             $newId = generateUUIDv4();
-            $stmt = $conn->prepare("INSERT INTO leaves (id, \"employeeId\", \"leaveType\", \"startDate\", \"endDate\", days, reason, status, \"appliedDate\", \"approvedBy\") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$newId, $employeeId, $leave['leaveType'], $secondStart, $oldEnd, $secondDays, $leave['reason'], $leave['status'], $leave['appliedDate'] ?? date('Y-m-d'), $leave['approvedBy']]);
+            $stmt = $conn->prepare((
+                'INSERT INTO leaves (id, "employeeId", "leaveType", "startDate", "endDate", days, '
+                . 'reason, status, "appliedDate", "approvedBy") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            ));
+            $stmt->execute([$newId, $employeeId, $leave['leaveType'], $secondStart, $oldEnd, $secondDays,
+                $leave['reason'], $leave['status'], $leave['appliedDate'] ?? date('Y-m-d'), $leave['approvedBy']]);
 
-            $stmtNewLeave = $conn->prepare('SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, "appliedDate", "approvedBy" FROM leaves WHERE id = ?');
+            $stmtNewLeave = $conn->prepare((
+                'SELECT id, "employeeId", "leaveType", "startDate", "endDate", days, reason, status, '
+                . '"appliedDate", "approvedBy" FROM leaves WHERE id = ?'
+            ));
             $stmtNewLeave->execute([$newId]);
             $newLeave2 = $stmtNewLeave->fetch(PDO::FETCH_ASSOC);
-            logAttendanceAudit($conn, $adminId, 'create', 'leave', $newId, null, $newLeave2, 'Split multi-day leave (part 2).');
+            logAttendanceAudit(
+                $conn,
+                $adminId,
+                'create',
+                'leave',
+                $newId,
+                null,
+                $newLeave2,
+                'Split multi-day leave (part 2).'
+            );
         }
     }
 
     if ($removedDays > 0) {
         if (strtolower($leaveType) === 'paid') {
-            $conn->prepare('UPDATE leave_balances SET "paidUsed" = GREATEST(0, "paidUsed" - ?) WHERE "employeeId" = ?')->execute([$removedDays, $employeeId]);
+            $conn->prepare((
+                'UPDATE leave_balances SET "paidUsed" = GREATEST(0, "paidUsed" - ?) WHERE "employeeId" '
+                . '= ?'
+            ))->execute([$removedDays, $employeeId]);
         } elseif (strtolower($leaveType) === 'unpaid') {
-            $conn->prepare('UPDATE leave_balances SET "unpaidUsed" = GREATEST(0, "unpaidUsed" - ?) WHERE "employeeId" = ?')->execute([$removedDays, $employeeId]);
+            $conn->prepare((
+                'UPDATE leave_balances SET "unpaidUsed" = GREATEST(0, "unpaidUsed" - ?) WHERE '
+                . '"employeeId" = ?'
+            ))->execute([$removedDays, $employeeId]);
         }
     }
 

@@ -10,7 +10,12 @@ final class SafeError
     {
         if ($error instanceof \InvalidArgumentException) {
             $message = $error->getMessage();
-            if (strlen($message) <= 240 && !preg_match('/SQLSTATE|stack trace|PDOException|\/var\/www|[a-z]:\\\\|password=|postgres(?:ql)?:\/\//i', $message)) {
+            if (
+                strlen($message) <= 240 && !preg_match((
+                '/SQLSTATE|stack '
+                . 'trace|PDOException|\\/var\\/www|[a-z]:\\\\|password=|postgres(?:ql)?:\\/\\//i'
+                ), $message)
+            ) {
                 return $message;
             }
         }

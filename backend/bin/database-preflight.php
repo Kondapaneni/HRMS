@@ -11,7 +11,10 @@ try {
             throw new RuntimeException('Incorrect role');
         }
         $conn->query('SELECT 1 FROM public.global_settings LIMIT 1')->fetchColumn();
-        fwrite(STDOUT, "Database startup preflight passed: verified TLS, restricted runtime role and settings access.\n");
+        fwrite(STDOUT, (
+            'Database startup preflight passed: verified TLS, restricted runtime role and settings '
+            . "access.\n"
+        ));
     }
 } catch (Throwable $e) {
     fwrite(STDERR, "Database startup preflight failed; deployment cannot start.\n");

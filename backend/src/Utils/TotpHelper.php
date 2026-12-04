@@ -80,8 +80,12 @@ class TotpHelper
     /**
      * Calculate 6-digit TOTP code for a given secret and timestamp (RFC 6238).
      */
-    public static function generateCode(string $secret, ?int $timestamp = null, int $digits = 6, int $period = 30): string
-    {
+    public static function generateCode(
+        string $secret,
+        ?int $timestamp = null,
+        int $digits = 6,
+        int $period = 30
+    ): string {
         $timestamp = $timestamp ?? time();
         $counter = (int)floor($timestamp / $period);
 
@@ -106,8 +110,14 @@ class TotpHelper
      * Verify a 6-digit TOTP code against a secret within a drift window.
      * Default discrepancy of 1 checks -30s, 0s, and +30s.
      */
-    public static function verifyCode(string $secret, string $code, int $discrepancy = 1, ?int $timestamp = null, int $digits = 6, int $period = 30): bool
-    {
+    public static function verifyCode(
+        string $secret,
+        string $code,
+        int $discrepancy = 1,
+        ?int $timestamp = null,
+        int $digits = 6,
+        int $period = 30
+    ): bool {
         $code = trim($code);
         if (strlen($code) !== $digits || !ctype_digit($code)) {
             return false;

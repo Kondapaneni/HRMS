@@ -50,8 +50,14 @@ function fallbackLocalRuleEngine(
         str_contains($msg, 'colleague') ||
         str_contains($msg, 'other user') ||
         str_contains($msg, 'other people') ||
-        preg_match('/\b[a-z]+(\'s|’s)\s+(salary|leaves?|attendance|details|records|info|profile|contact|phone|email|data|name)\b/i', $msg) ||
-        (preg_match('/\b(salary|leaves?|attendance|details|records|info|profile|contact|phone|email|data)\s+(of|for)\b/i', $msg) &&
+        preg_match((
+            '/\\b[a-z]+(\'s|’s)\\s+(salary|leaves?|attendance|details|records|info|profile|contact|ph'
+            . 'one|email|data|name)\\b/i'
+        ), $msg) ||
+        (preg_match((
+            '/\\b(salary|leaves?|attendance|details|records|info|profile|contact|phone|email|data)\\s+('
+            . 'of|for)\\b/i'
+        ), $msg) &&
          !preg_match('/\b(me|my|myself|mine)\b/i', $msg)) ||
         (preg_match('/\bwho is\b/i', $msg) && !preg_match('/\b(my|i|me|myself|manager|boss|supervisor)\b/i', $msg))
     ) {
@@ -65,8 +71,14 @@ function fallbackLocalRuleEngine(
 
     // 3. Name / Identity / Who am I
     if (
-        preg_match('/\b(what is my name|what\'s my name|my name|tell me my name|what name|who am i|who i am|my full name)\b/i', $msg) ||
-        (str_contains($msg, 'name') && (str_contains($msg, 'my') || str_contains($msg, 'what is') || str_contains($msg, 'tell me')))
+        preg_match((
+            '/\\b(what is my name|what\'s my name|my name|tell me my name|what name|who am i|who i '
+            . 'am|my full name)\\b/i'
+        ), $msg) ||
+        (str_contains($msg, 'name') && (str_contains($msg, 'my') || str_contains($msg, 'what is') || str_contains(
+            $msg,
+            'tell me'
+        )))
     ) {
         $res = "### Your Identity & Name\n";
         $res .= "* **Full Name**: **{$fullName}**\n";
@@ -80,7 +92,10 @@ function fallbackLocalRuleEngine(
     // 4. Employee Code / ID
     if (
         preg_match('/\b(employee id|emp id|employee code|emp code|my id|my code|what is my id)\b/i', $msg) ||
-        (str_contains($msg, 'id') && (str_contains($msg, 'my') || str_contains($msg, 'employee') || str_contains($msg, 'code')))
+        (str_contains($msg, 'id') && (str_contains($msg, 'my') || str_contains($msg, 'employee') || str_contains(
+            $msg,
+            'code'
+        )))
     ) {
         $res = "### Your Employee ID\n";
         $res .= "* **Employee Code / ID**: **{$employee['employeeId']}**\n";
@@ -102,7 +117,8 @@ function fallbackLocalRuleEngine(
         }
         $res .= "* **Phone / Mobile**: " . ($employee['phone'] ?: 'Not recorded in profile') . "\n";
         if (!empty($employee['emergencyContact'])) {
-            $res .= "* **Emergency Contact**: {$employee['emergencyContact']}" . (!empty($employee['emergencyPhone']) ? " ({$employee['emergencyPhone']})" : '') . "\n";
+            $res .= "* **Emergency Contact**: {$employee['emergencyContact']}" . (!empty($employee[
+                'emergencyPhone']) ? " ({$employee['emergencyPhone']})" : '') . "\n";
         }
         return $res;
     }
@@ -128,7 +144,8 @@ function fallbackLocalRuleEngine(
         str_contains($msg, 'report to') || str_contains($msg, 'reporting')
     ) {
         $res = "### Your Reporting Manager\n";
-        $res .= "* **Reporting Manager**: **{$managerName}**" . (!empty($employee['managerEmail']) ? " ({$employee['managerEmail']})" : '') . "\n";
+        $res .= "* **Reporting Manager**: **{$managerName}**" . (!empty($employee['managerEmail'])
+            ? " ({$employee['managerEmail']})" : '') . "\n";
         $res .= "* **Department**: {$employee['department']}\n";
         $res .= "* **Branch**: {$resolvedBranch}\n";
         return $res;
@@ -148,7 +165,10 @@ function fallbackLocalRuleEngine(
 
     // 9. Joining Date / Tenure
     if (
-        str_contains($msg, 'join date') || str_contains($msg, 'joining date') || str_contains($msg, 'date of joining') ||
+        str_contains($msg, 'join date') || str_contains($msg, 'joining date') || str_contains(
+            $msg,
+            'date of joining'
+        ) ||
         str_contains($msg, 'when did i join') || str_contains($msg, 'anniversary') || str_contains($msg, 'tenure') ||
         str_contains($msg, 'joined')
     ) {
@@ -217,14 +237,23 @@ function fallbackLocalRuleEngine(
     // 13. Payroll & Salary
     if (
         str_contains($msg, 'salary') || str_contains($msg, 'payslip') || str_contains($msg, 'pay') ||
-        str_contains($msg, 'compensation') || str_contains($msg, 'earnings') || str_contains($msg, 'how much do i earn') ||
+        str_contains($msg, 'compensation') || str_contains($msg, 'earnings') || str_contains(
+            $msg,
+            'how much do i earn'
+        ) ||
         str_contains($msg, 'ctc') || str_contains($msg, 'take home') || str_contains($msg, 'net pay')
     ) {
         $res = "### Your Payroll & Salary Information\n";
-        $res .= "* **Base Salary**: " . ($employee['salary'] ? "₹" . number_format((float)$employee['salary'], 2) : "Configured by HR") . "\n";
+        $res .= "* **Base Salary**: " . ($employee['salary'] ? "₹" . number_format(
+            (float)$employee['salary'],
+            2
+        ) : "Configured by HR") . "\n";
         if ($latestPayslip) {
             $monthName = date('F', mktime(0, 0, 0, (int)$latestPayslip['month'], 10));
-            $res .= "* **Latest Payslip ({$monthName} {$latestPayslip['year']})**: Net Pay **₹" . number_format((float)$latestPayslip['netSalary'], 2) . "** (Status: {$latestPayslip['status']})\n";
+            $res .= "* **Latest Payslip ({$monthName} {$latestPayslip['year']})**: Net Pay **₹" . number_format(
+                (float)$latestPayslip['netSalary'],
+                2
+            ) . "** (Status: {$latestPayslip['status']})\n";
             $res .= "\nYou can download the complete PDF breakdown under the **Payroll** tab.";
         } else {
             $res .= "* No published payslips are currently available for download.";
@@ -233,7 +262,10 @@ function fallbackLocalRuleEngine(
     }
 
     // 14. Leaves & Balances
-    if (str_contains($msg, 'leave') || str_contains($msg, 'vacation') || str_contains($msg, 'time off') || str_contains($msg, 'holiday balance')) {
+    if (
+        str_contains($msg, 'leave') || str_contains($msg, 'vacation') || str_contains($msg, 'time off')
+        || str_contains($msg, 'holiday balance')
+    ) {
         $res = "### Your Leave Summary\n";
         $res .= "* **Remaining Paid Leaves**: **{$paidRemaining}** day(s)\n";
         $res .= "* **Total Annual Quota**: {$paidTotal} days\n";
@@ -306,21 +338,38 @@ function fallbackLocalRuleEngine(
     }
 
     // 17. Business Apps Overview
-    if (preg_match('/\b(business apps?|my apps?|what apps?|app access|feature access|my permissions?)\b/i', $msg) && !str_contains($msg, 'application')) {
+    if (
+        preg_match(
+            '/\b(business apps?|my apps?|what apps?|app access|feature access|my permissions?)\b/i',
+            $msg
+        ) && !str_contains($msg, 'application')
+    ) {
         $res = "### Your Business Apps & Feature Access\n";
-        $res .= "* **Loans Origination**: " . ($canLoan ? "**Active** ({$loansStats['total']} applications created)" : "*No Access*") . "\n";
-        $res .= "* **Sales Origination**: " . ($canSales ? "**Active** ({$salesStats['total']} leads registered)" : "*No Access*") . "\n";
-        $res .= "* **Branch Operations**: " . ($canBranch ? "**Active** at {$resolvedBranch} ({$branchAppsStats['total']} applications)" : "*No Access*") . "\n";
-        $res .= "* **Assessments**: " . (!empty($userAssessments) ? "**" . count($userAssessments) . " Active Assessment(s)**" : "None currently scheduled") . "\n";
-        $res .= "* **Training Videos**: " . (!empty($userVideos) ? "**" . count($userVideos) . " Video Module(s)**" : "None currently assigned") . "\n";
+        $res .= "* **Loans Origination**: " . ($canLoan ? "**Active** ({$loansStats['total']} applications created)"
+            : "*No Access*") . "\n";
+        $res .= "* **Sales Origination**: " . ($canSales ? "**Active** ({$salesStats['total']} leads registered)"
+            : "*No Access*") . "\n";
+        $res .= "* **Branch Operations**: " . ($canBranch
+            ? "**Active** at {$resolvedBranch} ({$branchAppsStats['total']} applications)" : "*No Access*") . "\n";
+        $res .= "* **Assessments**: " . (!empty($userAssessments) ? "**" . count($userAssessments)
+            . " Active Assessment(s)**" : "None currently scheduled") . "\n";
+        $res .= "* **Training Videos**: " . (!empty($userVideos) ? "**" . count($userVideos) . " Video Module(s)**"
+            : "None currently assigned") . "\n";
         $res .= "\nYou can access enabled apps directly from the **Business Apps** section on your sidebar.";
         return $res;
     }
 
     // 18. Loan Origination
-    if (str_contains($msg, 'loan') || str_contains($msg, 'origination') || str_contains($msg, 'borrower') || str_contains($msg, 'applicant')) {
+    if (
+        str_contains($msg, 'loan') || str_contains($msg, 'origination') || str_contains($msg, 'borrower')
+        || str_contains($msg, 'applicant')
+    ) {
         if (!$canLoan) {
-            return "Notice: You currently do not have access permissions for the **Loan Origination** business app in your employee profile. Please contact your manager or HR administrator to request access.";
+            return (
+                'Notice: You currently do not have access permissions for the **Loan Origination** '
+                . 'business app in your employee profile. Please contact your manager or HR '
+                . 'administrator to request access.'
+            );
         }
         $res = "### Loan Origination Overview\n";
         $res .= "* **Total Applications Created**: **{$loansStats['total']}**\n";
@@ -333,7 +382,8 @@ function fallbackLocalRuleEngine(
         if (!empty($userLoans)) {
             $res .= "\n**Recent Loan Applications:**\n";
             foreach (array_slice($userLoans, 0, 5) as $l) {
-                $res .= "* **{$l['application_id']}**: {$l['applicant_name']} ({$l['loan_type']}) — *{$l['status']}* ({$l['created_at']})\n";
+                $res .=
+                    "* **{$l['application_id']}**: {$l['applicant_name']} ({$l['loan_type']}) — *{$l['status']}* ({$l['created_at']})\n";
             }
         }
         $res .= "\nYou can view and manage full loan files in **Business Apps > Loans Origination**.";
@@ -341,9 +391,18 @@ function fallbackLocalRuleEngine(
     }
 
     // 19. Sales Origination
-    if (str_contains($msg, 'sale') || str_contains($msg, 'sales') || str_contains($msg, 'lead') || str_contains($msg, 'merchant')) {
+    if (
+        str_contains($msg, 'sale') || str_contains($msg, 'sales') || str_contains($msg, 'lead') || str_contains(
+            $msg,
+            'merchant'
+        )
+    ) {
         if (!$canSales) {
-            return "Notice: You currently do not have access permissions for the **Sales Origination** business app in your employee profile. Please contact your manager or HR administrator to request access.";
+            return (
+                'Notice: You currently do not have access permissions for the **Sales Origination** '
+                . 'business app in your employee profile. Please contact your manager or HR '
+                . 'administrator to request access.'
+            );
         }
         $res = "### Sales Origination Pipeline\n";
         $res .= "* **Total Sales Leads**: **{$salesStats['total']}**\n";
@@ -364,9 +423,21 @@ function fallbackLocalRuleEngine(
     }
 
     // 20. Branch Operations
-    if (str_contains($msg, 'branch operation') || str_contains($msg, 'branch app') || str_contains($msg, 'branch review') || str_contains($msg, 'branch pipeline') || (str_contains($msg, 'branch') && (str_contains($msg, 'loan') || str_contains($msg, 'application') || str_contains($msg, 'queue')))) {
+    if (
+        str_contains($msg, 'branch operation') || str_contains($msg, 'branch app') || str_contains(
+            $msg,
+            'branch review'
+        ) || str_contains($msg, 'branch pipeline') || (str_contains($msg, 'branch') && (str_contains(
+            $msg,
+            'loan'
+        ) || str_contains($msg, 'application') || str_contains($msg, 'queue')))
+    ) {
         if (!$canBranch) {
-            return "Notice: You currently do not have access permissions for the **Branch Operations** business app in your employee profile. Please contact your manager or HR administrator to request access.";
+            return (
+                'Notice: You currently do not have access permissions for the **Branch Operations** '
+                . 'business app in your employee profile. Please contact your manager or HR '
+                . 'administrator to request access.'
+            );
         }
         $res = "### Branch Operations Pipeline\n";
         $res .= "* **Assigned Branch**: **{$resolvedBranch}**\n";
@@ -374,7 +445,8 @@ function fallbackLocalRuleEngine(
         if (!empty($branchApps)) {
             $res .= "\n**Recent Applications at Branch:**\n";
             foreach (array_slice($branchApps, 0, 5) as $ba) {
-                $res .= "* **{$ba['application_id']}**: {$ba['applicant_name']} ({$ba['loan_type']}) — *{$ba['status']}*\n";
+                $res .=
+                    "* **{$ba['application_id']}**: {$ba['applicant_name']} ({$ba['loan_type']}) — *{$ba['status']}*\n";
             }
         }
         $res .= "\nYou can review applications in **Business Apps > Branch Operations**.";
@@ -382,12 +454,16 @@ function fallbackLocalRuleEngine(
     }
 
     // 21. Assessments
-    if (str_contains($msg, 'assessment') || str_contains($msg, 'exam') || str_contains($msg, 'test') || str_contains($msg, 'quiz')) {
+    if (
+        str_contains($msg, 'assessment') || str_contains($msg, 'exam') || str_contains($msg, 'test')
+        || str_contains($msg, 'quiz')
+    ) {
         $res = "### Your Assessments\n";
         if (!empty($userAssessments)) {
             $res .= "You have **" . count($userAssessments) . "** active assessment(s) assigned:\n";
             foreach ($userAssessments as $a) {
-                $res .= "* **{$a['title']}**: Date: " . ($a['assessment_date'] ?: 'Available now') . " | {$a['duration_minutes']} mins | {$a['questions_count']} questions\n";
+                $res .= "* **{$a['title']}**: Date: " . ($a['assessment_date'] ?: 'Available now')
+                    . " | {$a['duration_minutes']} mins | {$a['questions_count']} questions\n";
             }
             $res .= "\nYou can take your assessments under **Business Apps > Assessments**.";
         } else {
@@ -397,11 +473,15 @@ function fallbackLocalRuleEngine(
     }
 
     // 22. Training Videos
-    if (str_contains($msg, 'training') || str_contains($msg, 'video') || str_contains($msg, 'course') || str_contains($msg, 'lms')) {
+    if (
+        str_contains($msg, 'training') || str_contains($msg, 'video') || str_contains($msg, 'course')
+        || str_contains($msg, 'lms')
+    ) {
         $res = "### Training & Learning Modules\n";
         if (!empty($userVideos)) {
             $completed = count(array_filter($userVideos, fn($v) => !empty($v['is_completed'])));
-            $res .= "You have **" . count($userVideos) . "** training module(s) assigned (**{$completed}** completed):\n";
+            $res .= "You have **" . count($userVideos)
+                . "** training module(s) assigned (**{$completed}** completed):\n";
             foreach ($userVideos as $v) {
                 $statusIcon = !empty($v['is_completed']) ? 'Completed' : 'Pending';
                 $res .= "* **{$v['title']}** — [{$statusIcon}]\n";
@@ -414,7 +494,12 @@ function fallbackLocalRuleEngine(
     }
 
     // 23. Assets / Hardware
-    if (str_contains($msg, 'asset') || str_contains($msg, 'laptop') || str_contains($msg, 'device') || str_contains($msg, 'hardware') || str_contains($msg, 'equipment') || str_contains($msg, 'computer')) {
+    if (
+        str_contains($msg, 'asset') || str_contains($msg, 'laptop') || str_contains($msg, 'device') || str_contains(
+            $msg,
+            'hardware'
+        ) || str_contains($msg, 'equipment') || str_contains($msg, 'computer')
+    ) {
         $res = "### Assigned Company Assets\n";
         if (!empty($assignedAssets)) {
             foreach ($assignedAssets as $ast) {
@@ -427,7 +512,10 @@ function fallbackLocalRuleEngine(
     }
 
     // 24. Company Holidays
-    if (str_contains($msg, 'holiday') || str_contains($msg, 'festival') || str_contains($msg, 'calendar') || str_contains($msg, 'next holiday')) {
+    if (
+        str_contains($msg, 'holiday') || str_contains($msg, 'festival') || str_contains($msg, 'calendar')
+        || str_contains($msg, 'next holiday')
+    ) {
         $res = "### Upcoming Company Holidays\n";
         if (!empty($upcomingHolidays)) {
             foreach ($upcomingHolidays as $h) {
@@ -441,5 +529,11 @@ function fallbackLocalRuleEngine(
     }
 
     // General fallback
-    return "I am your Acme HRMS Assistant. I can help you with details regarding your **name and identity**, **employee ID**, **leaves**, **attendance**, **latest payslips**, **business apps**, **shift timings**, **assigned assets**, or **upcoming company holidays**.\n\nPlease ask a specific question about your employee records or select one of the suggested options below.";
+    return (
+        'I am your Acme HRMS Assistant. I can help you with details regarding your **name and '
+        . 'identity**, **employee ID**, **leaves**, **attendance**, **latest payslips**, **business '
+        . "apps**, **shift timings**, **assigned assets**, or **upcoming company holidays**.\n\nPlease "
+        . 'ask a specific question about your employee records or select one of the suggested options '
+        . 'below.'
+    );
 }

@@ -30,22 +30,26 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
     }
 
     // 1. Fetch current employee profile
-    $empStmt = $conn->prepare('
-        SELECT e.id, e.address, e."bloodGroup", e.branch, e."dateOfBirth", e.department, e.email, e."emergencyContact", e."emergencyPhone", e."employeeId", e."employmentType", e."firstName", e.gender, e."joinDate", e."lastName", e."maritalStatus", e."panNumber", e.phone, e.position, e.salary, e."shiftTime", e.status, e."weekOff", e."workEmail", e."workMode",
-               b.name as "branchName",
-               m."firstName" as "managerFirstName", m."lastName" as "managerLastName", m.email as "managerEmail"
-        FROM employee e
-        LEFT JOIN employee m ON e."managerId" = m.id
-        LEFT JOIN branches b ON b.id = e.branch
-        WHERE e."userId" = ?
-        LIMIT 1
-    ');
+    $empStmt = $conn->prepare((
+        "\n        SELECT e.id, e.address, e.\"bloodGroup\", e.branch, e.\"dateOfBirth\", "
+        . 'e.department, e.email, e."emergencyContact", e."emergencyPhone", e."employeeId", '
+        . 'e."employmentType", e."firstName", e.gender, e."joinDate", e."lastName", e."maritalStatus", '
+        . 'e."panNumber", e.phone, e.position, e.salary, e."shiftTime", e.status, e."weekOff", '
+        . "e.\"workEmail\", e.\"workMode\",\n               b.name as \"branchName\",\n               "
+        . 'm."firstName" as "managerFirstName", m."lastName" as "managerLastName", m.email as '
+        . "\"managerEmail\"\n        FROM employee e\n        LEFT JOIN employee m ON e.\"managerId\" = "
+        . "m.id\n        LEFT JOIN branches b ON b.id = e.branch\n        WHERE e.\"userId\" = ?\n       "
+        . " LIMIT 1\n    "
+    ));
     $empStmt->execute([$userId]);
     $employee = $empStmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$employee) {
         $response->getBody()->write(json_encode([
-            'response' => "I could not find an active employee profile associated with your account. Please reach out to HR.",
+            'response' => (
+                'I could not find an active employee profile associated with your account. Please '
+                . 'reach out to HR.'
+            ),
             'suggested_actions' => []
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
@@ -302,14 +306,13 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
     // Training Videos Data
     $userVideos = [];
     try {
-        $vStmt = $conn->prepare('
-            SELECT tv.id, tv.title, COALESCE(etp.completed, false) as is_completed
-            FROM training_videos tv
-            LEFT JOIN employee_training_progress etp ON etp.video_id = tv.id AND (etp.user_id = :uid OR etp.employee_id = :empId)
-            WHERE tv.assigned_employee_ids @> :uidJson::jsonb OR tv.assigned_employee_ids @> :empIdJson::jsonb
-            ORDER BY tv.created_at DESC
-            LIMIT 5
-        ');
+        $vStmt = $conn->prepare((
+            "\n            SELECT tv.id, tv.title, COALESCE(etp.completed, false) as is_completed\n    "
+            . "        FROM training_videos tv\n            LEFT JOIN employee_training_progress etp ON "
+            . "etp.video_id = tv.id AND (etp.user_id = :uid OR etp.employee_id = :empId)\n            "
+            . 'WHERE tv.assigned_employee_ids @> :uidJson::jsonb OR tv.assigned_employee_ids @> '
+            . ":empIdJson::jsonb\n            ORDER BY tv.created_at DESC\n            LIMIT 5\n        "
+        ));
         $vStmt->execute([
             ':uid' => $userId,
             ':empId' => $employee['id'],

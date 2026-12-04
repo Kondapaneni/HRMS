@@ -42,8 +42,13 @@ class Database
                 // Supabase's backend is server-mediated; restrict the effective DB role.
                 // Require the dedicated runtime login; SET ROLE is not a security boundary.
                 if (DatabaseConnectionPolicy::isSupabase($host)) {
-                    $identity = self::$conn->query('SELECT current_user AS effective_role,session_user AS login_role')->fetch();
-                    if (($identity['login_role'] ?? '') !== 'app_runtime' || ($identity['effective_role'] ?? '') !== 'app_runtime') {
+                    $identity = self::$conn->query(
+                        'SELECT current_user AS effective_role,session_user AS login_role'
+                    )->fetch();
+                    if (
+                        ($identity['login_role'] ?? '') !== 'app_runtime' || ($identity['effective_role']
+                        ?? '') !== 'app_runtime'
+                    ) {
                         throw new DatabaseUnavailableException();
                     }
                     // The identity query already checked both login and effective role.

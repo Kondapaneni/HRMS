@@ -13,11 +13,15 @@ final class BrowserSession
     public static function allowedOrigin(string $origin): bool
     {
         $configured = rtrim((string)($_ENV['FRONTEND_URL'] ?? 'https://karyahr.onrender.com'), '/');
-        if ($origin === 'https://karyahr.onrender.com' || (str_starts_with($configured, 'https://') && $origin === $configured)) {
+        if (
+            $origin === 'https://karyahr.onrender.com' || (str_starts_with($configured, 'https://')
+            && $origin === $configured)
+        ) {
             return true;
         }
         return ($_ENV['APP_ENV'] ?? 'production') === 'development' &&
-            in_array($origin, ['http://localhost:5173','http://localhost:3000','http://127.0.0.1:5173','http://localhost:8080'], true);
+            in_array($origin, ['http://localhost:5173','http://localhost:3000','http://127.0.0.1:5173',
+                'http://localhost:8080'], true);
     }
     public static function safeMethod(string $method): bool
     {
@@ -38,11 +42,15 @@ final class BrowserSession
     public static function token(Request $request): ?string
     {
         $cookie = $request->getCookieParams()[self::COOKIE] ?? null;
-        return is_string($cookie) && strlen($cookie) <= 4096 && preg_match('/\A[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\z/', $cookie) ? $cookie : null;
+        return is_string($cookie) && strlen($cookie) <= 4096 && preg_match(
+            '/\A[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\z/',
+            $cookie
+        ) ? $cookie : null;
     }
     public static function cookie(string $token, int $seconds): string
     {
-        return self::COOKIE . '=' . $token . '; Path=/; Max-Age=' . max(0, min(86400, $seconds)) . '; Secure; HttpOnly; SameSite=Strict';
+        return self::COOKIE . '=' . $token . '; Path=/; Max-Age=' . max(0, min(86400, $seconds))
+            . '; Secure; HttpOnly; SameSite=Strict';
     }
     public static function clear(Response $response): Response
     {
@@ -50,7 +58,12 @@ final class BrowserSession
     }
     public static function establish(Response $response, string $secret): Response
     {
-        if ($response->getStatusCode() !== 200 || !str_contains($response->getHeaderLine('Content-Type'), 'application/json')) {
+        if (
+            $response->getStatusCode() !== 200 || !str_contains(
+                $response->getHeaderLine('Content-Type'),
+                'application/json'
+            )
+        ) {
             return $response;
         }
         $data = json_decode((string)$response->getBody(), true);
@@ -71,7 +84,10 @@ final class BrowserSession
         fwrite($stream, json_encode($data, JSON_THROW_ON_ERROR));
         rewind($stream);
         return $response->withBody(new \Slim\Psr7\Stream($stream))
-            ->withoutHeader('Content-Length')->withAddedHeader('Set-Cookie', self::cookie($token, (int)$claims->exp - time()))
+            ->withoutHeader('Content-Length')->withAddedHeader('Set-Cookie', self::cookie(
+                $token,
+                (int)$claims->exp - time()
+            ))
             ->withHeader('Cache-Control', 'no-store');
     }
 }

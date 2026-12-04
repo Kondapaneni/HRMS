@@ -20,25 +20,28 @@ $app->get('/api/employee/attendance', function (Request $request, Response $resp
         $startDate = $month . '-01';
         $endDate = date('Y-m-t', strtotime($startDate));
 
-        $stmt = $conn->prepare('
-            SELECT a.id, a."employeeId", a.date, a."checkIn", a."checkOut", a.hours, a.status, a."isRegularized", a."checkInPhoto", a."checkOutPhoto", a."checkInLat", a."checkInLng", a."checkInAddress", a."checkOutLat", a."checkOutLng", a."checkOutAddress", a."createdAt", a."updatedAt", e."shiftTime", s."startTime" as "shiftStartTime", s."endTime" as "shiftEndTime" 
-            FROM attendance a 
-            JOIN employee e ON a."employeeId" = e."userId" 
-            LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel"
-            WHERE a."employeeId" = ? AND a.date >= ? AND a.date <= ? 
-            ORDER BY a.date DESC
-        ');
+        $stmt = $conn->prepare((
+            "\n            SELECT a.id, a.\"employeeId\", a.date, a.\"checkIn\", a.\"checkOut\", "
+            . 'a.hours, a.status, a."isRegularized", a."checkInPhoto", a."checkOutPhoto", '
+            . 'a."checkInLat", a."checkInLng", a."checkInAddress", a."checkOutLat", a."checkOutLng", '
+            . 'a."checkOutAddress", a."createdAt", a."updatedAt", e."shiftTime", s."startTime" as '
+            . "\"shiftStartTime\", s.\"endTime\" as \"shiftEndTime\" \n            FROM attendance a \n  "
+            . "          JOIN employee e ON a.\"employeeId\" = e.\"userId\" \n            LEFT JOIN "
+            . "shift_times s ON e.\"shiftTime\" = s.\"shiftLabel\"\n            WHERE a.\"employeeId\" = "
+            . "? AND a.date >= ? AND a.date <= ? \n            ORDER BY a.date DESC\n        "
+        ));
         $stmt->execute([$decodedToken->id, $startDate, $endDate]);
     } else {
-        $stmt = $conn->prepare('
-            SELECT a.id, a."employeeId", a.date, a."checkIn", a."checkOut", a.hours, a.status, a."isRegularized", a."checkInPhoto", a."checkOutPhoto", a."checkInLat", a."checkInLng", a."checkInAddress", a."checkOutLat", a."checkOutLng", a."checkOutAddress", a."createdAt", a."updatedAt", e."shiftTime", s."startTime" as "shiftStartTime", s."endTime" as "shiftEndTime" 
-            FROM attendance a 
-            JOIN employee e ON a."employeeId" = e."userId" 
-            LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel"
-            WHERE a."employeeId" = ? 
-            ORDER BY a.date DESC 
-            LIMIT 30
-        ');
+        $stmt = $conn->prepare((
+            "\n            SELECT a.id, a.\"employeeId\", a.date, a.\"checkIn\", a.\"checkOut\", "
+            . 'a.hours, a.status, a."isRegularized", a."checkInPhoto", a."checkOutPhoto", '
+            . 'a."checkInLat", a."checkInLng", a."checkInAddress", a."checkOutLat", a."checkOutLng", '
+            . 'a."checkOutAddress", a."createdAt", a."updatedAt", e."shiftTime", s."startTime" as '
+            . "\"shiftStartTime\", s.\"endTime\" as \"shiftEndTime\" \n            FROM attendance a \n  "
+            . "          JOIN employee e ON a.\"employeeId\" = e.\"userId\" \n            LEFT JOIN "
+            . "shift_times s ON e.\"shiftTime\" = s.\"shiftLabel\"\n            WHERE a.\"employeeId\" = "
+            . "? \n            ORDER BY a.date DESC \n            LIMIT 30\n        "
+        ));
         $stmt->execute([$decodedToken->id]);
     }
 
@@ -71,7 +74,11 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
 
     // Retired native clients must not submit automatic GPS punches.
     if (is_string($photoUrl) && strcasecmp(trim($photoUrl), 'Tracker') === 0) {
-        return \App\Utils\ApiResponse::json($response, 410, ['error' => 'Automatic background tracking is no longer supported.']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            410,
+            ['error' => 'Automatic background tracking is no longer supported.']
+        );
     }
 
     // Reject malformed coordinates before using them in the geocoding URL or database.
@@ -99,7 +106,8 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     ) {
         $fences = $conn->query('SELECT latitude, longitude, radius FROM geofences')->fetchAll(PDO::FETCH_ASSOC);
         if (!\App\Utils\AttendanceLocation::inside($lat, $lng, $fences)) {
-            $response->getBody()->write(json_encode(['error' => 'You must be inside an authorized attendance location.']));
+            $response->getBody()->write(json_encode(['error' =>
+                'You must be inside an authorized attendance location.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
         }
     }
@@ -119,7 +127,8 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     if ($lat !== null && $lng !== null && empty($address)) {
         $apiKey = $_ENV['GOOGLE_GEOCODING_API_KEY'] ?? '';
         if ($apiKey) {
-            $ctx = stream_context_create(['http' => ['timeout' => 1.5,'follow_location' => 0,'max_redirects' => 0],'ssl' => ['verify_peer' => true,'verify_peer_name' => true]]);
+            $ctx = stream_context_create(['http' => ['timeout' => 1.5,'follow_location' => 0,'max_redirects' => 0],
+                'ssl' => ['verify_peer' => true,'verify_peer_name' => true]]);
             $url = "https://maps.googleapis.com/maps/api/geocode/json?latlng={$lat},{$lng}&key={$apiKey}";
             $geocodeResponse = @file_get_contents($url, false, $ctx);
             if ($geocodeResponse) {
@@ -137,7 +146,16 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
     // Store a validated camera image only through the authenticated request.
     try {
         if ($file) {
-            if (!\App\Utils\RateLimiter::reserve($conn, \App\Utils\RateLimiter::getClientIp(), 'attendance_photo_upload', 30, 10, $decodedToken->id)) {
+            if (
+                !\App\Utils\RateLimiter::reserve(
+                    $conn,
+                    \App\Utils\RateLimiter::getClientIp(),
+                    'attendance_photo_upload',
+                    30,
+                    10,
+                    $decodedToken->id
+                )
+            ) {
                 return $response->withStatus(429);
             }
             $photoUrl = \App\Utils\PrivateMedia::upload($conn, 'attendance', $decodedToken->id, $file);
@@ -153,24 +171,40 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
         $conn->beginTransaction();
 
         // An invitation can be accepted before employment starts, but attendance cannot.
-        $stmtEmp = $conn->prepare('SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ? AND e."joinDate" IS NOT NULL AND CAST(e."joinDate" AS DATE) <= CAST(? AS DATE)');
+        $stmtEmp = $conn->prepare((
+            'SELECT e."shiftTime", s."startTime", s."endTime" FROM employee e LEFT JOIN shift_times s '
+            . 'ON e."shiftTime" = s."shiftLabel" WHERE e."userId" = ? AND e."joinDate" IS NOT NULL AND '
+            . 'CAST(e."joinDate" AS DATE) <= CAST(? AS DATE)'
+        ));
         $stmtEmp->execute([$decodedToken->id, $today]);
         $empShift = $stmtEmp->fetch(PDO::FETCH_ASSOC);
         if (!$empShift) {
             $conn->rollBack();
-            return \App\Utils\ApiResponse::json($response, 422, ['error' => 'Attendance is available from your joining date.']);
+            return \App\Utils\ApiResponse::json(
+                $response,
+                422,
+                ['error' => 'Attendance is available from your joining date.']
+            );
         }
 
         $shiftStartTime = $empShift && !empty($empShift['startTime']) ? $empShift['startTime'] : null;
         $shiftEndTime = $empShift && !empty($empShift['endTime']) ? $empShift['endTime'] : null;
 
-        $stmt = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE "employeeId" = ? AND date = ? LIMIT 1');
+        $stmt = $conn->prepare((
+            'SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", '
+            . '"checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", '
+            . '"checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE "employeeId" = ? '
+            . 'AND date = ? LIMIT 1'
+        ));
         $stmt->execute([$decodedToken->id, $today]);
         $record = $stmt->fetch();
 
         if ($action === 'check-in') {
             // Check if employee is on an approved leave today
-            $stmtLeave = $conn->prepare('SELECT id FROM leaves WHERE "employeeId" = ? AND status = \'approved\' AND "startDate" <= ? AND "endDate" >= ? LIMIT 1');
+            $stmtLeave = $conn->prepare((
+                'SELECT id FROM leaves WHERE "employeeId" = ? AND status = \'approved\' AND '
+                . '"startDate" <= ? AND "endDate" >= ? LIMIT 1'
+            ));
             $stmtLeave->execute([$decodedToken->id, $today, $today]);
             if ($stmtLeave->fetch()) {
                 throw new \InvalidArgumentException('You Are On An Approved Leave Today. Cannot Check In.');
@@ -186,19 +220,22 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
 
             if ($record) {
                 if (in_array(strtolower($record['status']), ['weekend', 'holiday'])) {
-                    $stmtUpdate = $conn->prepare('
-                        UPDATE attendance SET "checkIn" = ?, status = ?, "checkInLat" = ?, "checkInLng" = ?, "checkInAddress" = ?, "checkInPhoto" = ?, "updatedAt" = CURRENT_TIMESTAMP
-                        WHERE id = ?
-                    ');
+                    $stmtUpdate = $conn->prepare((
+                        "\n                        UPDATE attendance SET \"checkIn\" = ?, status = ?, "
+                        . '"checkInLat" = ?, "checkInLng" = ?, "checkInAddress" = ?, "checkInPhoto" = ?, '
+                        . "\"updatedAt\" = CURRENT_TIMESTAMP\n                        WHERE id = ?\n     "
+                        . '               '
+                    ));
                     $stmtUpdate->execute([$now, $status, $lat, $lng, $address, $photoUrl, $record['id']]);
                 } else {
                     throw new \InvalidArgumentException('Already checked in for today.');
                 }
             } else {
-                $stmtInsert = $conn->prepare('
-                    INSERT INTO attendance ("employeeId", date, "checkIn", status, "checkInLat", "checkInLng", "checkInAddress", "checkInPhoto")
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                ');
+                $stmtInsert = $conn->prepare((
+                    "\n                    INSERT INTO attendance (\"employeeId\", date, \"checkIn\", "
+                    . "status, \"checkInLat\", \"checkInLng\", \"checkInAddress\", \"checkInPhoto\")\n   "
+                    . "                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)\n                "
+                ));
                 $stmtInsert->execute([$decodedToken->id, $today, $now, $status, $lat, $lng, $address, $photoUrl]);
             }
         } elseif ($action === 'check-out') {
@@ -230,10 +267,11 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             $checkOutTime = strtotime($now);
             $hours = round(($checkOutTime - $checkInTime) / 3600, 2);
 
-            $stmtUpdate = $conn->prepare('
-                UPDATE attendance SET "checkOut" = ?, status = ?, hours = ?, "checkOutLat" = ?, "checkOutLng" = ?, "checkOutAddress" = ?, "checkOutPhoto" = ?, "updatedAt" = CURRENT_TIMESTAMP
-                WHERE id = ?
-            ');
+            $stmtUpdate = $conn->prepare((
+                "\n                UPDATE attendance SET \"checkOut\" = ?, status = ?, hours = ?, "
+                . '"checkOutLat" = ?, "checkOutLng" = ?, "checkOutAddress" = ?, "checkOutPhoto" = ?, '
+                . "\"updatedAt\" = CURRENT_TIMESTAMP\n                WHERE id = ?\n            "
+            ));
             $stmtUpdate->execute([$now, $newStatus, $hours, $lat, $lng, $address, $photoUrl, $record['id']]);
         } elseif ($action === 'punch') {
             if (!$record || !$record['checkIn']) {
@@ -244,14 +282,22 @@ $app->post('/api/employee/attendance/punch', function (Request $request, Respons
             }
 
             // Record intermediate punch
-            $stmtPunch = $conn->prepare('INSERT INTO attendance_punches ("attendanceId", "employeeId", "punchTime", latitude, longitude, address, photo) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $stmtPunch = $conn->prepare((
+                'INSERT INTO attendance_punches ("attendanceId", "employeeId", "punchTime", latitude, '
+                . 'longitude, address, photo) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            ));
             $stmtPunch->execute([$record['id'], $decodedToken->id, $now, $lat, $lng, $address, $photoUrl]);
         } else {
             throw new \InvalidArgumentException('Invalid action.');
         }
 
         // Fetch the fresh updated record for immediate UI sync
-        $stmtUpdated = $conn->prepare('SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", "checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", "checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE "employeeId" = ? AND date = ? LIMIT 1');
+        $stmtUpdated = $conn->prepare((
+            'SELECT id, "employeeId", date, status, "checkIn", "checkOut", hours, "isRegularized", '
+            . '"checkInPhoto", "checkOutPhoto", "checkInLat", "checkInLng", "checkInAddress", '
+            . '"checkOutLat", "checkOutLng", "checkOutAddress" FROM attendance WHERE "employeeId" = ? '
+            . 'AND date = ? LIMIT 1'
+        ));
         $stmtUpdated->execute([$decodedToken->id, $today]);
         $updatedRecord = $stmtUpdated->fetch(PDO::FETCH_ASSOC);
 
@@ -276,7 +322,10 @@ $app->get('/api/employee/maps-rate-limit-status', function (Request $request, Re
     $action = 'load_map';
 
     try {
-        $stmtLimit = $conn->query('SELECT maps_rate_limit_attempts, maps_rate_limit_window FROM global_settings ORDER BY id ASC LIMIT 1');
+        $stmtLimit = $conn->query((
+            'SELECT maps_rate_limit_attempts, maps_rate_limit_window FROM global_settings ORDER BY id '
+            . 'ASC LIMIT 1'
+        ));
         $settings = $stmtLimit->fetch(PDO::FETCH_ASSOC);
         $maxAttempts = $settings['maps_rate_limit_attempts'] ?? 5;
         $windowMinutes = $settings['maps_rate_limit_window'] ?? 10;
@@ -304,13 +353,23 @@ $app->get('/api/employee/geofences', function (Request $request, Response $respo
 
     try {
         // Fetch dynamic rate limits
-        $stmtLimit = $conn->query('SELECT maps_rate_limit_attempts, maps_rate_limit_window FROM global_settings ORDER BY id ASC LIMIT 1');
+        $stmtLimit = $conn->query((
+            'SELECT maps_rate_limit_attempts, maps_rate_limit_window FROM global_settings ORDER BY id '
+            . 'ASC LIMIT 1'
+        ));
         $settings = $stmtLimit->fetch(PDO::FETCH_ASSOC);
         $maxAttempts = $settings['maps_rate_limit_attempts'] ?? 5;
         $windowMinutes = $settings['maps_rate_limit_window'] ?? 10;
 
-        if (!RateLimiter::reserve($conn, $ip, $action, $maxAttempts, $windowMinutes, (string)($decodedToken->id ?? ""))) {
-            return \App\Utils\ApiResponse::json($response, 429, ['error' => "Too many map loads. Please try again in {$windowMinutes} minutes."]);
+        if (
+            !RateLimiter::reserve($conn, $ip, $action, $maxAttempts, $windowMinutes, (string)($decodedToken->id
+            ?? ""))
+        ) {
+            return \App\Utils\ApiResponse::json(
+                $response,
+                429,
+                ['error' => "Too many map loads. Please try again in {$windowMinutes} minutes."]
+            );
         }
 
 
@@ -342,7 +401,10 @@ $app->get('/api/employee/holidays', function (Request $request, Response $respon
     $month = $params['month'] ?? ''; // e.g. '2026-05'
 
     try {
-        $sql = 'SELECT "id", "holidayDate", "holidayName", "holidayImage", "isActive" FROM company_holidays WHERE "isActive" = 1';
+        $sql = (
+            'SELECT "id", "holidayDate", "holidayName", "holidayImage", "isActive" FROM '
+            . 'company_holidays WHERE "isActive" = 1'
+        );
         $bindings = [];
 
         if ($month) {
@@ -395,7 +457,16 @@ $app->get('/api/attendance-files/{id}/{kind}', function (Request $request, Respo
             return $response->withStatus(404)->withHeader('Cache-Control', 'no-store');
         }
     }
-    if (!\App\Utils\RateLimiter::reserve($conn, \App\Utils\RateLimiter::getClientIp(), 'attendance_photo_read', 100, 10, $actor->id)) {
+    if (
+        !\App\Utils\RateLimiter::reserve(
+            $conn,
+            \App\Utils\RateLimiter::getClientIp(),
+            'attendance_photo_read',
+            100,
+            10,
+            $actor->id
+        )
+    ) {
         return $response->withStatus(429);
     }
     try {

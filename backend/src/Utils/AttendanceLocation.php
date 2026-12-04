@@ -11,7 +11,8 @@ final class AttendanceLocation
     }
     public static function distance(float $lat, float $lng, float $a, float $b): float
     {
-        $x = sin(deg2rad($a - $lat) / 2) ** 2 + cos(deg2rad($lat)) * cos(deg2rad($a)) * sin(deg2rad($b - $lng) / 2) ** 2;
+        $x = sin(deg2rad($a - $lat) / 2) ** 2 + cos(deg2rad($lat)) * cos(deg2rad($a)) * sin(deg2rad($b - $lng) / 2)
+            ** 2;
         return 6371000 * 2 * asin(sqrt(max(0, min(1, $x))));
     }
     public static function inside($lat, $lng, array $fences): bool
@@ -26,7 +27,14 @@ final class AttendanceLocation
             ) {
                 continue;
             }
-            if (self::distance((float)$lat, (float)$lng, (float)$f['latitude'], (float)$f['longitude']) <= (float)$f['radius']) {
+            if (
+                self::distance(
+                    (float)$lat,
+                    (float)$lng,
+                    (float)$f['latitude'],
+                    (float)$f['longitude']
+                ) <= (float)$f['radius']
+            ) {
                 return true;
             }
         }

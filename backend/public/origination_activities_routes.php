@@ -80,90 +80,77 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
 
             if ($scope === 'branch' && !empty($userBranch)) {
                 // Fetch activities for all employees within the same branch + own activities
-                $stmt = $conn->prepare("
-                    SELECT 
-                        la.id, 
-                        la.title, 
-                        la.priority, 
-                        la.start_date, 
-                        la.start_time, 
-                        la.end_date, 
-                        la.end_time, 
-                        la.all_day, 
-                        la.address, 
-                        la.notes, 
-                        la.status, 
-                        la.created_by,
-                        COALESCE(la.assigned_to, la.created_by) as assigned_to,
-                        la.created_at, 
-                        la.updated_at,
-                        u_creator.\"firstName\" as creator_first_name,
-                        u_creator.\"lastName\" as creator_last_name,
-                        u_creator.email as creator_email,
-                        emp_creator.\"employeeId\" as creator_employee_id,
-                        emp_creator.branch as creator_branch,
-                        b_creator.name as creator_branch_name,
-                        u_assignee.\"firstName\" as assignee_first_name,
-                        u_assignee.\"lastName\" as assignee_last_name,
-                        u_assignee.email as assignee_email,
-                        emp_assignee.\"employeeId\" as assignee_employee_id,
-                        emp_assignee.branch as assignee_branch,
-                        b_assignee.name as assignee_branch_name
-                    FROM public.origination_activities la
-                    LEFT JOIN public.users u_creator ON la.created_by = u_creator.id
-                    LEFT JOIN public.employee emp_creator ON emp_creator.\"userId\" = la.created_by
-                    LEFT JOIN public.branches b_creator ON emp_creator.branch = b_creator.id
-                    LEFT JOIN public.users u_assignee ON COALESCE(la.assigned_to, la.created_by) = u_assignee.id
-                    LEFT JOIN public.employee emp_assignee ON emp_assignee.\"userId\" = COALESCE(la.assigned_to, la.created_by)
-                    LEFT JOIN public.branches b_assignee ON emp_assignee.branch = b_assignee.id
-                    WHERE (emp_assignee.branch = :branch_id OR emp_creator.branch = :branch_id OR la.created_by = :uid OR la.assigned_to = :uid)
-                    ORDER BY la.start_date ASC, la.start_time ASC
-                ");
+                $stmt = $conn->prepare((
+                    "\n                    SELECT \n                        la.id, \n                  "
+                    . "      la.title, \n                        la.priority, \n                        "
+                    . "la.start_date, \n                        la.start_time, \n                        "
+                    . "la.end_date, \n                        la.end_time, \n                        "
+                    . "la.all_day, \n                        la.address, \n                        "
+                    . "la.notes, \n                        la.status, \n                        "
+                    . "la.created_by,\n                        COALESCE(la.assigned_to, la.created_by) "
+                    . "as assigned_to,\n                        la.created_at, \n                        "
+                    . "la.updated_at,\n                        u_creator.\"firstName\" as "
+                    . "creator_first_name,\n                        u_creator.\"lastName\" as "
+                    . "creator_last_name,\n                        u_creator.email as creator_email,\n   "
+                    . "                     emp_creator.\"employeeId\" as creator_employee_id,\n         "
+                    . "               emp_creator.branch as creator_branch,\n                        "
+                    . "b_creator.name as creator_branch_name,\n                        "
+                    . "u_assignee.\"firstName\" as assignee_first_name,\n                        "
+                    . "u_assignee.\"lastName\" as assignee_last_name,\n                        "
+                    . "u_assignee.email as assignee_email,\n                        "
+                    . "emp_assignee.\"employeeId\" as assignee_employee_id,\n                        "
+                    . "emp_assignee.branch as assignee_branch,\n                        b_assignee.name "
+                    . "as assignee_branch_name\n                    FROM public.origination_activities "
+                    . "la\n                    LEFT JOIN public.users u_creator ON la.created_by = "
+                    . "u_creator.id\n                    LEFT JOIN public.employee emp_creator ON "
+                    . "emp_creator.\"userId\" = la.created_by\n                    LEFT JOIN "
+                    . "public.branches b_creator ON emp_creator.branch = b_creator.id\n                  "
+                    . '  LEFT JOIN public.users u_assignee ON COALESCE(la.assigned_to, la.created_by) = '
+                    . "u_assignee.id\n                    LEFT JOIN public.employee emp_assignee ON "
+                    . "emp_assignee.\"userId\" = COALESCE(la.assigned_to, la.created_by)\n               "
+                    . "     LEFT JOIN public.branches b_assignee ON emp_assignee.branch = b_assignee.id\n"
+                    . '                    WHERE (emp_assignee.branch = :branch_id OR emp_creator.branch '
+                    . "= :branch_id OR la.created_by = :uid OR la.assigned_to = :uid)\n                  "
+                    . "  ORDER BY la.start_date ASC, la.start_time ASC\n                "
+                ));
                 $stmt->execute([
                     ':branch_id' => $userBranch,
                     ':uid' => $user->id
                 ]);
             } else {
                 // Personal activities (strict individual user isolation: created by or assigned to user)
-                $stmt = $conn->prepare("
-                    SELECT 
-                        la.id, 
-                        la.title, 
-                        la.priority, 
-                        la.start_date, 
-                        la.start_time, 
-                        la.end_date, 
-                        la.end_time, 
-                        la.all_day, 
-                        la.address, 
-                        la.notes, 
-                        la.status, 
-                        la.created_by,
-                        COALESCE(la.assigned_to, la.created_by) as assigned_to,
-                        la.created_at, 
-                        la.updated_at,
-                        u_creator.\"firstName\" as creator_first_name,
-                        u_creator.\"lastName\" as creator_last_name,
-                        u_creator.email as creator_email,
-                        emp_creator.\"employeeId\" as creator_employee_id,
-                        emp_creator.branch as creator_branch,
-                        b_creator.name as creator_branch_name,
-                        u_assignee.\"firstName\" as assignee_first_name,
-                        u_assignee.\"lastName\" as assignee_last_name,
-                        u_assignee.email as assignee_email,
-                        emp_assignee.\"employeeId\" as assignee_employee_id,
-                        emp_assignee.branch as assignee_branch,
-                        b_assignee.name as assignee_branch_name
-                    FROM public.origination_activities la
-                    LEFT JOIN public.users u_creator ON la.created_by = u_creator.id
-                    LEFT JOIN public.employee emp_creator ON emp_creator.\"userId\" = la.created_by
-                    LEFT JOIN public.branches b_creator ON emp_creator.branch = b_creator.id
-                    LEFT JOIN public.users u_assignee ON COALESCE(la.assigned_to, la.created_by) = u_assignee.id
-                    LEFT JOIN public.employee emp_assignee ON emp_assignee.\"userId\" = COALESCE(la.assigned_to, la.created_by)
-                    LEFT JOIN public.branches b_assignee ON emp_assignee.branch = b_assignee.id
-                    WHERE la.created_by = :uid OR la.assigned_to = :uid
-                    ORDER BY la.start_date ASC, la.start_time ASC
-                ");
+                $stmt = $conn->prepare((
+                    "\n                    SELECT \n                        la.id, \n                  "
+                    . "      la.title, \n                        la.priority, \n                        "
+                    . "la.start_date, \n                        la.start_time, \n                        "
+                    . "la.end_date, \n                        la.end_time, \n                        "
+                    . "la.all_day, \n                        la.address, \n                        "
+                    . "la.notes, \n                        la.status, \n                        "
+                    . "la.created_by,\n                        COALESCE(la.assigned_to, la.created_by) "
+                    . "as assigned_to,\n                        la.created_at, \n                        "
+                    . "la.updated_at,\n                        u_creator.\"firstName\" as "
+                    . "creator_first_name,\n                        u_creator.\"lastName\" as "
+                    . "creator_last_name,\n                        u_creator.email as creator_email,\n   "
+                    . "                     emp_creator.\"employeeId\" as creator_employee_id,\n         "
+                    . "               emp_creator.branch as creator_branch,\n                        "
+                    . "b_creator.name as creator_branch_name,\n                        "
+                    . "u_assignee.\"firstName\" as assignee_first_name,\n                        "
+                    . "u_assignee.\"lastName\" as assignee_last_name,\n                        "
+                    . "u_assignee.email as assignee_email,\n                        "
+                    . "emp_assignee.\"employeeId\" as assignee_employee_id,\n                        "
+                    . "emp_assignee.branch as assignee_branch,\n                        b_assignee.name "
+                    . "as assignee_branch_name\n                    FROM public.origination_activities "
+                    . "la\n                    LEFT JOIN public.users u_creator ON la.created_by = "
+                    . "u_creator.id\n                    LEFT JOIN public.employee emp_creator ON "
+                    . "emp_creator.\"userId\" = la.created_by\n                    LEFT JOIN "
+                    . "public.branches b_creator ON emp_creator.branch = b_creator.id\n                  "
+                    . '  LEFT JOIN public.users u_assignee ON COALESCE(la.assigned_to, la.created_by) = '
+                    . "u_assignee.id\n                    LEFT JOIN public.employee emp_assignee ON "
+                    . "emp_assignee.\"userId\" = COALESCE(la.assigned_to, la.created_by)\n               "
+                    . "     LEFT JOIN public.branches b_assignee ON emp_assignee.branch = b_assignee.id\n"
+                    . "                    WHERE la.created_by = :uid OR la.assigned_to = :uid\n         "
+                    . "           ORDER BY la.start_date ASC, la.start_time ASC\n                "
+                ));
                 $stmt->execute([':uid' => $user->id]);
             }
 
@@ -171,8 +158,10 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
 
             $activities = array_map(function ($row) use ($user) {
                 $creatorFullName = trim(($row['creator_first_name'] ?? '') . ' ' . ($row['creator_last_name'] ?? ''));
-                $assigneeFullName = trim(($row['assignee_first_name'] ?? '') . ' ' . ($row['assignee_last_name'] ?? ''));
-                $effectiveAssigneeName = !empty($assigneeFullName) ? $assigneeFullName : (!empty($creatorFullName) ? $creatorFullName : 'Employee');
+                $assigneeFullName = trim(($row['assignee_first_name'] ?? '') . ' ' . ($row['assignee_last_name']
+                    ?? ''));
+                $effectiveAssigneeName = !empty($assigneeFullName) ? $assigneeFullName : (!empty($creatorFullName)
+                    ? $creatorFullName : 'Employee');
 
                 return [
                     'id' => $row['id'],
@@ -260,14 +249,18 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
 
         $today = date('Y-m-d');
         if ($startDate < $today) {
-            $response->getBody()->write(json_encode(['error' => 'Cannot schedule activities for past dates. Only present and future dates are allowed.']));
+            $response->getBody()->write(json_encode(['error' =>
+                'Cannot schedule activities for past dates. Only present and future dates are allowed.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
         }
 
         if ($startDate === $today && !$allDay) {
             $currentTime = date('H:i');
             if ($startTime < $currentTime) {
-                $response->getBody()->write(json_encode(['error' => 'Cannot schedule activities for past time today. Only present and future times are allowed.']));
+                $response->getBody()->write(json_encode(['error' => (
+                    'Cannot schedule activities for past time today. Only present and future times are '
+                    . 'allowed.'
+                )]));
                 return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
             }
         }
@@ -310,39 +303,36 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
                 $conflict = $conflictStmt->fetch(PDO::FETCH_ASSOC);
 
                 if ($conflict) {
-                    $conflictTime = ($conflict['all_day'] === true || $conflict['all_day'] === 't' || $conflict['all_day'] == 1)
+                    $conflictTime = ($conflict['all_day'] === true || $conflict['all_day'] === 't' || $conflict[
+                        'all_day'] == 1)
                         ? 'All Day'
                         : ($conflict['start_time'] . ' – ' . $conflict['end_time']);
 
-                    $targetName = ($targetUid === $user->id) ? 'You' : ($conflict['assignee_name'] ?? 'Selected Employee');
+                    $targetName = ($targetUid === $user->id) ? 'You' : ($conflict['assignee_name']
+                        ?? 'Selected Employee');
 
                     $response->getBody()->write(json_encode([
-                        'error' => 'Time Conflict: ' . $targetName . ' already has "' . $conflict['title'] . '" scheduled on ' . $conflict['start_date'] . ' (' . $conflictTime . '). Please select a different time or date.'
+                        'error' => 'Time Conflict: ' . $targetName . ' already has "' . $conflict['title']
+                            . '" scheduled on ' . $conflict['start_date'] . ' (' . $conflictTime
+                            . '). Please select a different time or date.'
                     ]));
                     return $response->withHeader('Content-Type', 'application/json')->withStatus(409);
                 }
             }
 
             // Insert an activity record for each assignee
-            $insertStmt = $conn->prepare('
-                INSERT INTO public.origination_activities (
-                    title, 
-                    priority, 
-                    start_date, 
-                    start_time, 
-                    end_date, 
-                    end_time, 
-                    all_day, 
-                    address, 
-                    notes, 
-                    status, 
-                    created_by,
-                    assigned_to,
-                    created_at, 
-                    updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
-                RETURNING id, title, priority, start_date, start_time, end_date, end_time, all_day, address, notes, status, created_by, assigned_to, created_at, updated_at
-            ');
+            $insertStmt = $conn->prepare((
+                "\n                INSERT INTO public.origination_activities (\n                    "
+                . "title, \n                    priority, \n                    start_date, \n           "
+                . "         start_time, \n                    end_date, \n                    end_time, "
+                . "\n                    all_day, \n                    address, \n                    "
+                . "notes, \n                    status, \n                    created_by,\n              "
+                . "      assigned_to,\n                    created_at, \n                    updated_at\n"
+                . "                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())\n         "
+                . '       RETURNING id, title, priority, start_date, start_time, end_date, end_time, '
+                . "all_day, address, notes, status, created_by, assigned_to, created_at, updated_at\n    "
+                . '        '
+            ));
 
             $createdActivities = [];
             foreach ($assigneeList as $targetUid) {
@@ -370,7 +360,8 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
                     'startTime' => $created['start_time'],
                     'endDate' => $created['end_date'],
                     'endTime' => $created['end_time'],
-                    'allDay' => ($created['all_day'] === true || $created['all_day'] === 't' || $created['all_day'] == 1),
+                    'allDay' => ($created['all_day'] === true || $created['all_day'] === 't' || $created[
+                        'all_day'] == 1),
                     'address' => $created['address'] ?? '',
                     'notes' => $created['notes'] ?? '',
                     'status' => $created['status'] ?? 'Scheduled',
@@ -463,8 +454,10 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             $targetName = trim(($targetUser['firstName'] ?? '') . ' ' . ($targetUser['lastName'] ?? ''));
 
             // Check for time conflicts for the new assignee
-            $newStart = $act['start_date'] . ' ' . (($act['all_day'] === true || $act['all_day'] === 't' || $act['all_day'] == 1) ? '00:00:00' : ($act['start_time'] . ':00'));
-            $newEnd = ($act['end_date'] ?: $act['start_date']) . ' ' . (($act['all_day'] === true || $act['all_day'] === 't' || $act['all_day'] == 1) ? '23:59:59' : ($act['end_time'] . ':00'));
+            $newStart = $act['start_date'] . ' ' . (($act['all_day'] === true || $act['all_day'] === 't' || $act[
+                'all_day'] == 1) ? '00:00:00' : ($act['start_time'] . ':00'));
+            $newEnd = ($act['end_date'] ?: $act['start_date']) . ' ' . (($act['all_day'] === true || $act[
+                'all_day'] === 't' || $act['all_day'] == 1) ? '23:59:59' : ($act['end_time'] . ':00'));
 
             $conflictStmt = $conn->prepare("
                 SELECT id, title, start_date, start_time, end_date, end_time, all_day
@@ -487,23 +480,25 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
 
             if ($conflict) {
                 $conn->rollBack();
-                $conflictTime = ($conflict['all_day'] === true || $conflict['all_day'] === 't' || $conflict['all_day'] == 1)
+                $conflictTime = ($conflict['all_day'] === true || $conflict['all_day'] === 't' || $conflict[
+                    'all_day'] == 1)
                     ? 'All Day'
                     : ($conflict['start_time'] . ' – ' . $conflict['end_time']);
 
                 $response->getBody()->write(json_encode([
-                    'error' => 'Time Conflict: ' . $targetName . ' already has "' . $conflict['title'] . '" scheduled on ' . $conflict['start_date'] . ' (' . $conflictTime . ').'
+                    'error' => 'Time Conflict: ' . $targetName . ' already has "' . $conflict['title']
+                        . '" scheduled on ' . $conflict['start_date'] . ' (' . $conflictTime . ').'
                 ]));
                 return $response->withHeader('Content-Type', 'application/json')->withStatus(409);
             }
 
             // Update assigned_to
-            $updateStmt = $conn->prepare('
-                UPDATE public.origination_activities
-                SET assigned_to = ?, updated_at = NOW()
-                WHERE id = ?
-                RETURNING id, title, priority, start_date, start_time, end_date, end_time, all_day, address, notes, status, created_by, assigned_to, created_at, updated_at
-            ');
+            $updateStmt = $conn->prepare((
+                "\n                UPDATE public.origination_activities\n                SET "
+                . "assigned_to = ?, updated_at = NOW()\n                WHERE id = ?\n                "
+                . 'RETURNING id, title, priority, start_date, start_time, end_date, end_time, all_day, '
+                . "address, notes, status, created_by, assigned_to, created_at, updated_at\n            "
+            ));
             $updateStmt->execute([$newAssigneeId, $id]);
             $updated = $updateStmt->fetch(PDO::FETCH_ASSOC);
             $conn->commit();
@@ -562,25 +557,28 @@ $app->group('/api/origination/activities', function (\Slim\Routing\RouteCollecto
             $userBranch = $currentEmp['branch'] ?? null;
 
             if (!empty($userBranch) && \App\Utils\AccessPolicy::hasFeature($conn, $user, 'branchOperations')) {
-                $stmt = $conn->prepare('
-                    UPDATE public.origination_activities
-                    SET status = ?, updated_at = NOW()
-                    WHERE id = ? AND status IS DISTINCT FROM \'Completed\' AND (
-                        created_by = ? 
-                        OR assigned_to = ?
-                        OR created_by IN (SELECT "userId" FROM employee WHERE branch = ? AND "userId" IS NOT NULL)
-                        OR assigned_to IN (SELECT "userId" FROM employee WHERE branch = ? AND "userId" IS NOT NULL)
-                    )
-                    RETURNING id, title, priority, start_date, start_time, end_date, end_time, all_day, address, notes, status, created_by, assigned_to, created_at, updated_at
-                ');
+                $stmt = $conn->prepare((
+                    "\n                    UPDATE public.origination_activities\n                    "
+                    . "SET status = ?, updated_at = NOW()\n                    WHERE id = ? AND status "
+                    . "IS DISTINCT FROM 'Completed' AND (\n                        created_by = ? \n     "
+                    . "                   OR assigned_to = ?\n                        OR created_by IN "
+                    . "(SELECT \"userId\" FROM employee WHERE branch = ? AND \"userId\" IS NOT NULL)\n   "
+                    . '                     OR assigned_to IN (SELECT "userId" FROM employee WHERE '
+                    . "branch = ? AND \"userId\" IS NOT NULL)\n                    )\n                   "
+                    . ' RETURNING id, title, priority, start_date, start_time, end_date, end_time, '
+                    . "all_day, address, notes, status, created_by, assigned_to, created_at, updated_at\n"
+                    . '                '
+                ));
                 $stmt->execute([$nextStatus, $id, $user->id, $user->id, $userBranch, $userBranch]);
             } else {
-                $stmt = $conn->prepare('
-                    UPDATE public.origination_activities
-                    SET status = ?, updated_at = NOW()
-                    WHERE id = ? AND status IS DISTINCT FROM \'Completed\' AND (created_by = ? OR assigned_to = ?)
-                    RETURNING id, title, priority, start_date, start_time, end_date, end_time, all_day, address, notes, status, created_by, assigned_to, created_at, updated_at
-                ');
+                $stmt = $conn->prepare((
+                    "\n                    UPDATE public.origination_activities\n                    "
+                    . "SET status = ?, updated_at = NOW()\n                    WHERE id = ? AND status "
+                    . "IS DISTINCT FROM 'Completed' AND (created_by = ? OR assigned_to = ?)\n            "
+                    . '        RETURNING id, title, priority, start_date, start_time, end_date, '
+                    . 'end_time, all_day, address, notes, status, created_by, assigned_to, created_at, '
+                    . "updated_at\n                "
+                ));
                 $stmt->execute([$nextStatus, $id, $user->id, $user->id]);
             }
 

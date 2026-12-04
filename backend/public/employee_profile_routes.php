@@ -41,22 +41,34 @@ $app->get('/api/employee/profile', function (Request $request, Response $respons
         ];
 
         if ($employee['managerId']) {
-             $stmtMgr = $conn->prepare('SELECT id, "employeeId", "firstName", "lastName", position, department, email, avatar FROM employee WHERE id = ? LIMIT 1');
+             $stmtMgr = $conn->prepare((
+                 'SELECT id, "employeeId", "firstName", "lastName", position, department, email, '
+                 . 'avatar FROM employee WHERE id = ? LIMIT 1'
+             ));
              $stmtMgr->execute([$employee['managerId']]);
              $team['manager'] = $stmtMgr->fetch(PDO::FETCH_ASSOC) ?: null;
 
             if ($team['manager']) {
-                $stmtPeers = $conn->prepare('SELECT id, "employeeId", "firstName", "lastName", position, department, email, avatar FROM employee WHERE "managerId" = ? AND id != ?');
+                $stmtPeers = $conn->prepare((
+                    'SELECT id, "employeeId", "firstName", "lastName", position, department, email, '
+                    . 'avatar FROM employee WHERE "managerId" = ? AND id != ?'
+                ));
                 $stmtPeers->execute([$team['manager']['id'], $employee['id']]);
                 $team['peers'] = $stmtPeers->fetchAll(PDO::FETCH_ASSOC) ?: [];
             }
         }
 
-        $stmtSubs = $conn->prepare('SELECT id, "employeeId", "firstName", "lastName", position, department, email, avatar FROM employee WHERE "managerId" = ?');
+        $stmtSubs = $conn->prepare((
+            'SELECT id, "employeeId", "firstName", "lastName", position, department, email, avatar '
+            . 'FROM employee WHERE "managerId" = ?'
+        ));
         $stmtSubs->execute([$employee['id']]);
         $team['subordinates'] = $stmtSubs->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-        $stmtAssets = $conn->prepare('SELECT id, name, category, serial_number, status, created_at FROM assets WHERE assigned_to = ? ORDER BY created_at DESC');
+        $stmtAssets = $conn->prepare((
+            'SELECT id, name, category, serial_number, status, created_at FROM assets WHERE '
+            . 'assigned_to = ? ORDER BY created_at DESC'
+        ));
         $stmtAssets->execute([$employee['id']]);
         $assets = $stmtAssets->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
@@ -106,7 +118,8 @@ $app->put('/api/employee/profile', function (Request $request, Response $respons
         $registeredEmail = $identity->fetchColumn();
         if (!$registeredEmail || $email !== $registeredEmail) {
             $conn->rollBack();
-            $response->getBody()->write(json_encode(['error' => 'Login email changes require administrator verification.']));
+            $response->getBody()->write(json_encode(['error' =>
+                'Login email changes require administrator verification.']));
             return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
         }
 
@@ -116,16 +129,24 @@ $app->put('/api/employee/profile', function (Request $request, Response $respons
             throw new Exception("Employee record not found.");
         }
 
-        $themePref = isset($data['themePreference']) && in_array(strtolower(trim($data['themePreference'])), ['light', 'dark', 'system'])
+        $themePref = isset($data['themePreference']) && in_array(
+            strtolower(trim($data['themePreference'])),
+            ['light', 'dark', 'system']
+        )
             ? strtolower(trim($data['themePreference']))
             : null;
 
         // Update Users Table
         if ($themePref) {
-            $stmtUpdateUser = $conn->prepare('UPDATE users SET "firstName" = ?, "lastName" = ?, email = ?, "themePreference" = ? WHERE id = ?');
+            $stmtUpdateUser = $conn->prepare((
+                'UPDATE users SET "firstName" = ?, "lastName" = ?, email = ?, "themePreference" = ? '
+                . 'WHERE id = ?'
+            ));
             $stmtUpdateUser->execute([$firstName, $lastName, $email, $themePref, $decodedToken->id]);
         } else {
-            $stmtUpdateUser = $conn->prepare('UPDATE users SET "firstName" = ?, "lastName" = ?, email = ? WHERE id = ?');
+            $stmtUpdateUser = $conn->prepare(
+                'UPDATE users SET "firstName" = ?, "lastName" = ?, email = ? WHERE id = ?'
+            );
             $stmtUpdateUser->execute([$firstName, $lastName, $email, $decodedToken->id]);
         }
 

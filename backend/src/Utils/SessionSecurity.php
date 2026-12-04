@@ -47,7 +47,10 @@ final class SessionSecurity
         if ($counter === null) {
             return false;
         }
-        $stmt = $conn->prepare('UPDATE mfa_secrets SET last_used_step=? WHERE user_id=? AND secret=? AND confirmed=? AND (last_used_step IS NULL OR last_used_step<?)');
+        $stmt = $conn->prepare((
+            'UPDATE mfa_secrets SET last_used_step=? WHERE user_id=? AND secret=? AND confirmed=? AND '
+            . '(last_used_step IS NULL OR last_used_step<?)'
+        ));
         $stmt->execute([$counter,$userId,$secret,$confirmed ? 'true' : 'false',$counter]);
         return $stmt->rowCount() === 1;
     }
@@ -58,7 +61,10 @@ final class SessionSecurity
             ($token->iss ?? '') !== 'acme_hrms' || ($token->type ?? '') !== $purpose ||
             ($purpose === 'access' && ($token->transport ?? '') !== 'cookie') ||
             !is_string($token->jti ?? null) || !preg_match('/\A[a-f0-9]{64}\z/', $token->jti) ||
-            !is_string($token->id ?? null) || !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $token->id) ||
+            !is_string($token->id ?? null) || !preg_match(
+                '/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i',
+                $token->id
+            ) ||
             !is_string($token->ver ?? null) || !ctype_digit($token->ver)
         ) {
             return false;
@@ -72,7 +78,11 @@ final class SessionSecurity
             return false;
         }
         if ($consume) {
-            $take = $conn->prepare('UPDATE auth_sessions s SET revoked_at=now() FROM users u WHERE s.token_id=? AND s.user_id=u.id AND s.revoked_at IS NULL AND s.expires_at>now() AND s.auth_version=u.auth_version AND u."isActive"=true');
+            $take = $conn->prepare((
+                'UPDATE auth_sessions s SET revoked_at=now() FROM users u WHERE s.token_id=? AND '
+                . 's.user_id=u.id AND s.revoked_at IS NULL AND s.expires_at>now() AND '
+                . 's.auth_version=u.auth_version AND u."isActive"=true'
+            ));
             $take->execute([$token->jti]);
             return $take->rowCount() === 1;
         }

@@ -26,12 +26,13 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
         $sqlParams = [$searchTerm, $searchTerm, $searchTerm];
     }
 
-    $query = '
-        SELECT p.id, p."employeeId", p.month, p.year, p."earningsJson", p."deductionsJson", p."detailsJson", p."netSalary", p.status, 
-               e."firstName" as "empFirstName", e."lastName" as "empLastName", e."employeeId" as "empCode"
-        FROM payslips p
-        LEFT JOIN employee e ON p."employeeId" = e."userId"
-        ' . $whereClause . '
+    $query = (
+        "\n        SELECT p.id, p.\"employeeId\", p.month, p.year, p.\"earningsJson\", "
+        . "p.\"deductionsJson\", p.\"detailsJson\", p.\"netSalary\", p.status, \n               "
+        . 'e."firstName" as "empFirstName", e."lastName" as "empLastName", e."employeeId" as '
+        . "\"empCode\"\n        FROM payslips p\n        LEFT JOIN employee e ON p.\"employeeId\" = "
+        . "e.\"userId\"\n        "
+    ) . $whereClause . '
         ORDER BY p.year DESC, p.month DESC, p.id DESC
         LIMIT ? OFFSET ?
     ';
@@ -120,7 +121,11 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     }
 
     // Get employee
-    $stmtEmp = $conn->prepare('SELECT e."userId", e."employeeId", e."firstName", e.salary, e."joinDate", e.position, e."dateOfBirth", e."panNumber", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e."userId" = ?');
+    $stmtEmp = $conn->prepare((
+        'SELECT e."userId", e."employeeId", e."firstName", e.salary, e."joinDate", e.position, '
+        . 'e."dateOfBirth", e."panNumber", b.name as branch_name FROM employee e LEFT JOIN branches b ON '
+        . 'e.branch = b.id WHERE e."userId" = ?'
+    ));
     $stmtEmp->execute([$employeeId]);
     $employee = $stmtEmp->fetch(PDO::FETCH_ASSOC);
 
@@ -141,18 +146,28 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     $joinDate = !empty($employee['joinDate']) ? $employee['joinDate'] : null;
 
     if ($joinDate && $joinDate > $monthEnd) {
-        return \App\Utils\ApiResponse::json($response, 400, ['error' => 'Employee joined after this month. Cannot generate payslip.']);
+        return \App\Utils\ApiResponse::json(
+            $response,
+            400,
+            ['error' => 'Employee joined after this month. Cannot generate payslip.']
+        );
     }
 
     [$effectiveStartDate, $totalWorkingDays] = PayrollCalculator::employmentPeriod($monthStart, $monthEnd, $joinDate);
 
     // Get Missing Days starting from effectiveStartDate
-    $stmtMissing = $conn->prepare('SELECT COUNT(*) FROM attendance WHERE "employeeId" = ? AND status = \'missed\' AND date BETWEEN ? AND ?');
+    $stmtMissing = $conn->prepare((
+        'SELECT COUNT(*) FROM attendance WHERE "employeeId" = ? AND status = \'missed\' AND date '
+        . 'BETWEEN ? AND ?'
+    ));
     $stmtMissing->execute([$employeeId, $effectiveStartDate, $monthEnd]);
     $missingDays = (int)$stmtMissing->fetchColumn();
 
     // Get Unpaid Leaves starting from effectiveStartDate
-    $stmtLeaves = $conn->prepare('SELECT SUM(days) FROM leaves WHERE "employeeId" = ? AND LOWER("leaveType") = \'unpaid\' AND status = \'approved\' AND "startDate" <= ? AND "endDate" >= ?');
+    $stmtLeaves = $conn->prepare((
+        'SELECT SUM(days) FROM leaves WHERE "employeeId" = ? AND LOWER("leaveType") = \'unpaid\' AND '
+        . 'status = \'approved\' AND "startDate" <= ? AND "endDate" >= ?'
+    ));
     $stmtLeaves->execute([$employeeId, $monthEnd, $effectiveStartDate]);
     $unpaidLeaveDays = (int)$stmtLeaves->fetchColumn();
 
@@ -165,10 +180,11 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     );
 
     // Insert into DB
-    $stmtInsert = $conn->prepare('
-        INSERT INTO payslips (id, "employeeId", month, year, "earningsJson", "deductionsJson", "detailsJson", "netSalary", status)
-        VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, \'generated\') RETURNING id
-    ');
+    $stmtInsert = $conn->prepare((
+        "\n        INSERT INTO payslips (id, \"employeeId\", month, year, \"earningsJson\", "
+        . "\"deductionsJson\", \"detailsJson\", \"netSalary\", status)\n        VALUES "
+        . "(gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, 'generated') RETURNING id\n    "
+    ));
 
     $stmtInsert->execute([
         $employeeId,
@@ -249,12 +265,16 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $placeholders = implode(',', array_fill(0, count($employeeIds), '?'));
 
     // 1. Existing Payslips
-    $stmtExist = $conn->prepare("SELECT \"employeeId\" FROM payslips WHERE month = ? AND year = ? AND \"employeeId\" IN ($placeholders)");
+    $stmtExist = $conn->prepare(
+        "SELECT \"employeeId\" FROM payslips WHERE month = ? AND year = ? AND \"employeeId\" IN ($placeholders)"
+    );
     $stmtExist->execute(array_merge([$month, $year], $employeeIds));
     $existingPayslips = array_flip($stmtExist->fetchAll(PDO::FETCH_COLUMN));
 
     // 2. Employees
-    $stmtEmp = $conn->prepare("SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.salary, e.\"joinDate\", e.position, e.\"dateOfBirth\", e.\"panNumber\", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)");
+    $stmtEmp = $conn->prepare(
+        "SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.salary, e.\"joinDate\", e.position, e.\"dateOfBirth\", e.\"panNumber\", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)"
+    );
     $stmtEmp->execute($employeeIds);
     $employeesMap = [];
     foreach ($stmtEmp->fetchAll(PDO::FETCH_ASSOC) as $emp) {
@@ -286,10 +306,11 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     }
 
     // 5. Prepare Payslip Insert Statement
-    $stmtInsert = $conn->prepare('
-        INSERT INTO payslips (id, "employeeId", month, year, "earningsJson", "deductionsJson", "detailsJson", "netSalary", status)
-        VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, \'generated\')
-    ');
+    $stmtInsert = $conn->prepare((
+        "\n        INSERT INTO payslips (id, \"employeeId\", month, year, \"earningsJson\", "
+        . "\"deductionsJson\", \"detailsJson\", \"netSalary\", status)\n        VALUES "
+        . "(gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, 'generated')\n    "
+    ));
 
     foreach ($employeeIds as $employeeId) {
         try {
@@ -313,7 +334,11 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
                 continue; // Skip employees who joined after this month
             }
 
-            [$effectiveStartDate, $totalWorkingDays] = PayrollCalculator::employmentPeriod($monthStart, $monthEnd, $joinDate);
+            [$effectiveStartDate, $totalWorkingDays] = PayrollCalculator::employmentPeriod(
+                $monthStart,
+                $monthEnd,
+                $joinDate
+            );
 
             // Missing Days (from pre-fetched batch)
             $missingDays = 0;

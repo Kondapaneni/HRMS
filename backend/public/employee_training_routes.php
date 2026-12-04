@@ -111,22 +111,23 @@ $app->post('/api/employee/training/progress', function (Request $request, Respon
 
         $employeeId = $employeeRecord['id'];
 
-        $allowed = $conn->prepare('SELECT 1 FROM public.training_videos WHERE id::text=? AND assigned_employee_ids @> ?::jsonb');
+        $allowed = $conn->prepare((
+            'SELECT 1 FROM public.training_videos WHERE id::text=? AND assigned_employee_ids @> '
+            . '?::jsonb'
+        ));
         $allowed->execute([(string)$videoId,json_encode([(string)$employeeId])]);
         if (!$allowed->fetchColumn()) {
             $response->getBody()->write(json_encode(['error' => 'Training video not found.']));
                 return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
         }
-        $stmt = $conn->prepare('
-            INSERT INTO public.employee_training_progress (employee_id, user_id, video_id, completed, completed_at, updated_at)
-            VALUES (:empId, :userId, :videoId, :completed, :completedAt, NOW())
-            ON CONFLICT (employee_id, video_id)
-            DO UPDATE SET 
-                completed = EXCLUDED.completed,
-                completed_at = EXCLUDED.completed_at,
-                updated_at = NOW()
-            RETURNING id, employee_id, video_id, completed, completed_at
-        ');
+        $stmt = $conn->prepare((
+            "\n            INSERT INTO public.employee_training_progress (employee_id, user_id, "
+            . "video_id, completed, completed_at, updated_at)\n            VALUES (:empId, :userId, "
+            . ":videoId, :completed, :completedAt, NOW())\n            ON CONFLICT (employee_id, "
+            . "video_id)\n            DO UPDATE SET \n                completed = EXCLUDED.completed,\n  "
+            . "              completed_at = EXCLUDED.completed_at,\n                updated_at = NOW()\n "
+            . "           RETURNING id, employee_id, video_id, completed, completed_at\n        "
+        ));
 
         $now = $completed ? date('Y-m-d H:i:s') : null;
         $stmt->execute([

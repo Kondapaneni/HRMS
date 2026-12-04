@@ -38,15 +38,16 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
     // =========================================================================
     $employees = [];
     try {
-        $empStmt = $conn->query('
-            SELECT e.branch, e.department, e.email, e."employeeId", e."employmentType", e."firstName", e."joinDate", e."lastName", e.phone, e.position, e.salary, e."shiftTime", e.status, e."workEmail",
-                   b.name as "branchName",
-                   m."firstName" as "managerFirstName", m."lastName" as "managerLastName", m.email as "managerEmail"
-            FROM employee e
-            LEFT JOIN employee m ON e."managerId" = m.id
-            LEFT JOIN branches b ON b.id = e.branch
-            ORDER BY e."firstName" ASC, e."lastName" ASC
-        ');
+        $empStmt = $conn->query((
+            "\n            SELECT e.branch, e.department, e.email, e.\"employeeId\", "
+            . 'e."employmentType", e."firstName", e."joinDate", e."lastName", e.phone, e.position, '
+            . "e.salary, e.\"shiftTime\", e.status, e.\"workEmail\",\n                   b.name as "
+            . "\"branchName\",\n                   m.\"firstName\" as \"managerFirstName\", "
+            . "m.\"lastName\" as \"managerLastName\", m.email as \"managerEmail\"\n            FROM "
+            . "employee e\n            LEFT JOIN employee m ON e.\"managerId\" = m.id\n            LEFT "
+            . "JOIN branches b ON b.id = e.branch\n            ORDER BY e.\"firstName\" ASC, "
+            . "e.\"lastName\" ASC\n        "
+        ));
         $employees = $empStmt ? $empStmt->fetchAll(PDO::FETCH_ASSOC) : [];
     } catch (\Throwable $t) {
     }
@@ -128,7 +129,8 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
     // =========================================================================
     // 4. EXPENSES: Claims & amounts from Admin Expenses page
     // =========================================================================
-    $expenseStats = ['totalAmount' => 0, 'totalCount' => 0, 'pendingAmount' => 0, 'pendingCount' => 0, 'approvedAmount' => 0, 'approvedCount' => 0];
+    $expenseStats = ['totalAmount' => 0, 'totalCount' => 0, 'pendingAmount' => 0, 'pendingCount' => 0,
+        'approvedAmount' => 0, 'approvedCount' => 0];
     $recentExpenses = [];
     try {
         $expStmt = $conn->query("

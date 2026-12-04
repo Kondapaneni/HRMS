@@ -7,7 +7,8 @@ use Psr\Http\Message\ResponseInterface as Response;
 
 final class LoanFiles
 {
-    public const SLOTS = ['applicant_photo','co_applicant_photo','guarantor_1_photo','guarantor_2_photo','guarantor_3_photo'];
+    public const SLOTS = ['applicant_photo','co_applicant_photo','guarantor_1_photo','guarantor_2_photo',
+        'guarantor_3_photo'];
     public static function json($value): array
     {
         if (is_string($value)) {
@@ -30,7 +31,8 @@ final class LoanFiles
     }
     private static function version(string $bucket, string $id, $key): ?string
     {
-        return is_string($key) && PrivateMedia::owned($bucket, $key, $id) && str_ends_with($key, '.webp') ? pathinfo($key, PATHINFO_FILENAME) : null;
+        return is_string($key) && PrivateMedia::owned($bucket, $key, $id) && str_ends_with($key, '.webp')
+            ? pathinfo($key, PATHINFO_FILENAME) : null;
     }
     public static function presentDocument(string $id, string $slot, $key): ?array
     {
@@ -52,7 +54,10 @@ final class LoanFiles
     }
     public static function hasTransferred(array $row): bool
     {
-        if (!self::signaturePath((string)($row['id'] ?? ''), self::json($row['signatures'] ?? null)['Origination'] ?? null)) {
+        if (
+            !self::signaturePath((string)($row['id'] ?? ''), self::json($row['signatures'] ?? null)['Origination']
+            ?? null)
+        ) {
             return false;
         }
         foreach (self::json($row['form_data'] ?? null)['timeline'] ?? [] as $event) {
@@ -89,7 +94,11 @@ final class LoanFiles
     }
     public static function findOwned(PDO $conn, string $identifier, object $actor, bool $lock = false): ?array
     {
-        $stmt = $conn->prepare("SELECT id, application_id, lead_id, status, form_data, branch, created_by, signatures FROM public.loan_applications WHERE (id::text = ? OR application_id = ?) AND (created_by=? OR ? = 'admin') ORDER BY created_at DESC LIMIT 1" . ($lock ? ' FOR UPDATE' : ''));
+        $stmt = $conn->prepare((
+            'SELECT id, application_id, lead_id, status, form_data, branch, created_by, signatures '
+            . 'FROM public.loan_applications WHERE (id::text = ? OR application_id = ?) AND '
+            . '(created_by=? OR ? = \'admin\') ORDER BY created_at DESC LIMIT 1'
+        ) . ($lock ? ' FOR UPDATE' : ''));
         $stmt->execute([$identifier,$identifier,$actor->id,$actor->role]);
         return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
@@ -101,7 +110,13 @@ final class LoanFiles
         if (($actor->role ?? '') !== 'employee') {
             return false;
         }
-        if ((string)($row['created_by'] ?? '') === $actor->id && AccessPolicy::hasFeature($conn, $actor, 'loanOrigination')) {
+        if (
+            (string)($row['created_by'] ?? '') === $actor->id && AccessPolicy::hasFeature(
+                $conn,
+                $actor,
+                'loanOrigination'
+            )
+        ) {
             return true;
         }
         if (!AccessPolicy::hasFeature($conn, $actor, 'branchOperations') || !self::hasTransferred($row)) {
@@ -112,7 +127,10 @@ final class LoanFiles
     }
     public static function readable(PDO $conn, string $id, object $actor): ?array
     {
-        $stmt = $conn->prepare('SELECT id,status,form_data,branch,created_by,signatures FROM public.loan_applications WHERE id::text=?');
+        $stmt = $conn->prepare((
+            'SELECT id,status,form_data,branch,created_by,signatures FROM public.loan_applications '
+            . 'WHERE id::text=?'
+        ));
         $stmt->execute([$id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row && self::canRead($conn, $actor, $row) ? $row : null;

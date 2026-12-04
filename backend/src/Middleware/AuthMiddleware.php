@@ -55,7 +55,10 @@ class AuthMiddleware
             return $this->unauthorizedResponse("Complete authentication before accessing the application.");
         }
         if (
-            !is_string($decoded->id ?? null) || !preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $decoded->id) ||
+            !is_string($decoded->id ?? null) || !preg_match(
+                '/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i',
+                $decoded->id
+            ) ||
             !is_string($decoded->role ?? null) || !isset($decoded->exp, $decoded->iat) ||
             ($decoded->iss ?? '') !== 'acme_hrms'
         ) {
@@ -69,22 +72,30 @@ class AuthMiddleware
             if (!\App\Utils\SessionSecurity::valid($conn, $decoded, 'access')) {
                 return $this->unauthorizedResponse("Session expired or revoked. Please sign in again.");
             }
-            $stmt = $conn->prepare('SELECT email, role, "isActive", "forcePasswordChange",
-                EXISTS(SELECT 1 FROM mfa_secrets m WHERE m.user_id=users.id AND m.confirmed=true) AS mfa_configured,
-                COALESCE((SELECT maintenance_mode::text FROM global_settings ORDER BY id ASC LIMIT 1), CAST(false AS text)) AS maintenance_mode
-                FROM users WHERE id = ?');
+            $stmt = $conn->prepare((
+                "SELECT email, role, \"isActive\", \"forcePasswordChange\",\n                "
+                . 'EXISTS(SELECT 1 FROM mfa_secrets m WHERE m.user_id=users.id AND m.confirmed=true) AS '
+                . "mfa_configured,\n                COALESCE((SELECT maintenance_mode::text FROM "
+                . "global_settings ORDER BY id ASC LIMIT 1), CAST(false AS text)) AS maintenance_mode\n  "
+                . '              FROM users WHERE id = ?'
+            ));
             $stmt->execute([$decoded->id]);
             $identity = $stmt->fetch();
             if (!$identity) {
                 return $this->unauthorizedResponse("User account not found.");
             }
             if (!in_array($identity['isActive'], [true,1,'1','true','t'], true)) {
-                return $this->forbiddenResponse("Your account has been deactivated. Please contact your administrator.");
+                return $this->forbiddenResponse(
+                    "Your account has been deactivated. Please contact your administrator."
+                );
             }
             if ($identity['role'] !== $decoded->role || $identity['email'] !== ($decoded->email ?? '')) {
                 return $this->unauthorizedResponse("Account changed. Please sign in again.");
             }
-            if (in_array($identity['mfa_configured'], [true,1,'1','true','t'], true) && ($decoded->mfa ?? false) !== true) {
+            if (
+                in_array($identity['mfa_configured'], [true,1,'1','true','t'], true) && ($decoded->mfa
+                ?? false) !== true
+            ) {
                 return $this->unauthorizedResponse("MFA verification required. Please sign in again.");
             }
         } catch (\Throwable $e) {
@@ -110,13 +121,20 @@ class AuthMiddleware
             !in_array($request->getUri()->getPath(), ['/api/me','/api/logout','/api/change-password'], true)
         ) {
             $response = new SlimResponse(503);
-            $response->getBody()->write(json_encode(['error' => 'The application is undergoing scheduled maintenance.']));
+            $response->getBody()->write(json_encode(['error' =>
+                'The application is undergoing scheduled maintenance.']));
             return $response->withHeader('Content-Type', 'application/json')->withHeader('Cache-Control', 'no-store');
         }
 
         // Check roles if specified
         $roleAllowed = false;
-        if ((empty($this->requiredRoles) && !$this->requiredFeature) || in_array($decoded->role, $this->requiredRoles, true)) {
+        if (
+            (empty($this->requiredRoles) && !$this->requiredFeature) || in_array(
+                $decoded->role,
+                $this->requiredRoles,
+                true
+            )
+        ) {
             $roleAllowed = true;
         }
 
@@ -132,7 +150,9 @@ class AuthMiddleware
                             continue;
                         }
                         // Feature names are server-defined.
-                        $stmtCheck = $conn->prepare("SELECT \"$featureCol\" FROM user_feature_access WHERE \"userId\" = :uid");
+                        $stmtCheck = $conn->prepare(
+                            "SELECT \"$featureCol\" FROM user_feature_access WHERE \"userId\" = :uid"
+                        );
                         $stmtCheck->execute([':uid' => $decoded->id]);
                         $fa = $stmtCheck->fetch();
                         if ($fa && in_array($fa[$featureCol], [true,1,'1','true','t'], true)) {
@@ -147,8 +167,12 @@ class AuthMiddleware
         }
 
         if (!$roleAllowed) {
-            $featureStr = is_array($this->requiredFeature) ? implode(' or ', $this->requiredFeature) : $this->requiredFeature;
-            return $this->forbiddenResponse("Insufficient permissions. Required roles: " . implode(', ', $this->requiredRoles) . ($this->requiredFeature ? " or feature access: {$featureStr}" : ""));
+            $featureStr = is_array($this->requiredFeature) ? implode(' or ', $this->requiredFeature)
+                : $this->requiredFeature;
+            return $this->forbiddenResponse("Insufficient permissions. Required roles: " . implode(
+                ', ',
+                $this->requiredRoles
+            ) . ($this->requiredFeature ? " or feature access: {$featureStr}" : ""));
         }
 
         // Append decoded token to request attributes

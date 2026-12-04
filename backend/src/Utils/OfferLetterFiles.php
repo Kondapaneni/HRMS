@@ -18,8 +18,12 @@ final class OfferLetterFiles
         return $application;
     }
 
-    public static function download(PDO $conn, ResponseInterface $response, string $id, ?string $candidateId): ResponseInterface
-    {
+    public static function download(
+        PDO $conn,
+        ResponseInterface $response,
+        string $id,
+        ?string $candidateId
+    ): ResponseInterface {
         $sql = 'SELECT candidate_id,offer_letter_key FROM public.applications WHERE id::text=?';
         $params = [$id];
         if ($candidateId !== null) {
@@ -40,6 +44,7 @@ final class OfferLetterFiles
 
     public static function canIssue(string $status): bool
     {
-        return in_array($status, ['Interview','1st Round Interview','2nd Round Interview','3rd Round Interview','Final Round Interview','Selected'], true);
+        return in_array($status, ['Interview','1st Round Interview','2nd Round Interview','3rd Round Interview',
+            'Final Round Interview','Selected'], true);
     }
 }

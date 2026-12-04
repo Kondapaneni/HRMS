@@ -18,7 +18,10 @@ final class ResumeFiles
 
     public static function listing(PDO $conn, string $owner): array
     {
-        $stmt = $conn->prepare('SELECT id,display_name,is_primary FROM public.candidate_resumes WHERE candidate_id=? AND active ORDER BY is_primary DESC,created_at,id');
+        $stmt = $conn->prepare((
+            'SELECT id,display_name,is_primary FROM public.candidate_resumes WHERE candidate_id=? AND '
+            . 'active ORDER BY is_primary DESC,created_at,id'
+        ));
         $stmt->execute([$owner]);
         return array_map(static fn(array $row)=>[
             'id' => $row['id'],'name' => $row['display_name'],
@@ -30,13 +33,21 @@ final class ResumeFiles
     public static function presentApplication(array $app, bool $admin): array
     {
         $app['resume_url'] = !empty($app['resume_id']) && !empty($app['resume_name'])
-            ? '/api/' . ($admin ? 'admin' : 'candidate') . '/applications/' . rawurlencode((string)$app['id']) . '/resume' : null;
+            ? '/api/' . ($admin ? 'admin' : 'candidate') . '/applications/' . rawurlencode((string)$app['id'])
+                . '/resume' : null;
         return $app;
     }
 
-    public static function download(PDO $conn, ResponseInterface $response, string $id, string $owner): ResponseInterface
-    {
-        $stmt = $conn->prepare('SELECT storage_key FROM public.candidate_resumes WHERE id::text=? AND candidate_id::text=? AND active');
+    public static function download(
+        PDO $conn,
+        ResponseInterface $response,
+        string $id,
+        string $owner
+    ): ResponseInterface {
+        $stmt = $conn->prepare((
+            'SELECT storage_key FROM public.candidate_resumes WHERE id::text=? AND '
+            . 'candidate_id::text=? AND active'
+        ));
         $stmt->execute([$id,$owner]);
         $key = $stmt->fetchColumn();
         if (!is_string($key) || !PrivateMedia::owned('resumes', $key, $owner)) {
@@ -45,9 +56,17 @@ final class ResumeFiles
         return PrivateMedia::deliver($conn, $response, 'resumes', $key);
     }
 
-    public static function downloadApplication(PDO $conn, ResponseInterface $response, string $id, ?string $owner): ResponseInterface
-    {
-        $sql = 'SELECT r.storage_key,r.candidate_id FROM public.applications a JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id WHERE a.id::text=?';
+    public static function downloadApplication(
+        PDO $conn,
+        ResponseInterface $response,
+        string $id,
+        ?string $owner
+    ): ResponseInterface {
+        $sql = (
+            'SELECT r.storage_key,r.candidate_id FROM public.applications a JOIN '
+            . 'public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id WHERE '
+            . 'a.id::text=?'
+        );
         $params = [$id];
         if ($owner !== null) {
             $sql .= ' AND a.candidate_id::text=?';

@@ -6,7 +6,10 @@ use PDO;
 
 final class AccessPolicy
 {
-    private const FEATURES = ['employees' => 'canEmployees','assets' => 'canAssets','attendance' => 'canAttendance','leave' => 'canLeave','payroll' => 'canPayroll','expenses' => 'canExpenses','recruitment' => 'canRecruitment','loanOrigination' => 'canLoanOrigination','salesOrigination' => 'canSalesOrigination','branchOperations' => 'canBranchOperations','adminAssessments' => 'canAdminAssessments'];
+    private const FEATURES = ['employees' => 'canEmployees','assets' => 'canAssets','attendance' => 'canAttendance',
+        'leave' => 'canLeave','payroll' => 'canPayroll','expenses' => 'canExpenses','recruitment' =>
+        'canRecruitment','loanOrigination' => 'canLoanOrigination','salesOrigination' => 'canSalesOrigination',
+        'branchOperations' => 'canBranchOperations','adminAssessments' => 'canAdminAssessments'];
 
     public static function hasFeature(PDO $conn, object $actor, string $feature): bool
     {
@@ -37,7 +40,10 @@ final class AccessPolicy
 
     public static function branch(PDO $conn, string $uid): ?string
     {
-        $stmt = $conn->prepare('SELECT e.branch::text FROM public.employee e JOIN public.users u ON u.id=e."userId" WHERE u.id::text=? AND u."isActive"=true');
+        $stmt = $conn->prepare((
+            'SELECT e.branch::text FROM public.employee e JOIN public.users u ON u.id=e."userId" WHERE '
+            . 'u.id::text=? AND u."isActive"=true'
+        ));
         $stmt->execute([$uid]);
         $branch = $stmt->fetchColumn();
         return is_string($branch) && $branch !== '' ? $branch : null;

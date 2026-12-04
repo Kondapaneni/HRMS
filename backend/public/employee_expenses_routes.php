@@ -22,7 +22,10 @@ $app->get('/api/employee/expenses', function (Request $request, Response $respon
         $stmtCount = $conn->prepare($countQuery);
         $stmtCount->execute([$decodedToken->id]);
         $totalCount = (int)$stmtCount->fetchColumn();
-        $stmt = $conn->prepare('SELECT id, user_id, title, description, amount, category, bill_url, status, remarks, created_at FROM expenses WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?');
+        $stmt = $conn->prepare((
+            'SELECT id, user_id, title, description, amount, category, bill_url, status, remarks, '
+            . 'created_at FROM expenses WHERE user_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?'
+        ));
         $stmt->execute([$decodedToken->id, $limit, $offset]);
         $expenses = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -67,7 +70,16 @@ $app->post('/api/employee/expenses', function (Request $request, Response $respo
 
     try {
         if ($file) {
-            if (!\App\Utils\RateLimiter::reserve($conn, \App\Utils\RateLimiter::getClientIp(), 'expense_file_upload', 20, 10, $decodedToken->id)) {
+            if (
+                !\App\Utils\RateLimiter::reserve(
+                    $conn,
+                    \App\Utils\RateLimiter::getClientIp(),
+                    'expense_file_upload',
+                    20,
+                    10,
+                    $decodedToken->id
+                )
+            ) {
                 return $response->withStatus(429);
             }
             $bill_url = \App\Utils\PrivateMedia::upload($conn, 'expenses', $decodedToken->id, $file);
@@ -116,7 +128,13 @@ $app->delete('/api/employee/expenses/{id}', function (Request $request, Response
         if ($stmtDel->rowCount() !== 1) {
             return $response->withStatus(409);
         }
-        if (is_string($expense['bill_url'] ?? null) && \App\Utils\PrivateMedia::owned('expenses', $expense['bill_url'], $decodedToken->id)) {
+        if (
+            is_string($expense['bill_url'] ?? null) && \App\Utils\PrivateMedia::owned(
+                'expenses',
+                $expense['bill_url'],
+                $decodedToken->id
+            )
+        ) {
             $q = $conn->prepare('SELECT 1 FROM expenses WHERE bill_url=? LIMIT 1');
             $q->execute([$expense['bill_url']]);
             if (!$q->fetchColumn()) {
@@ -146,7 +164,16 @@ $app->get('/api/expense-files/{id}', function (Request $request, Response $respo
     ) {
         return $response->withStatus(404)->withHeader('Cache-Control', 'no-store');
     }
-    if (!\App\Utils\RateLimiter::reserve($conn, \App\Utils\RateLimiter::getClientIp(), 'expense_file_read', 80, 10, $actor->id)) {
+    if (
+        !\App\Utils\RateLimiter::reserve(
+            $conn,
+            \App\Utils\RateLimiter::getClientIp(),
+            'expense_file_read',
+            80,
+            10,
+            $actor->id
+        )
+    ) {
         return $response->withStatus(429);
     }
     try {
