@@ -362,6 +362,7 @@ $app->get('/api/branch-operations/leads', function (Request $request, Response $
                 'branch' => ['id' => null, 'name' => 'No Branch Assigned'],
                 'creators' => [],
                 'leads' => [],
+                'total' => 0,
                 'counts' => [
                     'All' => 0,
                     'New' => 0,

@@ -21,7 +21,7 @@ final class LoanApplicationPage
             };
             if($canonical!==null)$counts[$canonical]++;
             if($branch&&!empty($row['is_new']))$counts['New']++;
-            if($status!=='All'&&($status==='New'?$branch&&empty($row['is_new']):$canonical!==$status))continue;
+            if($status!=='All'&&($status==='New'?(!$branch||empty($row['is_new'])):$canonical!==$status))continue;
             $loanType=(string)($row['loan_type']?:'Personal Loan');
             if($type!=='All'&&$loanType!==$type)continue;
             if($search!==''){
@@ -34,12 +34,12 @@ final class LoanApplicationPage
             $matches[]=$row;
         }
         usort($matches,static function($a,$b)use($sort,$status,$branch){
-            if($branch&&$status==='New')$order=strcmp((string)($b['received_at']??''),(string)($a['received_at']??''));
+            if($branch&&$status==='New')$order=(strtotime((string)($b['received_at']??''))?:0)<=>(strtotime((string)($a['received_at']??''))?:0);
             elseif($sort==='name_asc'||$sort==='name_desc'){
                 $order=strcasecmp((string)($a['applicant_name']??''),(string)($b['applicant_name']??''));
                 if($sort==='name_desc')$order=-$order;
             }else{
-                $order=strcmp((string)($b['created_at']??$b['updated_at']??''),(string)($a['created_at']??$a['updated_at']??''));
+                $order=(strtotime((string)($b['created_at']??$b['updated_at']??''))?:0)<=>(strtotime((string)($a['created_at']??$a['updated_at']??''))?:0);
                 if($sort==='oldest')$order=-$order;
             }
             return $order?:strcmp((string)$a['id'],(string)$b['id']);

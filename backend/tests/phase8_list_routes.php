@@ -28,6 +28,11 @@ require __DIR__.'/../public/candidate_recruitment_routes.php';
 require __DIR__.'/../public/origination_loans_leads_routes.php';
 require __DIR__.'/../public/origination_loans_member_routes.php';
 require __DIR__.'/../public/origination_sales_leads_routes.php';
+require __DIR__.'/../public/origination_loans_application_routes.php';
+require __DIR__.'/../public/branch_operations_application_routes.php';
+require __DIR__.'/../public/branch_operations_dashboard_routes.php';
+require __DIR__.'/../public/origination_loans_dashboard_routes.php';
+require __DIR__.'/../public/origination_sales_dashboard_routes.php';
 $factory=new ServerRequestFactory();
 $passed=[];
 function check(bool $condition,string $name): void {
@@ -108,6 +113,54 @@ try{
     $s=getRoute('/api/sales/leads',['status'=>'Converted','limit'=>25,'offset'=>25],$admin);
     check($s['total']===32&&count($s['leads'])===7,'sales filter across pages');
     getRoute('/api/sales/leads',['limit'=>25],$candidate,403);check(true,'candidate cannot access sales leads');
+    // Actual specialized routes on the restored isolated schema, including other-branch rows.
+    $db->exec("INSERT INTO public.branches(id,name) VALUES(md5('p8-branch-a')::uuid,'Phase08 A'),(md5('p8-branch-b')::uuid,'Phase08 B')");
+    $db->exec("INSERT INTO public.employee(id,\"userId\",\"employeeId\",\"firstName\",branch) VALUES(md5('p8-employee')::uuid,md5('p8-list-user-0')::uuid,'EMP-888888','Phase08 Officer',md5('p8-branch-a')::uuid)");
+    $db->exec("UPDATE public.loan_leads SET branch=md5('p8-branch-a')::uuid::text WHERE created_by=md5('p8-list-user-0')::uuid");
+    $db->exec("UPDATE public.sale_leads SET branch=md5('p8-branch-a')::uuid::text WHERE created_by=md5('p8-list-user-0')::uuid");
+    $db->exec("INSERT INTO public.loan_leads(name,phone,address,loan_type,status,branch,created_by) VALUES ('Other branch fixture','9999999999','Other address','Personal Loan','New',md5('p8-branch-b')::uuid::text,md5('p8-list-user-1')::uuid)");
+    $db->exec("INSERT INTO public.loan_leads(name,phone,address,loan_type,status,branch,created_by) VALUES ('Second converted loan','0000000063','CI address','Business Loan','Converted',md5('p8-branch-a')::uuid::text,md5('p8-list-user-0')::uuid)");
+    $m=getRoute('/api/members',['search'=>'P8 prospect 63','limit'=>25],$admin);
+    check($m['total']===1&&count($m['members'][0]['loans'])===2,'member grouping occurs before pagination and retains all loans');
+    $l=checkPages('/api/branch-operations/leads','leads',$admin,127);
+    check($l['counts']['loans']===64&&$l['counts']['sales']===63,'branch counts exclude other branch');
+    $l=getRoute('/api/branch-operations/leads',['pipeline'=>'sales','status'=>'Converted','limit'=>25,'offset'=>25],$admin);
+    check($l['total']===32&&count($l['leads'])===7,'branch pipeline and status filtering across pages');
+    $l=getRoute('/api/branch-operations/leads',['search'=>'Other branch fixture','limit'=>25],$admin);
+    check($l['total']===0,'branch lead search cannot escape branch scope');
+    getRoute('/api/branch-operations/leads',['limit'=>25],$candidate,403);check(true,'candidate cannot access branch leads');
+    $db->exec("INSERT INTO public.loan_applications(id,application_id,loan_type,status,form_data,branch,signatures,created_by,created_at)
+      SELECT md5('p8-loan-'||g)::uuid,'P8-LA-'||g,'Personal Loan',CASE WHEN g%2=0 THEN 'Approved' ELSE 'Under Review' END,
+      jsonb_build_object('applicant_name','P8 borrower '||g,'phone_number','0000000000','timeline',jsonb_build_array(jsonb_build_object('stage','Branch Operations','timestamp','2026-01-02T10:00:00Z')),'private_form_field',repeat('x',1000)),
+      md5('p8-branch-a')::uuid::text,jsonb_build_object('Origination',md5('p8-loan-'||g)::uuid::text||'/'||repeat('a',48)||'.webp'),md5('p8-list-user-0')::uuid,'2026-01-01' FROM generate_series(1,63) g");
+    $db->exec("INSERT INTO public.loan_applications(id,application_id,loan_type,status,form_data,branch,created_by) VALUES(md5('p8-untransferred')::uuid,'P8-DRAFT','Personal Loan','Draft','{}'::jsonb,md5('p8-branch-a')::uuid::text,md5('p8-list-user-0')::uuid)");
+    $db->exec("INSERT INTO public.loan_applications(id,application_id,loan_type,status,form_data,branch,signatures,created_by)
+      VALUES(md5('p8-other-loan')::uuid,'P8-OTHER','Personal Loan','Under Review',jsonb_build_object('timeline',jsonb_build_array(jsonb_build_object('stage','Branch Operations','timestamp','2026-01-02T10:00:00Z'))),md5('p8-branch-b')::uuid::text,jsonb_build_object('Origination',md5('p8-other-loan')::uuid::text||'/'||repeat('b',48)||'.webp'),md5('p8-list-user-1')::uuid)");
+    $db->exec("INSERT INTO public.portal_item_reads(user_id,portal_key,item_type,item_id,last_seen_at) VALUES(md5('p8-list-user-0')::uuid,'branch_operations','loan_application',md5('p8-loan-1')::uuid::text,'2026-01-02T10:00:00Z')");
+    $db->exec("INSERT INTO public.loan_documents(application_id,slot_key,url) VALUES(md5('p8-loan-63')::uuid::text,'applicant_photo',md5('p8-loan-63')::uuid::text||'/'||repeat('a',48)||'.webp')");
+    $a=checkPages('/api/loans/applications','applications',$admin,65);
+    check($a['counts']['Approved']===31&&$a['counts']['Draft']===1,'origination global application counts');
+    $a=getRoute('/api/loans/applications',['search'=>'P8 borrower 63','limit'=>10],$admin);
+    check($a['total']===1&&strlen($a['applications'][0]['form_data']['private_form_field'])===1000&&isset($a['applications'][0]['documents']['applicant_photo']),'origination page hydrates full form and authorized document');
+    $a=checkPages('/api/branch-operations/applications','applications',$admin,63);
+    check($a['counts']['New']===62&&$a['counts']['Approved']===31,'branch transfer and read-state counts');
+    $a=getRoute('/api/branch-operations/applications',['search'=>'P8 borrower 63','limit'=>10],$admin);
+    check($a['total']===1&&$a['applications'][0]['is_new']===true&&isset($a['applications'][0]['documents']['applicant_photo']),'branch page hydrates full authorized application');
+    $a=getRoute('/api/branch-operations/applications',['status'=>'New','limit'=>10,'offset'=>60],$admin);
+    check($a['total']===62&&count($a['applications'])===2,'branch unread filter before pagination');
+    $a=getRoute('/api/branch-operations/applications',['search'=>'P8-OTHER','limit'=>10],$admin);
+    check($a['total']===0,'branch application isolation');
+    getRoute('/api/branch-operations/applications',['limit'=>10],$candidate,403);check(true,'candidate cannot access branch applications');
+    getRoute('/api/loans/applications',['limit'=>10],$candidate,403);check(true,'candidate cannot access origination applications');
+    $dashboard=getRoute('/api/branch-operations/dashboard',[],$admin);
+    check($dashboard['stats']['active_opportunities']===62&&$dashboard['stats']['converted_leads']===65,'branch dashboard aggregate parity');
+    check(count($dashboard['recentLeads'])===10&&count($dashboard['recentApplications'])===10&&count($dashboard['dailyData'])===7&&count($dashboard['monthlyData'])===6,'branch dashboard bounded recent records and chart ranges');
+    $dashboard=getRoute('/api/branch-operations/dashboard',['pipeline'=>'sales'],$admin);
+    check($dashboard['stats']['converted_leads']===32&&$dashboard['recentApplications']===[],'sales-only branch dashboard scope');
+    $dashboard=getRoute('/api/leads/dashboard',[],$admin);
+    check($dashboard['stats']['converted_leads']===33&&count($dashboard['dailyData'])===7,'loan dashboard counts and daily range');
+    $dashboard=getRoute('/api/sales/dashboard',[],$admin);
+    check($dashboard['stats']['converted_leads']===32&&count($dashboard['monthlyData'])===6,'sales dashboard counts and monthly range');
     $catalogue=[];
     for($i=1;$i<=63;$i++)$catalogue[]=['id'=>(string)$i,'status'=>$i%2?'Created':'Under Review','applicant_name'=>'Prospect '.$i,'loan_type'=>'Personal Loan','created_at'=>sprintf('2026-01-%02d',1+$i%28),'is_new'=>$i%3===0,'received_at'=>sprintf('2026-02-%02d',1+$i%28)];
     $p=\App\Utils\LoanApplicationPage::select($catalogue,['limit'=>25,'offset'=>50]);
