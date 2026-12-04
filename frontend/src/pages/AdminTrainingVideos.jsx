@@ -26,11 +26,14 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import PrivateTrainingVideo from '../components/PrivateTrainingVideo';
 import PageLoader from '../components/PageLoader';
+import ListPagination from '../components/ui/ListPagination';
 import { compressVideo, formatBytes } from '../utils/videoCompressor';
 import { StatCard, Button, Avatar } from '../components/ui';
 
 const AdminTrainingVideos = () => {
   const queryClient = useQueryClient();
+  const [page,setPage] = useState(1);
+  const limit = 25;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -55,17 +58,19 @@ const AdminTrainingVideos = () => {
 
   // Debounce search
   useEffect(() => {
+    if (searchQuery === debouncedSearchQuery) return;
     const timer = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
+      setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, debouncedSearchQuery]);
 
-  const { data: videos = [], isLoading: videosLoading } = useQuery({
-    queryKey: ['admin', 'trainingVideos'],
+  const { data, isLoading: videosLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: ['admin', 'trainingVideos', debouncedSearchQuery, filterTab, page],
     queryFn: async () => {
-      const res = await api.get('/admin/training/videos');
-      return res.data?.videos || res.data?.data || (Array.isArray(res.data) ? res.data : []);
+      const res = await api.get('/admin/training/videos',{params:{limit,offset:(page-1)*limit,search:debouncedSearchQuery,assignment:filterTab}});
+      return res.data;
     }
   });
 
@@ -78,32 +83,13 @@ const AdminTrainingVideos = () => {
     staleTime: 5 * 60 * 1000
   });
 
-  const stats = useMemo(() => {
-    const total = videos.length;
-    const assignedCourses = videos.filter(v => v.assigned_employee_ids && v.assigned_employee_ids.length > 0).length;
-    const allEnrolledSet = new Set();
-    videos.forEach(v => {
-      if (Array.isArray(v.assigned_employee_ids)) {
-        v.assigned_employee_ids.forEach(id => allEnrolledSet.add(id));
-      }
-    });
-    const enrolledStaff = allEnrolledSet.size;
-    return { total, assignedCourses, enrolledStaff };
-  }, [videos]);
-
-  const filteredVideos = useMemo(() => {
-    return videos.filter(v => {
-      const matchSearch = debouncedSearchQuery === '' ||
-        (v.title && v.title.toLowerCase().includes(debouncedSearchQuery.toLowerCase()));
-
-      let matchTab = true;
-      const hasAssignments = v.assigned_employee_ids && v.assigned_employee_ids.length > 0;
-      if (filterTab === 'Assigned') matchTab = hasAssignments;
-      else if (filterTab === 'Open') matchTab = !hasAssignments;
-
-      return matchSearch && matchTab;
-    });
-  }, [videos, debouncedSearchQuery, filterTab]);
+  const videos = data?.videos || [];
+  const filteredVideos = videos;
+  const total = Number(data?.total)||0;
+  const stats = data?.stats || {total:0,assignedCourses:0,enrolledStaff:0};
+  useEffect(()=>{
+    if(data && !isFetching && page>Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
+  },[data,isFetching,page,total]);
 
   const addVideoMutation = useMutation({
     mutationFn: async (videoData) => {
@@ -224,7 +210,7 @@ const AdminTrainingVideos = () => {
 
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold px-3 py-1.5 rounded-[9px] bg-[var(--brand-tint)] text-[var(--brand-deep)]">
-            {videos.length} Videos
+            {stats.total} Videos
           </span>
           <Button
             variant="primary"
@@ -283,7 +269,7 @@ const AdminTrainingVideos = () => {
             <button
               key={tab}
               type="button"
-              onClick={() => setFilterTab(tab)}
+              onClick={() => { setFilterTab(tab); setPage(1); }}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${
                 filterTab === tab
                   ? 'bg-[var(--ink)] text-white shadow-xs'
@@ -394,6 +380,8 @@ const AdminTrainingVideos = () => {
           })}
         </div>
       )}
+
+      <ListPagination page={page} total={total} limit={limit} setPage={setPage} loading={isFetching} error={isError} retry={refetch} />
 
       {/* Upload Video Slideover Right Drawer */}
       {isModalOpen && createPortal(

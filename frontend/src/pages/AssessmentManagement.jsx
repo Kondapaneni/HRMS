@@ -24,6 +24,7 @@ import {
   X
 } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
+import ListPagination from '../components/ui/ListPagination';
 import StatCard from '../components/ui/StatCard';
 import StatusBadge from '../components/ui/StatusBadge';
 import Button from '../components/ui/Button';
@@ -43,6 +44,8 @@ const DEPARTMENTS = [
 const AssessmentManagement = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const limit = 25;
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -50,44 +53,36 @@ const AssessmentManagement = () => {
 
   // Debounce search query (300ms)
   useEffect(() => {
+    if (searchQuery === debouncedSearchQuery) return;
     const timer = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
+      setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, debouncedSearchQuery]);
 
   // Fetch all assessments
-  const { data: assessments = [], isLoading, isFetching } = useQuery({
-    queryKey: ['adminAssessments', selectedDeptFilter, debouncedSearchQuery],
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: ['adminAssessments', selectedDeptFilter, debouncedSearchQuery, page],
     queryFn: async () => {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({limit: String(limit), offset: String((page-1)*limit)});
       if (selectedDeptFilter !== 'All') params.append('department', selectedDeptFilter);
       if (debouncedSearchQuery) params.append('search', debouncedSearchQuery);
       
       const url = `/admin/assessments?${params.toString()}`;
       const res = await api.get(url);
-      return res.data?.data || res.data || [];
+      return res.data;
     },
-    placeholderData: (previousData) => previousData,
   });
 
   // Calculate statistics
-  const stats = useMemo(() => {
-    const total = assessments.length;
-    const active = assessments.filter(a => a.status === 'Active' || !a.status).length;
-    const depts = new Set(assessments.map(a => a.department || 'General')).size;
-    
-    let totalQuestions = 0;
-    let sumPass = 0;
-    assessments.forEach(a => {
-      const qs = Array.isArray(a.selected_questions) ? a.selected_questions.length : 0;
-      totalQuestions += qs;
-      sumPass += (parseInt(a.passing_percentage) || 70);
-    });
-    
-    const avgPass = total > 0 ? Math.round(sumPass / total) : 70;
-    return { total, active, depts, totalQuestions, avgPass };
-  }, [assessments]);
+  const assessments = data?.data || [];
+  const total = Number(data?.total) || 0;
+  const stats = data?.stats || {total:0,active:0,depts:0,totalQuestions:0,avgPass:70};
+  useEffect(() => {
+    if (data && !isFetching && page > Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
+  }, [data,isFetching,page,total]);
+
 
   // Delete mutation
   const deleteMutation = useMutation({
@@ -119,7 +114,7 @@ const AssessmentManagement = () => {
           <h1 className="text-[24px] font-medium text-[var(--text)] tracking-[-0.01em] flex items-center gap-2">
             Assessment management
             <span className="text-[12px] font-medium text-[var(--brand-deep)] bg-[var(--brand-tint)] px-2.5 py-0.5 rounded-[9px]">
-              {assessments.length} Tests
+              {total} Tests
             </span>
           </h1>
           <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -181,7 +176,7 @@ const AssessmentManagement = () => {
           {/* Department Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
             <button
-              onClick={() => setSelectedDeptFilter('All')}
+              onClick={() => { setSelectedDeptFilter('All'); setPage(1); }}
               className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors shrink-0 cursor-pointer ${
                 selectedDeptFilter === 'All'
                   ? 'bg-[var(--ink)] text-white'
@@ -193,7 +188,7 @@ const AssessmentManagement = () => {
             {DEPARTMENTS.map((dept) => (
               <button
                 key={dept}
-                onClick={() => setSelectedDeptFilter(dept)}
+                onClick={() => { setSelectedDeptFilter(dept); setPage(1); }}
                 className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors shrink-0 cursor-pointer ${
                   selectedDeptFilter === dept
                     ? 'bg-[var(--ink)] text-white'
@@ -339,6 +334,8 @@ const AssessmentManagement = () => {
           </div>
         )}
       </div>
+
+      <ListPagination page={page} total={total} limit={limit} setPage={setPage} loading={isFetching} error={isError} retry={refetch} />
 
       {/* Slideover Right Drawer for View Rules & Linked Questions */}
       {selectedAssessmentForRules && createPortal(
