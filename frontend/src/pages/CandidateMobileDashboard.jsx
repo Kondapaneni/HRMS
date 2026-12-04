@@ -18,7 +18,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
-const CandidateMobileDashboard = ({ profileData, completionStats, applications, jobs, isLoading }) => {
+const CandidateMobileDashboard = ({ profileData, completionStats, applications, jobs, stats, isLoading }) => {
   const { profile } = useAuth();
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -27,9 +27,9 @@ const CandidateMobileDashboard = ({ profileData, completionStats, applications, 
     return () => clearInterval(timer);
   }, []);
 
-  const totalApps = applications?.length || 0;
-  const shortlisted = (applications || []).filter((a) => ['Shortlisted', 'Interviewing'].includes(a.status)).length;
-  const totalOpenings = jobs?.length || 0;
+  const totalApps = stats?.totalApps||0;
+  const shortlisted = stats?.shortlisted||0;
+  const totalOpenings = stats?.totalOpenings||0;
   const recentApps = (applications || []).slice(0, 4);
   const latestOpenings = (jobs || []).slice(0, 4);
 

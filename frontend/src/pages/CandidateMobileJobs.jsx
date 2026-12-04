@@ -13,19 +13,13 @@ import toast from 'react-hot-toast';
 import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 
 const CandidateMobileJobs = ({ 
-  jobs, appliedJobs, departments, jobTypes, 
+  jobs, total, appliedJobs, departments, jobTypes, 
   searchTerm, setSearchTerm, filterDept, setFilterDept, 
   filterType, setFilterType, isProfileComplete, setSelectedJob
 }) => {
   const [expandedJobId, setExpandedJobId] = useState(null);
 
-  const filteredJobs = jobs.filter(job => {
-    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-      (job.description && job.description.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesDept = filterDept === '' || job.department === filterDept;
-    const matchesType = filterType === '' || (job.type && job.type.toLowerCase().replace(' ', '-') === filterType);
-    return matchesSearch && matchesDept && matchesType;
-  });
+  const filteredJobs=jobs;
 
   const toggleExpand = (id) => {
     setExpandedJobId(prev => prev === id ? null : id);
@@ -53,7 +47,7 @@ const CandidateMobileJobs = ({
               Open Jobs
             </h2>
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full text-[var(--brand-deep)] bg-[var(--brand-tint)] border border-[var(--brand)]/20 shrink-0">
-              {jobs.length} {jobs.length === 1 ? 'role' : 'roles'}
+              {total} {total === 1 ? 'role' : 'roles'}
             </span>
           </div>
           <p className="text-xs sm:text-sm font-medium text-[var(--muted)] mt-1">
@@ -99,7 +93,7 @@ const CandidateMobileJobs = ({
         {/* Active Filters / Result Summary */}
         <div className="flex items-center justify-between text-[11px] pt-0.5">
           <span className="font-medium text-[var(--muted)]">
-            {filteredJobs.length} {filteredJobs.length === 1 ? 'position found' : 'positions found'}
+            {total} {total === 1 ? 'position found' : 'positions found'}
           </span>
           {hasActiveFilters && (
             <button

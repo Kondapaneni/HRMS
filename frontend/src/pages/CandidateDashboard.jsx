@@ -83,14 +83,17 @@ const CandidateDashboard = () => {
 
       const [profileRes, appsRes, jobsRes] = await Promise.all([
         api.get('/candidate/profile').catch(() => ({ data: { profile: null } })),
-        api.get('/candidate/applications').catch(() => ({ data: { applications: [] } })),
-        api.get('/candidate/jobs').catch(() => ({ data: { jobs: [] } }))
+        api.get('/candidate/applications',{params:{limit:4}}).catch(() => ({ data: { applications: [],total:0,stats:{shortlisted:0} } })),
+        api.get('/candidate/jobs',{params:{limit:4}}).catch(() => ({ data: { jobs: [],total:0 } }))
       ]);
 
       return {
         profileData: profileRes.data.profile || null,
         appsData: appsRes.data.applications || [],
-        jobsData: jobsRes.data.jobs || []
+        jobsData: jobsRes.data.jobs || [],
+        totalApps:Number(appsRes.data.total)||0,
+        shortlisted:Number(appsRes.data.stats?.shortlisted)||0,
+        totalOpenings:Number(jobsRes.data.total)||0
       };
     },
     enabled: !!profile?.id,
@@ -117,9 +120,9 @@ const CandidateDashboard = () => {
   const completionStats = { percentage, isComplete };
 
   // Calculate app stats
-  const totalApps = applications.length;
-  const shortlisted = applications.filter(a => ['Shortlisted', 'Interviewing'].includes(a.status)).length;
-  const totalOpenings = allJobs.length;
+  const totalApps = dashboardData?.totalApps||0;
+  const shortlisted = dashboardData?.shortlisted||0;
+  const totalOpenings = dashboardData?.totalOpenings||0;
   const recentApps = applications.slice(0, 4);
 
   const candidateDisplayName = profile?.firstName
@@ -156,6 +159,7 @@ const CandidateDashboard = () => {
           completionStats={completionStats}
           applications={applications}
           jobs={allJobs}
+          stats={{totalApps,shortlisted,totalOpenings}}
           isLoading={isLoading}
         />
       </div>

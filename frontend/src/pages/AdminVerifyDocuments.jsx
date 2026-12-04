@@ -222,6 +222,7 @@ const AdminVerifyDocuments = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin_documents', application?.candidate_id] });
       queryClient.invalidateQueries({ queryKey: ['admin_pending_docs'] });
+      queryClient.invalidateQueries({ queryKey: ['admin','applications'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'all_candidate_documents'] });
       queryClient.invalidateQueries({ queryKey: ['application', id] });
       toast.success('Document status updated');

@@ -13,7 +13,7 @@ import {
 import { Link } from 'react-router-dom';
 
 const CandidateMobileApplications = ({ 
-  applications, getStatusBadge, setIsTimelineModalOpen, setTimelineApp 
+  applications, total, getStatusBadge, setIsTimelineModalOpen, setTimelineApp 
 }) => {
   const getBadgeStyle = (status) => {
     switch (status) {
@@ -46,7 +46,7 @@ const CandidateMobileApplications = ({
               Applications
             </h2>
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full text-[var(--brand-deep)] bg-[var(--brand-tint)] border border-[var(--brand)]/20 shrink-0">
-              {applications.length} {applications.length === 1 ? 'submission' : 'submissions'}
+              {total} {total === 1 ? 'submission' : 'submissions'}
             </span>
           </div>
           <p className="text-xs sm:text-sm font-medium text-[var(--muted)] mt-1">
