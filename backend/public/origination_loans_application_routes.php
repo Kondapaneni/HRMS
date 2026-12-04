@@ -361,7 +361,7 @@ $app->post('/api/loans/applications/{id}/documents', function(Request $request,R
         return LoanFiles::jsonResponse($response,200,['success'=>true,'documents'=>$docs]);
     } catch(\InvalidArgumentException $e){
         if($conn&&$conn->inTransaction())$conn->rollBack();
-        return LoanFiles::jsonResponse($response,400,['error'=>$e->getMessage()]);
+        return LoanFiles::jsonResponse($response,400,['error'=>\App\Utils\SafeError::message($e)]);
     } catch(\Throwable $e){
         if($conn&&$conn->inTransaction())$conn->rollBack();
         error_log('Loan photo upload failed');
@@ -424,7 +424,7 @@ $app->post('/api/loans/applications/{id}/transfer',function(Request $request,Res
         $conn->commit();
         return LoanFiles::jsonResponse($response,200,['success'=>true,'status'=>'Under Review','timelineEvent'=>$event]);
     }catch(\InvalidArgumentException $e){
-        if($conn&&$conn->inTransaction())$conn->rollBack();return LoanFiles::jsonResponse($response,400,['error'=>$e->getMessage()]);
+        if($conn&&$conn->inTransaction())$conn->rollBack();return LoanFiles::jsonResponse($response,400,['error'=>\App\Utils\SafeError::message($e)]);
     }catch(\Throwable $e){
         if($conn&&$conn->inTransaction())$conn->rollBack();error_log('Signed loan transfer failed');return LoanFiles::jsonResponse($response,503,['error'=>'Unable to transfer application']);
     }

@@ -6,127 +6,7 @@ use App\Middleware\AuthMiddleware;
 use App\Config\Database;
 use App\Utils\LoanFiles;
 use App\Services\LoanDocuments;
-
-/**
- * OPTIMIZATION: batched audit-log fetch. The branch applications list
- * previously ran one SELECT against loan_application_audit_logs per row
- * inside a try/catch. Batched into a single query matching on either
- * application_id or loan_application_id across the whole result set, then
- * resolved per row (same ORDER BY created_at ASC as before).
- */
-if (!function_exists('getBranchLoanAuditLogsBatch')) {
-    function getBranchLoanAuditLogsBatch($conn, array $rows) {
-        $appIds = [];
-        $rowIds = [];
-        foreach ($rows as $r) {
-            $appIds[(string)($r['application_id'] ?: $r['id'])] = true;
-            $rowIds[(string)$r['id']] = true;
-        }
-        $appIds = array_keys($appIds);
-        $rowIds = array_keys($rowIds);
-        if (empty($appIds) && empty($rowIds)) return [];
-
-        $conds = [];
-        $params = [];
-        if (!empty($appIds)) {
-            $conds[] = 'application_id IN (' . implode(',', array_fill(0, count($appIds), '?')) . ')';
-            $params = array_merge($params, $appIds);
-        }
-        if (!empty($rowIds)) {
-            $conds[] = 'loan_application_id IN (' . implode(',', array_fill(0, count($rowIds), '?')) . ')';
-            $params = array_merge($params, $rowIds);
-        }
-
-        $stmt = $conn->prepare('
-            SELECT id, application_id, loan_application_id, editor_name, editor_user_id, changes, changes_count, created_at
-            FROM public.loan_application_audit_logs
-            WHERE ' . implode(' OR ', $conds) . '
-            ORDER BY created_at ASC
-        ');
-        $stmt->execute($params);
-        $allLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        $logsByKey = [];
-        foreach ($allLogs as $log) {
-            if (!empty($log['application_id'])) $logsByKey['app:' . $log['application_id']][] = $log;
-            if (!empty($log['loan_application_id'])) $logsByKey['row:' . $log['loan_application_id']][] = $log;
-        }
-        return $logsByKey;
-    }
-}
-
-if (!function_exists('resolveBranchLoanAuditLogsForRow')) {
-    function resolveBranchLoanAuditLogsForRow(array $logsByKey, $appId, $rowId) {
-        $matchKey1 = 'app:' . ($appId ?: (string)$rowId);
-        $matchKey2 = 'row:' . $rowId;
-
-        $seen = [];
-        $logs = [];
-        foreach (array_merge($logsByKey[$matchKey1] ?? [], $logsByKey[$matchKey2] ?? []) as $log) {
-            if (isset($seen[$log['id']])) continue;
-            $seen[$log['id']] = true;
-            $logs[] = $log;
-        }
-        usort($logs, fn($a, $b) => strtotime($a['created_at']) <=> strtotime($b['created_at']));
-
-        foreach ($logs as &$al) {
-            if (is_string($al['changes'])) {
-                $al['changes'] = json_decode($al['changes'], true) ?: [];
-            }
-        }
-        unset($al);
-
-        return $logs;
-    }
-}
-
-if (!function_exists('getBranchOperationsTransferTimestamp')) {
-    function getBranchOperationsTransferTimestamp($timeline) {
-        if (!is_array($timeline)) return null;
-
-        $latestTransfer = null;
-        foreach ($timeline as $event) {
-            $stage = trim((string)($event['stage'] ?? ($event['title'] ?? '')));
-            if (stripos($stage, 'branch operations') !== false) {
-                $latestTransfer = $event;
-            }
-        }
-
-        $timestamp = $latestTransfer['timestamp'] ?? ($latestTransfer['created_at'] ?? null);
-        if (!is_string($timestamp) || trim($timestamp) === '') return null;
-
-        try {
-            return (new DateTimeImmutable($timestamp))->format('Y-m-d H:i:s.uP');
-        } catch (\Exception $e) {
-            return null;
-        }
-    }
-}
-
-if (!function_exists('getBranchOperationsTimestampKey')) {
-    function getBranchOperationsTimestampKey($timestamp) {
-        if (!is_string($timestamp) || trim($timestamp) === '') return null;
-
-        try {
-            return (new DateTimeImmutable($timestamp))->format('U.u');
-        } catch (\Exception $e) {
-            return null;
-        }
-    }
-}
-
-if (!function_exists('isBranchOperationsTransferUnseen')) {
-    function isBranchOperationsTransferUnseen($receivedAt, $lastSeenAt) {
-        if (getBranchOperationsTimestampKey($receivedAt) === null) return false;
-        if (getBranchOperationsTimestampKey($lastSeenAt) === null) return true;
-
-        try {
-            return new DateTimeImmutable($lastSeenAt) < new DateTimeImmutable($receivedAt);
-        } catch (\Exception $e) {
-            return true;
-        }
-    }
-}
+use App\Services\BranchApplicationHistory;
 
 /**
  * Branch Operations Loan Applications Routes
@@ -192,8 +72,8 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             $catalogue=[];
             while($row=$meta->fetch(PDO::FETCH_ASSOC)){
                 if(!LoanFiles::hasTransferred($row))continue;
-                $row['received_at']=getBranchOperationsTransferTimestamp(LoanFiles::json($row['form_data'])['timeline']??[]);
-                $row['is_new']=isBranchOperationsTransferUnseen($row['received_at'],$row['last_seen_at']);
+                $row['received_at']=BranchApplicationHistory::transferTimestamp(LoanFiles::json($row['form_data'])['timeline']??[]);
+                $row['is_new']=BranchApplicationHistory::isUnseen($row['received_at'],$row['last_seen_at']);
                 unset($row['form_data'],$row['signatures'],$row['last_seen_at']);
                 $catalogue[]=$row;
             }
@@ -250,7 +130,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
         // this branch's result set up front (2 queries total) instead of doing
         // it inside the per-row loop below (was up to 2 queries per row).
         $docsByAppId = LoanDocuments::batch($conn, $rows);
-        $auditLogsByKey = getBranchLoanAuditLogsBatch($conn, $rows);
+        $auditLogsByKey = BranchApplicationHistory::batchAuditLogs($conn, $rows);
 
         $applications = [];
         foreach ($rows as $row) {
@@ -260,9 +140,9 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             $signatures=$presented['signatures'];
             $timeline=$formData['timeline']??[];
 
-            $receivedAt = getBranchOperationsTransferTimestamp($timeline);
+            $receivedAt = BranchApplicationHistory::transferTimestamp($timeline);
             $lastSeenTransferKey = $seenTransferByApplication[(string)$row['id']] ?? null;
-            $isNew = isBranchOperationsTransferUnseen($receivedAt, $lastSeenTransferKey);
+            $isNew = BranchApplicationHistory::isUnseen($receivedAt, $lastSeenTransferKey);
 
             // Resolve documents from the batch fetched above
             $docs = LoanDocuments::resolve($docsByAppId, (string) $row['id']);
@@ -272,7 +152,7 @@ $app->get('/api/branch-operations/applications', function (Request $request, Res
             $phoneNumber = $formData['phone_number'] ?? $formData['phone'] ?? 'N/A';
 
             // Resolve audit logs from the batch fetched above
-            $auditLogs = resolveBranchLoanAuditLogsForRow($auditLogsByKey, $row['application_id'], $row['id']);
+            $auditLogs = BranchApplicationHistory::resolveAuditLogs($auditLogsByKey, $row['application_id'], $row['id']);
 
             // Strip any legacy edit_logs from form_data
             unset($formData['edit_logs']);
@@ -378,10 +258,10 @@ $app->post('/api/branch-operations/applications/{id}/seen', function (Request $r
             ? json_decode($application['form_data'], true)
             : ($application['form_data'] ?: []);
         if (!is_array($formData)) $formData = [];
-        $latestTransferAt = getBranchOperationsTransferTimestamp($formData['timeline'] ?? []);
-        $latestTransferKey = getBranchOperationsTimestampKey($latestTransferAt);
+        $latestTransferAt = BranchApplicationHistory::transferTimestamp($formData['timeline'] ?? []);
+        $latestTransferKey = BranchApplicationHistory::timestampKey($latestTransferAt);
         $body = $request->getParsedBody();
-        $requestedTransferKey = getBranchOperationsTimestampKey(
+        $requestedTransferKey = BranchApplicationHistory::timestampKey(
             is_array($body) ? ($body['received_at'] ?? null) : null
         );
 

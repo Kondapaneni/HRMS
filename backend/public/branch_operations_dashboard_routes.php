@@ -4,6 +4,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Services\LoanDocuments;
 
 /**
  * Branch Operations Dashboard Routes
@@ -230,34 +231,17 @@ $app->get('/api/branch-operations/dashboard', function (Request $request, Respon
             $recentApps = $recentAppsStmt->fetchAll(PDO::FETCH_ASSOC);
         }
 
-        // OPTIMIZATION: the original code called getBranchLoanDocumentsFromTable()
-        // once per application inside this loop (10 extra queries for 10 recent
-        // apps). Batched into a single query when the batch helper is available
-        // (defined alongside getBranchLoanDocumentsFromTable in the branch
-        // applications routes file), falling back to the original per-row calls
-        // if it isn't loaded, exactly as the original defensive
-        // function_exists() check did.
-        $docsByAppId = function_exists('getBranchLoanDocumentsBatch')
-            ? getBranchLoanDocumentsBatch($conn, $recentApps)
-            : null;
-
+        // Use the shared service regardless of route registration order.
+        $docsByAppId = LoanDocuments::batch($conn, $recentApps);
         foreach ($recentApps as &$app) {
             if (isset($app['form_data']) && is_string($app['form_data'])) {
                 $app['form_data'] = json_decode($app['form_data'], true);
             }
-            if ($docsByAppId !== null && function_exists('resolveBranchLoanDocumentsForRow')) {
-                $appDocs = resolveBranchLoanDocumentsForRow($docsByAppId, $app['application_id'] ?? null, $app['id'] ?? null, $app['lead_id'] ?? null);
-                if (is_array($app['form_data'])) {
-                    $app['form_data']['documents'] = $appDocs;
-                }
-                $app['documents'] = $appDocs;
-            } elseif (function_exists('getBranchLoanDocumentsFromTable')) {
-                $appDocs = getBranchLoanDocumentsFromTable($conn, $app['application_id'] ?? null, $app['id'] ?? null, $app['lead_id'] ?? null);
-                if (is_array($app['form_data'])) {
-                    $app['form_data']['documents'] = $appDocs;
-                }
-                $app['documents'] = $appDocs;
+            $appDocs = LoanDocuments::resolve($docsByAppId, (string) $app['id']);
+            if (is_array($app['form_data'])) {
+                $app['form_data']['documents'] = $appDocs;
             }
+            $app['documents'] = $appDocs;
         }
         unset($app);
 
