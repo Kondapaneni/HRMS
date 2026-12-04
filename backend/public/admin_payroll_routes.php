@@ -4,6 +4,8 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Middleware\AuthMiddleware;
 use App\Config\Database;
+use App\Services\PayrollCalculator;
+use App\Utils\SafeError;
 
 // Get all payslips for admin
 /** @var \Slim\App $app */
@@ -135,20 +137,11 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
-    // Default Settings
-    $config = [
-        'basic_percentage' => 40.0,
-        'hra_percentage' => 20.0,
-        'conveyance_allowance' => 1600.00,
-        'pf_percentage' => 0.12,
-        'employee_esi_percentage' => 0.0075,
-        'employer_esi_percentage' => 0.0325,
-        'esi_threshold' => 20000.00
-    ];
-
-    $monthStart = sprintf('%04d-%02d-01', $year, $month);
-    $monthEnd = date('Y-m-t', strtotime($monthStart));
-    $actualPayableDays = (int)date('t', strtotime($monthStart));
+    if (!PayrollCalculator::validPeriod($year, $month)) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid payroll period']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    [$monthStart, $monthEnd, $actualPayableDays] = PayrollCalculator::month($year, $month);
 
     $joinDate = !empty($employee['joinDate']) ? $employee['joinDate'] : null;
 
@@ -157,13 +150,7 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
         return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
     }
 
-    $effectiveStartDate = $monthStart;
-    if ($joinDate && $joinDate > $monthStart && $joinDate <= $monthEnd) {
-        $effectiveStartDate = $joinDate;
-        $totalWorkingDays = (int)((strtotime($monthEnd) - strtotime($joinDate)) / 86400) + 1;
-    } else {
-        $totalWorkingDays = $actualPayableDays;
-    }
+    [$effectiveStartDate, $totalWorkingDays] = PayrollCalculator::employmentPeriod($monthStart, $monthEnd, $joinDate);
 
     // Get Missing Days starting from effectiveStartDate
     $stmtMissing = $conn->prepare('SELECT COUNT(*) FROM attendance WHERE "employeeId" = ? AND status = \'missed\' AND date BETWEEN ? AND ?');
@@ -175,59 +162,9 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     $stmtLeaves->execute([$employeeId, $monthEnd, $effectiveStartDate]);
     $unpaidLeaveDays = (int)$stmtLeaves->fetchColumn();
 
-    $lossOfPayDays = min($unpaidLeaveDays + $missingDays, $totalWorkingDays);
-    $payableDays = max(0, $totalWorkingDays - $lossOfPayDays);
-
-    $adjustedSalary = 0.0;
-    $conveyance = 0.0;
-
-    if ($actualPayableDays > 0) {
-        $adjustedSalary = round($salary * ($payableDays / $actualPayableDays), 2);
-        $conveyance = round($config['conveyance_allowance'] * ($payableDays / $actualPayableDays), 2);
-    }
-
-    $basicSalary = floor($adjustedSalary * ($config['basic_percentage'] / 100) * 100) / 100;
-    $hra = round($adjustedSalary * ($config['hra_percentage'] / 100), 2);
-    $medical = round($adjustedSalary - ($basicSalary + $hra + $conveyance), 2);
-
-    $pfAmount = (int)round($basicSalary * $config['pf_percentage']);
-    $professionalTax = ($salary <= 20000.0) ? 150 : 200;
-
-    $employeeEsi = ($salary <= $config['esi_threshold']) ? (int)round($adjustedSalary * $config['employee_esi_percentage']) : 0;
-    $employerEsi = ($salary <= $config['esi_threshold']) ? (int)ceil($adjustedSalary * $config['employer_esi_percentage']) : 0;
-    $totalEsi = $employeeEsi + $employerEsi;
-
-    $totalDeductions = $pfAmount + $totalEsi + $professionalTax;
-    $netSalary = (int)floor(max(0, $adjustedSalary - $totalDeductions));
-
-    $earnings = [
-        ['label' => 'Basic Salary', 'value' => $basicSalary],
-        ['label' => 'HRA', 'value' => $hra],
-        ['label' => 'Conveyance', 'value' => $conveyance],
-        ['label' => 'Medical Allowance', 'value' => $medical]
-    ];
-
-    $deductions = [
-        ['label' => 'Provident Fund', 'value' => $pfAmount],
-        ['label' => 'Employee ESI', 'value' => $employeeEsi],
-        ['label' => 'Employer ESI', 'value' => $employerEsi],
-        ['label' => 'Professional Tax', 'value' => $professionalTax]
-    ];
-
-    $details = [
-        'employeeNumber' => $employee['employeeId'],
-        'dateJoined' => !empty($employee['joinDate']) ? date('d M Y', strtotime($employee['joinDate'])) : 'N/A',
-        'designation' => $employee['position'] ?? '',
-        'monthlySalary' => $salary,
-        'actualPayableDays' => $actualPayableDays,
-        'totalWorkingDays' => $totalWorkingDays,
-        'lossOfPayDays' => $lossOfPayDays,
-        'daysPayable' => $payableDays,
-        'dateOfBirth' => !empty($employee['dateOfBirth']) ? date('d M Y', strtotime($employee['dateOfBirth'])) : 'N/A',
-        'panNumber' => !empty($employee['panNumber']) ? $employee['panNumber'] : 'N/A',
-        'location' => !empty($employee['branch_name']) ? $employee['branch_name'] : 'N/A',
-        'paymentMode' => 'Bank Transfer'
-    ];
+    [$earnings, $deductions, $details, $netSalary] = PayrollCalculator::calculate(
+        $employee, $actualPayableDays, $totalWorkingDays, $unpaidLeaveDays, $missingDays
+    );
 
     // Insert into DB
     $stmtInsert = $conn->prepare('
@@ -309,20 +246,11 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $successCount = 0;
     $errors = [];
 
-    // Default Settings
-    $config = [
-        'basic_percentage' => 40.0,
-        'hra_percentage' => 20.0,
-        'conveyance_allowance' => 1600.00,
-        'pf_percentage' => 0.12,
-        'employee_esi_percentage' => 0.0075,
-        'employer_esi_percentage' => 0.0325,
-        'esi_threshold' => 20000.00
-    ];
-
-    $monthStart = sprintf('%04d-%02d-01', $year, $month);
-    $monthEnd = date('Y-m-t', strtotime($monthStart));
-    $actualPayableDays = (int)date('t', strtotime($monthStart));
+    if (!PayrollCalculator::validPeriod($year, $month)) {
+        $response->getBody()->write(json_encode(['error' => 'Invalid payroll period']));
+        return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+    }
+    [$monthStart, $monthEnd, $actualPayableDays] = PayrollCalculator::month($year, $month);
 
     $placeholders = implode(',', array_fill(0, count($employeeIds), '?'));
     
@@ -387,13 +315,7 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
                 continue; // Skip employees who joined after this month
             }
 
-            $effectiveStartDate = $monthStart;
-            if ($joinDate && $joinDate > $monthStart && $joinDate <= $monthEnd) {
-                $effectiveStartDate = $joinDate;
-                $totalWorkingDays = (int)((strtotime($monthEnd) - strtotime($joinDate)) / 86400) + 1;
-            } else {
-                $totalWorkingDays = $actualPayableDays;
-            }
+            [$effectiveStartDate, $totalWorkingDays] = PayrollCalculator::employmentPeriod($monthStart, $monthEnd, $joinDate);
 
             // Missing Days (from pre-fetched batch)
             $missingDays = 0;
@@ -415,59 +337,9 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
                 }
             }
 
-            $lossOfPayDays = min($unpaidLeaveDays + $missingDays, $totalWorkingDays);
-            $payableDays = max(0, $totalWorkingDays - $lossOfPayDays);
-
-            $adjustedSalary = 0.0;
-            $conveyance = 0.0;
-
-            if ($actualPayableDays > 0) {
-                $adjustedSalary = round($salary * ($payableDays / $actualPayableDays), 2);
-                $conveyance = round($config['conveyance_allowance'] * ($payableDays / $actualPayableDays), 2);
-            }
-
-            $basicSalary = floor($adjustedSalary * ($config['basic_percentage'] / 100) * 100) / 100;
-            $hra = round($adjustedSalary * ($config['hra_percentage'] / 100), 2);
-            $medical = round($adjustedSalary - ($basicSalary + $hra + $conveyance), 2);
-
-            $pfAmount = (int)round($basicSalary * $config['pf_percentage']);
-            $professionalTax = ($salary <= 20000.0) ? 150 : 200;
-
-            $employeeEsi = ($salary <= $config['esi_threshold']) ? (int)round($adjustedSalary * $config['employee_esi_percentage']) : 0;
-            $employerEsi = ($salary <= $config['esi_threshold']) ? (int)ceil($adjustedSalary * $config['employer_esi_percentage']) : 0;
-            $totalEsi = $employeeEsi + $employerEsi;
-
-            $totalDeductions = $pfAmount + $totalEsi + $professionalTax;
-            $netSalary = (int)floor(max(0, $adjustedSalary - $totalDeductions));
-
-            $earnings = [
-                ['label' => 'Basic Salary', 'value' => $basicSalary],
-                ['label' => 'HRA', 'value' => $hra],
-                ['label' => 'Conveyance', 'value' => $conveyance],
-                ['label' => 'Medical Allowance', 'value' => $medical]
-            ];
-
-            $deductions = [
-                ['label' => 'Provident Fund', 'value' => $pfAmount],
-                ['label' => 'Employee ESI', 'value' => $employeeEsi],
-                ['label' => 'Employer ESI', 'value' => $employerEsi],
-                ['label' => 'Professional Tax', 'value' => $professionalTax]
-            ];
-
-            $details = [
-                'employeeNumber' => $employee['employeeId'],
-                'dateJoined' => !empty($employee['joinDate']) ? date('d M Y', strtotime($employee['joinDate'])) : 'N/A',
-                'designation' => $employee['position'] ?? '',
-                'monthlySalary' => $salary,
-                'actualPayableDays' => $actualPayableDays,
-                'totalWorkingDays' => $totalWorkingDays,
-                'lossOfPayDays' => $lossOfPayDays,
-                'daysPayable' => $payableDays,
-                'dateOfBirth' => !empty($employee['dateOfBirth']) ? date('d M Y', strtotime($employee['dateOfBirth'])) : 'N/A',
-                'panNumber' => !empty($employee['panNumber']) ? $employee['panNumber'] : 'N/A',
-                'location' => !empty($employee['branch_name']) ? $employee['branch_name'] : 'N/A',
-                'paymentMode' => 'Bank Transfer'
-            ];
+            [$earnings, $deductions, $details, $netSalary] = PayrollCalculator::calculate(
+                $employee, $actualPayableDays, $totalWorkingDays, $unpaidLeaveDays, $missingDays
+            );
 
             // Execute Insert using pre-prepared statement
             $stmtInsert->execute([
@@ -483,7 +355,7 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
             $successCount++;
 
         } catch (Exception $e) {
-            $errors[] = "Error processing {$employeeId}: " . $e->getMessage();
+            $errors[] = "Error processing {$employeeId}: " . SafeError::message($e);
         }
     }
 
