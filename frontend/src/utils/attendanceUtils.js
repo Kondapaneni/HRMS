@@ -1,3 +1,4 @@
+import { businessDateKey, calendarDateKey } from './calendarDates.js';
 /**
  * Toast identifier and message displayed when an employee attempts an attendance
  * punch on a day covered by an approved leave.
@@ -19,12 +20,8 @@ const LEAVE_ATTENDANCE_STATUSES = new Set([
  */
 export const findTodayAttendanceRecord = (records = [], today = new Date()) => {
   if (!Array.isArray(records)) return undefined;
-  const todayStr = today.toLocaleDateString('en-CA');
-  const todayDateString = today.toDateString();
-  return (
-    records.find((r) => r?.date?.split('T')[0] === todayStr) ||
-    records.find((r) => r?.date && new Date(r.date).toDateString() === todayDateString)
-  );
+  const todayStr = businessDateKey(today);
+  return todayStr ? records.find(r => calendarDateKey(r?.date) === todayStr) : undefined;
 };
 
 /**
@@ -34,14 +31,14 @@ export const findTodayAttendanceRecord = (records = [], today = new Date()) => {
 export const isEmployeeOnLeaveToday = (
   leavesHistory = [],
   todayRecord = null,
-  todayStr = new Date().toLocaleDateString('en-CA')
+  todayStr = businessDateKey()
 ) => {
   const hasApprovedLeave =
     Array.isArray(leavesHistory) &&
     leavesHistory.some((leave) => {
       if (leave?.status?.toLowerCase() !== 'approved') return false;
-      const start = String(leave.startDate || '').split('T')[0];
-      const end = String(leave.endDate || '').split('T')[0];
+      const start = calendarDateKey(leave.startDate);
+      const end = calendarDateKey(leave.endDate);
       return Boolean(start && end && todayStr >= start && todayStr <= end);
     });
 

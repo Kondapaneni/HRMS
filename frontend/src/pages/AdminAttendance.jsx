@@ -1,4 +1,4 @@
-import { formatBusinessDate, formatBusinessTime } from '../utils/calendarDates.js';
+import { formatBusinessTime, businessDateKey, shiftCalendarDay, formatCalendarDate } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { ChevronLeft, ChevronRight, Calendar, MapPin, Loader2, Clock, CalendarCheck } from 'lucide-react';
@@ -23,7 +23,7 @@ const AdminAttendance = () => {
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(businessDateKey);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -51,15 +51,11 @@ const AdminAttendance = () => {
   const totalPages = attendanceResponse?.pagination?.totalPages || 1;
 
   const handlePrevDay = () => {
-    const d = new Date(date);
-    d.setDate(d.getDate() - 1);
-    setDate(d.toISOString().split('T')[0]);
+    setDate(shiftCalendarDay(date, -1));
   };
 
   const handleNextDay = () => {
-    const d = new Date(date);
-    d.setDate(d.getDate() + 1);
-    setDate(d.toISOString().split('T')[0]);
+    setDate(shiftCalendarDay(date, 1));
   };
 
   const getComputedStatus = (rec) => {
@@ -117,7 +113,7 @@ const AdminAttendance = () => {
     return <PageLoader message="Loading attendance records..." />;
   }
 
-  const formattedDate = formatBusinessDate(new Date(date), 'en-US', {
+  const formattedDate = formatCalendarDate(date, 'en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -254,7 +250,7 @@ const AdminAttendance = () => {
                         {row.employeeCode}
                       </td>
                       <td className="px-4 py-3 align-middle text-xs text-[var(--muted)]">
-                        {formatBusinessDate(new Date(row.date), 'en-GB')}
+                        {formatCalendarDate(row.date, 'en-GB')}
                       </td>
                       <td className="px-4 py-3 align-middle text-xs text-[var(--text)] font-medium">
                         {formatTime(row.checkIn)}

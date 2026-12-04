@@ -1,3 +1,4 @@
+import { formatWallClockTime } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { createPortal } from 'react-dom';
@@ -285,13 +286,13 @@ const AdminAttendanceConfig = () => {
                         </span>
                       </td>
                       <td className="px-3 py-2.5 text-xs text-[var(--text)] font-medium">
-                        {new Date(`2000-01-01T${shift.startTime}`).toLocaleTimeString('en-US', {
+                        {formatWallClockTime(shift.startTime,'en-US', {
                           hour: '2-digit',
                           minute: '2-digit'
                         })}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-[var(--text)] font-medium">
-                        {new Date(`2000-01-01T${shift.endTime}`).toLocaleTimeString('en-US', {
+                        {formatWallClockTime(shift.endTime,'en-US', {
                           hour: '2-digit',
                           minute: '2-digit'
                         })}

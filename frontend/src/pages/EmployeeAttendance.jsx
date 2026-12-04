@@ -1,4 +1,4 @@
-import { formatBusinessDate, formatBusinessTime } from '../utils/calendarDates.js';
+import { formatBusinessDate, formatBusinessTime, businessMonthKey, businessDateKey, calendarDateKey } from '../utils/calendarDates.js';
 import { useEffect, useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { 
@@ -50,10 +50,7 @@ const EmployeeAttendance = () => {
     attendanceProfile?.webAttendanceEnabled === 'true';
 
   // Filters
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const [selectedMonth, setSelectedMonth] = useState(businessMonthKey);
 
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -104,7 +101,7 @@ const EmployeeAttendance = () => {
       queryClient.invalidateQueries({
         queryKey: ['employee', 'attendance']
       });
-      const currentMonthStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+      const currentMonthStr = businessMonthKey();
       if (selectedMonth !== currentMonthStr) {
         setSelectedMonth(currentMonthStr);
       }
@@ -182,12 +179,8 @@ const EmployeeAttendance = () => {
   };
 
   const filteredHistory = history.filter(record => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const rDateZero = new Date(record.date);
-    rDateZero.setHours(0, 0, 0, 0);
-
-    if (rDateZero > today) {
+    const dateKey = calendarDateKey(record.date);
+    if (!dateKey || dateKey > businessDateKey()) {
       return false;
     }
 
@@ -204,7 +197,7 @@ const EmployeeAttendance = () => {
     return true;
   });
 
-  const currentMonthStr = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+  const currentMonthStr = businessMonthKey();
   const isViewingCurrentMonth = selectedMonth === currentMonthStr;
 
   const checkedIn = todayRecord && todayRecord.checkIn && !todayRecord.checkOut;

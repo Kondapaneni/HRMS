@@ -1,4 +1,4 @@
-import { formatBusinessTime } from '../utils/calendarDates.js';
+import { formatBusinessTime, businessMonthKey, businessDateKey, calendarDateKey, formatCalendarDate, localCalendarDate } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Clock, LogIn, LogOut, Filter, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, CalendarDays, Loader2 } from 'lucide-react';
@@ -8,10 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
 
 const EmployeeMobileAttendance = () => {
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const [selectedMonth, setSelectedMonth] = useState(businessMonthKey);
 
   const { data: history = [], isLoading: loading, isFetching, error: queryError } = useQuery({
     queryKey: ['employee', 'attendance', selectedMonth],
@@ -47,12 +44,8 @@ const EmployeeMobileAttendance = () => {
   };
 
   const filteredHistory = history.filter(record => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const rDateZero = new Date(record.date);
-    rDateZero.setHours(0, 0, 0, 0);
-
-    if (rDateZero > today) {
+    const dateKey = calendarDateKey(record.date);
+    if (!dateKey || dateKey > businessDateKey()) {
       return false;
     }
 
@@ -211,7 +204,7 @@ const EmployeeMobileAttendance = () => {
           </button>
 
           <span className="text-sm font-semibold text-[var(--text)] select-none flex items-center gap-1.5">
-            {format(new Date(selectedMonth + '-01'), 'MMMM yyyy')}
+            {formatCalendarDate(selectedMonth + '-01', undefined, {month:'long',year:'numeric'})}
             {isFetching && <Loader2 className="w-3.5 h-3.5 text-[var(--brand)] animate-spin inline-block" />}
           </span>
 
@@ -272,7 +265,7 @@ const EmployeeMobileAttendance = () => {
         ) : (
           <div className="space-y-3">
             {filteredHistory.map((record, index) => {
-              const dateObj = new Date(record.date);
+              const dateObj = localCalendarDate(record.date);
               const badge = getAttendanceBadge(record.status);
 
               return (
