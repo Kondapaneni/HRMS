@@ -8,7 +8,7 @@ use App\Utils\RateLimiter;
 use App\Utils\TotpHelper;
 use Firebase\JWT\JWT;
 
-/**
+/*
  * Public Endpoint: Complete MFA Challenge during Login
  */
 

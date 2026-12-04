@@ -7,7 +7,7 @@ use App\Utils\LoanFiles;
 use App\Services\LoanDocuments;
 use App\Utils\PrivateMedia;
 
-/**
+/*
  * Endpoint to submit or save draft for a loan application in DB table public.loan_applications.
  */
 

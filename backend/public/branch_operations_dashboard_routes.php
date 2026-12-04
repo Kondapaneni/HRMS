@@ -6,7 +6,7 @@ use App\Middleware\AuthMiddleware;
 use App\Config\Database;
 use App\Services\LoanDocuments;
 
-/**
+/*
  * Branch Operations Dashboard Routes
  * Scoped strictly to the logged-in employee's branch stored on leads & applications
  */

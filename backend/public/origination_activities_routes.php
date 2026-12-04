@@ -4,7 +4,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use App\Config\Database;
 
-/**
+/*
  * Origination Activities Routes (Shared across Loans, Sales & Branch Operations)
  */
 

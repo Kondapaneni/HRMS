@@ -4,7 +4,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Message\ResponseInterface as Response;
 use App\Config\Database;
 
-/**
+/*
  * Endpoints for Loan Origination Members
  * Members are borrowers converted from leads (status = 'Converted')
  */
