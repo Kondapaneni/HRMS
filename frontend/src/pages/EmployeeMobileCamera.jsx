@@ -270,6 +270,7 @@ const EmployeeMobileCamera = () => {
       <div className="flex items-center justify-between px-4 py-4 bg-transparent z-10 absolute top-0 left-0 right-0">
         <button
           onClick={handleCancel}
+          aria-label="Cancel attendance photo"
           disabled={isSubmitting}
           className="p-2 bg-black/40 text-white hover:bg-black/60 rounded-full transition-colors cursor-pointer backdrop-blur-md"
         >
@@ -384,6 +385,7 @@ const EmployeeMobileCamera = () => {
             {/* Capture Button */}
             <button
               onClick={capturePhoto}
+              aria-label="Capture photo"
               disabled={!!cameraError || !isReady}
               className="w-20 h-20 rounded-full border-4 border-slate-400 flex items-center justify-center active:scale-95 transition-transform disabled:opacity-50 cursor-pointer"
             >
