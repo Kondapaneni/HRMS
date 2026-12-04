@@ -1,4 +1,4 @@
-import { formatBusinessTime, businessDateKey, shiftCalendarDay, formatCalendarDate } from '../utils/calendarDates.js';
+import { formatBusinessTime, businessDateKey, shiftCalendarDay, formatCalendarDate, parseAttendanceTimestamp } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
 import { ChevronLeft, ChevronRight, Calendar, MapPin, Loader2, Clock, CalendarCheck } from 'lucide-react';
@@ -104,7 +104,7 @@ const AdminAttendance = () => {
 
   const formatTime = (timeStr) => {
     if (!timeStr) return '-';
-    const parsed = new Date(timeStr.replace(' ', 'T'));
+    const parsed = parseAttendanceTimestamp(timeStr);
     if (isNaN(parsed.getTime())) return '-';
     return formatBusinessTime(parsed, 'en-US', { hour: '2-digit', minute: '2-digit' });
   };

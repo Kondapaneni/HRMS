@@ -1,4 +1,4 @@
-import { formatBusinessTime, formatBusinessDate, formatCalendarMonthYear } from '../utils/calendarDates.js';
+import { formatBusinessTime, formatBusinessDate, formatCalendarMonthYear, parseAttendanceTimestamp } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -265,7 +265,7 @@ const EmployeeDashboard = () => {
           <StatCard 
             title="Today's status" 
             value={checkedIn ? 'Checked in' : (checkOutTime ? 'Checked out' : 'Not yet')} 
-            subtitle={todayRecord?.checkIn ? `Since ${formatBusinessTime(new Date(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit' })}` : 'Awaiting punch'} 
+            subtitle={todayRecord?.checkIn ? `Since ${formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit' })}` : 'Awaiting punch'} 
             icon={Clock} 
           />
           <StatCard 
@@ -323,14 +323,14 @@ const EmployeeDashboard = () => {
                       <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                         <span className="text-[var(--muted)] whitespace-nowrap">Check-in time:</span>
                         <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                          {formatBusinessTime(new Date(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                          {formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                         </span>
                       </div>
                       {todayRecord?.checkOut && (
                         <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                           <span className="text-[var(--muted)] whitespace-nowrap">Check-out time:</span>
                           <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                            {formatBusinessTime(new Date(todayRecord.checkOut),[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                            {formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkOut),[], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                           </span>
                         </div>
                       )}

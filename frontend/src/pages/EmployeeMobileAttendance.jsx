@@ -1,4 +1,4 @@
-import { formatBusinessTime, businessMonthKey, businessDateKey, calendarDateKey, formatCalendarDate, localCalendarDate } from '../utils/calendarDates.js';
+import { formatBusinessTime, businessMonthKey, businessDateKey, calendarDateKey, formatCalendarDate, localCalendarDate, parseAttendanceTimestamp } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { Clock, LogIn, LogOut, Filter, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, CalendarDays, Loader2 } from 'lucide-react';
@@ -106,7 +106,7 @@ const EmployeeMobileAttendance = () => {
   const formatClockTime = (isoString) => {
     if (!isoString) return '--:--';
     try {
-      const date = new Date(isoString);
+      const date = parseAttendanceTimestamp(isoString);
       return formatBusinessTime(date, [], { hour: '2-digit', minute: '2-digit', hour12: true });
     } catch {
       return '--:--';

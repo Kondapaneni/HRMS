@@ -1,4 +1,4 @@
-import { formatBusinessTime, formatBusinessDate } from '../utils/calendarDates.js';
+import { formatBusinessTime, formatBusinessDate, parseAttendanceTimestamp } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -155,8 +155,8 @@ const EmployeeMobileDashboard = () => {
   };
 
   // The elapsed duration is derived from the attendance record and a clock.
-  const checkInTime = todayRecord?.checkIn ? new Date(todayRecord.checkIn).getTime() : null;
-  const checkOutTimeMs = todayRecord?.checkOut ? new Date(todayRecord.checkOut).getTime() : null;
+  const checkInTime = todayRecord?.checkIn ? parseAttendanceTimestamp(todayRecord.checkIn).getTime() : null;
+  const checkOutTimeMs = todayRecord?.checkOut ? parseAttendanceTimestamp(todayRecord.checkOut).getTime() : null;
   useEffect(() => {
     if (checkInTime === null || checkOutTimeMs !== null) return;
     const timer = setInterval(() => setClockNow(Date.now()), 1000);
@@ -285,14 +285,14 @@ const EmployeeMobileDashboard = () => {
               <span className="text-[10px] font-bold text-[var(--muted)] uppercase tracking-wider mb-1">Check In</span>
               <span className="text-base font-bold text-[var(--text)] flex items-center gap-1.5">
                 <LogIn className="w-4 h-4 text-[var(--status-success-text)]" />
-                {todayRecord?.checkIn ? formatBusinessTime(new Date(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {todayRecord?.checkIn ? formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkIn),[], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
               </span>
             </div>
             <div className="flex flex-col items-end">
               <span className="text-[10px] font-bold text-[var(--muted)] uppercase tracking-wider mb-1">Check Out</span>
               <span className="text-base font-bold text-[var(--text)] flex items-center gap-1.5">
                 <LogOut className="w-4 h-4 text-[var(--status-danger-text)]" />
-                {todayRecord?.checkOut ? formatBusinessTime(new Date(todayRecord.checkOut),[], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                {todayRecord?.checkOut ? formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkOut),[], { hour: '2-digit', minute: '2-digit' }) : '--:--'}
               </span>
             </div>
           </div>

@@ -111,3 +111,16 @@ export function businessClockKey(date) {
   if (!Number.isFinite(date.getTime())) return '';
   return formatBusinessTime(date, 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }
+
+/** Attendance timestamps without offsets are stored as IST wall time by PHP.
+ * Offset-bearing timestamps already represent instants and must not be reinterpreted.
+ */
+export function parseAttendanceTimestamp(value) {
+  if (typeof value !== 'string') return new Date(NaN);
+  const normalized = value.replace(' ', 'T');
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(normalized)) {
+    return new Date(normalized + '+05:30');
+  }
+  if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)) return new Date(normalized);
+  return new Date(NaN);
+}

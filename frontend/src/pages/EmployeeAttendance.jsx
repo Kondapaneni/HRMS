@@ -1,4 +1,4 @@
-import { formatBusinessDate, formatBusinessTime, businessMonthKey, businessDateKey, calendarDateKey } from '../utils/calendarDates.js';
+import { formatBusinessDate, formatBusinessTime, businessMonthKey, businessDateKey, calendarDateKey, parseAttendanceTimestamp } from '../utils/calendarDates.js';
 import { useEffect, useState } from 'react';
 import PageLoader from '../components/PageLoader';
 import { 
@@ -304,14 +304,14 @@ const EmployeeAttendance = () => {
                   <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                     <span className="text-[var(--muted)] whitespace-nowrap">Check-in time:</span>
                     <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                      {formatBusinessTime(new Date(todayRecord.checkIn), [], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      {formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkIn), [], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </span>
                   </div>
                   {todayRecord?.checkOut && (
                     <div className="flex items-center gap-2 text-[var(--text)] whitespace-nowrap">
                       <span className="text-[var(--muted)] whitespace-nowrap">Check-out time:</span>
                       <span className="font-medium text-[var(--text)] bg-[var(--surface)] px-2.5 py-0.5 rounded-full">
-                        {formatBusinessTime(new Date(todayRecord.checkOut), [], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                        {formatBusinessTime(parseAttendanceTimestamp(todayRecord.checkOut), [], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                       </span>
                     </div>
                   )}
@@ -467,10 +467,10 @@ const EmployeeAttendance = () => {
                           {formatDateStr(record.date)}
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
-                          {record.checkIn ? formatBusinessTime(new Date(record.checkIn), [], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                          {record.checkIn ? formatBusinessTime(parseAttendanceTimestamp(record.checkIn), [], { hour: '2-digit', minute: '2-digit' }) : '—'}
                         </td>
                         <td className="p-3.5 text-[var(--text)] font-medium">
-                          {record.checkOut ? formatBusinessTime(new Date(record.checkOut), [], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                          {record.checkOut ? formatBusinessTime(parseAttendanceTimestamp(record.checkOut), [], { hour: '2-digit', minute: '2-digit' }) : '—'}
                         </td>
                         <td className="p-3.5 text-[var(--muted)]">
                           {record.hours ? `${record.hours} hrs` : '—'}
