@@ -1,5 +1,5 @@
 import DashboardTrend from '../components/ui/DashboardTrend';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getBranchDashboardData } from '../services/loanServices';
 import PageLoader from '../components/PageLoader';
@@ -33,7 +33,7 @@ const BranchOperationsDashboard = () => {
   });
 
   const branch = data?.branch || { name: 'Assigned Branch' };
-  const allCreators = data?.creators || [];
+  const allCreators = useMemo(() => data?.creators || [], [data?.creators]);
   const recentLeads = data?.recentLeads || [];
   const recentApplications = data?.recentApplications || [];
 
@@ -47,14 +47,9 @@ const BranchOperationsDashboard = () => {
     return allCreators;
   }, [allCreators, selectedPipeline]);
 
-  useEffect(() => {
-    if (selectedEmployee !== 'all' && filteredCreators.length > 0) {
-      const exists = filteredCreators.some(c => c.userId === selectedEmployee);
-      if (!exists) {
-        setSelectedEmployee('all');
-      }
-    }
-  }, [selectedPipeline, filteredCreators, selectedEmployee]);
+  if (selectedEmployee !== 'all' && filteredCreators.length > 0 && !filteredCreators.some(c => c.userId === selectedEmployee)) {
+    setSelectedEmployee('all');
+  }
 
   const stats = data?.stats || {
     total_leads_month: 0,

@@ -4,7 +4,6 @@ export default function PrivateImage({src,alt,...props}){
   const [asset,setAsset]=useState(null);
   useEffect(()=>{
     let active=true,local=null;
-    setAsset(null);
     if(typeof src==='string'&&/^\/holiday-files\/[0-9a-f-]{36}$/i.test(src)){
       api.get(src,{responseType:'blob'}).then(({data})=>{
         if(!active||!(data instanceof Blob)||!['image/jpeg','image/png','image/webp'].includes(data.type)||data.size>5*1024*1024)return;

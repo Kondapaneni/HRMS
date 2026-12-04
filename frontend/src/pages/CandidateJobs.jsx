@@ -38,7 +38,7 @@ const CandidateJobs = () => {
   
   // Application Modal State
   const [selectedJob, setSelectedJob] = useState(null);
-  const [selectedResumeUrl, setSelectedResumeUrl] = useState('');
+  const [preferredResumeId, setSelectedResumeUrl] = useState('');
   const [noticePeriod, setNoticePeriod] = useState('Immediate');
   const [coverNote, setCoverNote] = useState('');
   
@@ -91,12 +91,9 @@ const CandidateJobs = () => {
 
   const isLoading = isLoadingJobs || isLoadingProfile;
 
-  React.useEffect(() => {
-    if (resumes.length > 0 && !resumes.some(r => r.id === selectedResumeUrl)) {
-      const primary = resumes.find(r => r.isPrimary);
-      setSelectedResumeUrl(primary ? primary.id : resumes[0].id);
-    }
-  }, [resumes, selectedResumeUrl]);
+  const selectedResumeUrl = resumes.some(r => r.id === preferredResumeId)
+    ? preferredResumeId
+    : (resumes.find(r => r.isPrimary)?.id || resumes[0]?.id || '');
 
   const filteredJobs=jobs;
 

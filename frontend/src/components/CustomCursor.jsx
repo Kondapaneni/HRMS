@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useRef } from 'react';
 
+const possibleEmoji = ['❄️'];
+
 const SnowflakeCursor = ({ element, zIndex }) => {
   const canvasRef = useRef(null);
   const particles = useRef([]);
   const canvImages = useRef([]);
   const animationFrame = useRef(null);
-  const possibleEmoji = ['❄️'];
   const prefersReducedMotion = useRef(null);
   
   useEffect(() => {
@@ -118,7 +119,7 @@ const SnowflakeCursor = ({ element, zIndex }) => {
     
     init();
     return () => destroy();
-  }, [element]);
+  }, [element, zIndex]);
   
   return null;
 };

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
@@ -69,12 +69,6 @@ const EmployeeMobileTrainingVideos = () => {
     setConfirmingVideo(null);
   };
 
-  // Default to first video if not set
-  useEffect(() => {
-    if (videos.length > 0 && !selectedVideoId) {
-      setSelectedVideoId(videos[0].id);
-    }
-  }, [videos, selectedVideoId]);
 
   const activeVideo = useMemo(() => {
     return videos.find(v => v.id === selectedVideoId) || videos[0] || null;

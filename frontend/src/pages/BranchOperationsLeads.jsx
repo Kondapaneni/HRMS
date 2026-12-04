@@ -35,7 +35,7 @@ const BranchOperationsLeads = () => {
   });
 
   const branch = data?.branch || { name: 'Assigned Branch' };
-  const allCreators = data?.creators || [];
+  const allCreators = useMemo(() => data?.creators || [], [data?.creators]);
   const rawLeads = data?.leads || [];
   const counts = data?.counts || {
     All: rawLeads.length,
@@ -62,14 +62,9 @@ const BranchOperationsLeads = () => {
   }, [allCreators, selectedPipeline]);
 
   // Reset employee filter if not in filtered list
-  useEffect(() => {
-    if (selectedEmployee !== 'all' && filteredCreators.length > 0) {
-      const exists = filteredCreators.some(c => c.userId === selectedEmployee);
-      if (!exists) {
-        setSelectedEmployee('all');
-      }
-    }
-  }, [selectedPipeline, filteredCreators, selectedEmployee]);
+  if (selectedEmployee !== 'all' && filteredCreators.length > 0 && !filteredCreators.some(c => c.userId === selectedEmployee)) {
+    setSelectedEmployee('all');
+  }
 
   const getStatusBadge = (status) => {
     switch (status) {
