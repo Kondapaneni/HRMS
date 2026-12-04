@@ -15,13 +15,14 @@ export const getSalesDashboardData = async () => {
  * @returns {Promise<Object>}
  */
 export const getSalesLeads = async (params = {}) => {
-  const { search = '', status = '' } = params;
+  const { search = '', status = '', page, signal } = params;
   const query = new URLSearchParams();
   if (search) query.append('search', search);
   if (status && status !== 'all') query.append('status', status);
+  if (page) { query.append('limit','25'); query.append('offset',String((page-1)*25)); }
 
   const url = `/sales/leads${query.toString() ? `?${query.toString()}` : ''}`;
-  const response = await api.get(url);
+  const response = await api.get(url,{signal});
   return response.data;
 };
 
