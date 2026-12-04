@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import { useEffect, useState } from 'react';
 import api from '../api/axios';
 
 const privatePath=/^\/api\/media\/loan-applications\/[0-9a-f-]{36}\/(?:documents\/(?:applicant_photo|co_applicant_photo|guarantor_[123]_photo)\/|signature\/)[0-9a-f]{48}$/;

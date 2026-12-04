@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import { useEffect, useState } from 'react';
 import api from '../api/axios';
 export function usePrivateAvatar(src) {
   const privatePath=typeof src==='string'&&/^\/api\/media\/avatars\/(employee|candidate)\/[0-9a-f-]{36}\/[a-f0-9]{48}$/.test(src);
