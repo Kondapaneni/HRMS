@@ -58,6 +58,7 @@ jobs:
           for i in $(seq 1 60); do if ! kill -0 "$server" 2>/dev/null; then cat /tmp/phase08-*-preview.log; exit 1; fi; if curl -fsS http://127.0.0.1:4174/version.json >/dev/null; then break; fi; sleep 1; done
           curl -fsS http://127.0.0.1:4174/ >/dev/null
           PHASE08_BASE_URL=http://127.0.0.1:4174 PHASE08_BUILD_JSON="$root/phase08-results/after-build.json" node "$root/scripts/phase08_browser.mjs" "$root/phase08-results/after-browser.json"
+          node "$root/scripts/phase08_acceptance.mjs" "$root/phase08-results/roster-acceptance.json"
           node "$root/scripts/phase08_compare.mjs" "$root/phase08-results"
       - uses: actions/upload-artifact@v4
         if: always()

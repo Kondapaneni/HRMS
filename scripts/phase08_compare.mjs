@@ -31,10 +31,14 @@ const revisits=x=>x.filter(r=>r.role==='employee').map(r=>r.profileReturnRequest
 const polling=x=>x.filter(r=>r.role==='admin').map(r=>r.pendingDocumentRequestsIn16s);
 compare('profileReturnRequests',median(revisits(b)),median(revisits(a)));
 compare('pendingDocumentRequestsIn16s',median(polling(b)),median(polling(a)));
-const report={before:before.commit,after:after.commit,metrics,notes:['Medians of three local fixture runs. Not production latency.','A negative reduction percentage denotes growth, not a benefit.','Total JS includes all lazy chunks; initial static JS and actual route bytes are different measurements.','The existing 1200ms startup delay and original logo are intentionally preserved.']};
+const report={before:before.commit,after:after.commit,metrics,notes:['Medians of three local fixture runs. Not production latency.','A negative reduction percentage denotes growth, not a benefit.','Total JS includes all lazy chunks; initial static JS and actual route bytes are different measurements.','The existing 1200ms startup delay and original logo are intentionally preserved.','Cold route timing gate allows 150ms local runner variability; actual results remain visible.']};
 writeFileSync(join(dir,'comparison.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report));
 assert(after.initialJavaScript.rawBytes<before.initialJavaScript.rawBytes*0.5,'Static entry JS should shrink by at least 50%');
+for (const role of ['employee','admin']) {
+  const timing=metrics[role+'_routeReadyMs'];
+  assert(timing.after<=timing.before+150,role+' cold route median regressed by more than 150ms');
+}
 assert(after.wildcardCount===0,'Remaining audited wildcard SQL');
 assert(after.logoBytes===before.logoBytes,'Original branding asset changed');
 assert(after.authMinimumDelayMs===before.authMinimumDelayMs,'Approved startup pacing changed');

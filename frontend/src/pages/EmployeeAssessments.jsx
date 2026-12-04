@@ -191,7 +191,7 @@ const EmployeeAssessments = () => {
     queryKey: ['employeeAssessments'],
     queryFn: async () => {
       const res = await api.get('/employee/assessments');
-      return res.data;
+      return res.data || [];
     },
     staleTime: 30_000, // Short reuse window; attempts invalidate on start/submit
     gcTime: 10 * 60 * 1000, // 10 minutes

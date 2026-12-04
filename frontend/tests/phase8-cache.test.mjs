@@ -38,3 +38,26 @@ test('reviewed profile cache reuses fresh data, invalidates on mutation, refresh
     assert.equal(client.getDefaultOptions().queries.refetchOnMount,'always','unreviewed query families retain previous behaviour');
   }finally{current?.stop();client.clear();}
 });
+
+for (const [key,staleTime] of [[['employee','trainingVideos'],60000],[['employeeAssessments'],30000]]) {
+  test('shared fresh query and explicit invalidation: '+key.join('/'),async()=>{
+    const client=createQueryClient();
+    let calls=0;
+    const queryFn=async()=>[{id:1,version:++calls}];
+    const observer1=new QueryObserver(client,{queryKey:key,queryFn});
+    const observer2=new QueryObserver(client,{queryKey:key,queryFn});
+    const stop1=observer1.subscribe(()=>{});
+    let stop2;
+    try {
+      await observer1.refetch({cancelRefetch:false});
+      stop2=observer2.subscribe(()=>{});
+      await new Promise(r=>setTimeout(r,0));
+      assert.equal(calls,1,'navigation and page must share fresh request');
+      assert.equal(client.getQueryDefaults(key).staleTime,staleTime);
+      await client.invalidateQueries({queryKey:key});
+      assert.equal(calls,2,'mutation refetches shared query once');
+      assert.equal(observer1.getCurrentResult().data[0].version,2);
+      assert.equal(observer2.getCurrentResult().data[0].version,2);
+    }finally{stop1();stop2?.();client.clear();}
+  });
+}

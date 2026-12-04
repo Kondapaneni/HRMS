@@ -55,7 +55,7 @@ const result={
   totalCss:sizes(files.filter(f=>f.endsWith('.css'))),
   logoBytes:statSync(join(dist,'logo.png')).size,
   eagerPageImports:(app.match(/^import\s+\w+\s+from\s+['"]\.\/pages\//gm)||[]).length,
-  lazyImports:(app.match(/\blazy\s*\(\s*\(\)\s*=>\s*import\(/g)||[]).length,
+  lazyImports:(app.match(/\bReact\.lazy\s*\(/g)||[]).length,
   refetchOnMount:policy.match(/refetchOnMount:\s*([^,\n]+)/)?.[1].trim()||null,
   profileCacheOptIn:policy.includes("setQueryDefaults(['employee', 'profile']"),
   authMinimumDelayMs:Number(auth.match(/const\s+minDelay\s*=\s*(\d+)/)?.[1]||0),

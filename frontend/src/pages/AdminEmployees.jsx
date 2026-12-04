@@ -18,11 +18,12 @@ const AdminEmployees = () => {
   const limit = 25;
 
   useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
-  const { data, isLoading: initialLoading, isFetching, isError, refetch } = useQuery({
+  const { data, isLoading: initialLoading, isFetching, isPlaceholderData, isError, refetch } = useQuery({
     queryKey: ['admin', 'employees', debouncedSearch, page],
     queryFn: async () => {
       const res = await api.get('/admin/employees', { params: { search: debouncedSearch, limit, offset: (page - 1) * limit } });
@@ -133,7 +134,7 @@ const AdminEmployees = () => {
         <div className="flex-1 overflow-x-auto min-h-[300px] relative pb-28">
           {isError ? (
             <div role="alert" className="flex flex-col items-center gap-3 py-16 text-sm text-[var(--muted)]">Unable to load employees.<Button variant="secondary" onClick={() => refetch()}>Retry</Button></div>
-          ) : initialLoading && employees.length === 0 ? (
+          ) : (isPlaceholderData || (initialLoading && employees.length === 0)) ? (
             <div className="flex items-center justify-center h-64">
               <Loader2 className="h-7 w-7 animate-spin text-[var(--brand-deep)]" />
             </div>
@@ -268,7 +269,7 @@ const AdminEmployees = () => {
           )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] p-4 text-xs text-[var(--muted)]" aria-label="Employee pagination">
-          <span aria-live="polite">{total ? `${(page - 1) * limit + 1}–${Math.min(page * limit, total)} of ${total}` : '0 employees'}</span>
+          <span aria-live="polite">{isPlaceholderData ? 'Loading page…' : total ? `${(page - 1) * limit + 1}–${Math.min(page * limit, total)} of ${total}` : '0 employees'}</span>
           <div className="flex items-center gap-3">
             <button type="button" aria-label="Previous page" disabled={page <= 1 || isFetching} onClick={() => setPage(p => Math.max(1, p - 1))} className="rounded-full border border-[var(--line)] p-2 disabled:opacity-40"><ChevronLeft size={16} /></button>
             <span>Page {page} of {totalPages}</span>

@@ -37,7 +37,7 @@ const EmployeeTrainingVideos = () => {
     queryKey: ['employee', 'trainingVideos'],
     queryFn: async () => {
       const res = await api.get('/employee/training/videos');
-      return res.data;
+      return res.data || [];
     }
   });
 

@@ -159,7 +159,7 @@ const EmployeeAssessmentEngine = () => {
     };
 
     startExam();
-  }, [assessmentId, navigate]);
+  }, [assessmentId, navigate, queryClient]);
 
   // ===================== FULLSCREEN + BACK BUTTON BLOCK =====================
   useEffect(() => {
