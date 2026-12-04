@@ -7,7 +7,7 @@ import { Phone, MapPin, CheckCircle2, Clock, Loader2, XCircle, RefreshCw, Users,
 import { maskPhoneNumber, maskAddress } from '../utils/phoneUtils';
 import PageLoader from '../components/PageLoader';
 
-const BranchOperationsMobileLeads = ({searchTerm,setSearchTerm,selectedPipeline,setSelectedPipeline,selectedEmployee,setSelectedEmployee,selectedStatusFilter,setSelectedStatusFilter,branch,rawLeads,counts,filteredCreators,isLoading,isFetching,error,data,pagination}) => {
+const BranchOperationsMobileLeads = ({searchTerm,setSearchTerm,selectedPipeline,setSelectedPipeline,selectedEmployee,setSelectedEmployee,selectedStatusFilter,setSelectedStatusFilter,branch,rawLeads,counts,filteredCreators,isLoading,error,data,pagination}) => {
   const navigate=useNavigate();
 
   const getStatusBadge = (status) => {

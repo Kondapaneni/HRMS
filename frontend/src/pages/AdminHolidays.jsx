@@ -108,7 +108,7 @@ const AdminHolidays = () => {
       await api.delete(`/admin/holidays/${dateStr}`);
       toast.success('Holiday removed');
       queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
-    } catch (err) {
+    } catch {
       toast.error('Failed to remove holiday');
     }
   };

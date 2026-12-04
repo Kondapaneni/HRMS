@@ -147,7 +147,7 @@ const AdminRecruitment = () => {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ app, userInfo, newStatus, additionalNotes = '' }) => {
+    mutationFn: async ({ app, newStatus, additionalNotes = '' }) => {
       await api.put(`/admin/applications/${app.id}/status`, { 
         status: newStatus, 
         notes: additionalNotes || `Application status updated to ${newStatus}` 

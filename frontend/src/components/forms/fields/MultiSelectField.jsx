@@ -7,7 +7,7 @@ export const MultiSelectField = React.memo(({
   label,
   value = [],
   onChange,
-  onBlur,
+
   options = [],
   required = false,
   disabled = false,

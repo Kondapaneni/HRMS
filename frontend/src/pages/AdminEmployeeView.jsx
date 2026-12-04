@@ -175,7 +175,7 @@ const AdminEmployeeView = () => {
     setIsUploading(true);
     try{
       const form=new FormData();form.append('avatar_file',file);
-      const {data}=await api.post(`/admin/employees/${id}/avatar`,form,{headers:{'Content-Type':'multipart/form-data'}});
+      await api.post(`/admin/employees/${id}/avatar`,form,{headers:{'Content-Type':'multipart/form-data'}});
       queryClient.invalidateQueries({queryKey:['admin','employee',id]});
       queryClient.invalidateQueries({queryKey:['admin','employees']});
       toast.success('Profile picture updated successfully!');
@@ -188,7 +188,7 @@ const AdminEmployeeView = () => {
     if (timeline) {
       try {
         history = JSON.parse(timeline);
-      } catch (e) {
+      } catch {
         history = [];
       }
     }

@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
+
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
 import { fetchCompleteList } from '../api/pagedLists';
@@ -39,7 +39,7 @@ function numberToWords(num) {
 }
 
 const AdminPayroll = () => {
-  const { profile } = useAuth();
+
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   

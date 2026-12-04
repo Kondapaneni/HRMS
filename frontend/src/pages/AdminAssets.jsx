@@ -5,7 +5,7 @@ import SearchBar from '../components/ui/SearchBar';
 import { Edit2, X, Monitor, Plus, Trash2, History, Laptop, Smartphone, Tablet, Keyboard, Mouse, Headphones, HardDrive, User, Wrench, ChevronLeft, ChevronRight, ShieldCheck, UserCheck, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { motion } from 'framer-motion';
-import { useAuth } from '../contexts/AuthContext';
+
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
@@ -25,7 +25,7 @@ const getCategoryIcon = (category) => {
 };
 
 const AdminAssets = () => {
-  const { token } = useAuth();
+
   const queryClient = useQueryClient();
 
   // Filters and Pagination
@@ -40,8 +40,8 @@ const AdminAssets = () => {
   const [selectedAsset, setSelectedAsset] = useState(null);
   const [modalMode, setModalMode] = useState(''); // 'assign', 'add', 'edit', 'history'
   const [modalSearch, setModalSearch] = useState('');
-  const [assetHistory, setAssetHistory] = useState([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  const [, setAssetHistory] = useState([]);
+  const [, setHistoryLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Debounce search query (300ms)
@@ -127,7 +127,7 @@ const AdminAssets = () => {
     try {
       const response = await api.get(`/admin/assets/${asset.id}/history`);
       setAssetHistory(response.data.data || []);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load asset history.');
     } finally {
       setHistoryLoading(false);
@@ -165,7 +165,7 @@ const AdminAssets = () => {
       await api.delete(`/admin/assets/${id}`);
       toast.success('Asset deleted successfully.');
       queryClient.invalidateQueries({ queryKey: ['admin', 'assets'] });
-    } catch (error) {
+    } catch {
       toast.error('Failed to delete asset.');
     }
   };
@@ -177,7 +177,7 @@ const AdminAssets = () => {
       toast.success(userId ? 'Asset assigned successfully.' : 'Asset unassigned.');
       closeModal();
       queryClient.invalidateQueries({ queryKey: ['admin', 'assets'] });
-    } catch (error) {
+    } catch {
       toast.error('Failed to update assignment.');
     } finally {
       setSaving(false);

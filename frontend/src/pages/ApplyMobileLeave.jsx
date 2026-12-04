@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 const ApplyMobileLeave = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [error, setError] = useState('');
+  const [, setError] = useState('');
   
   const [leaveType, setLeaveType] = useState('unpaid');
   const [startDate, setStartDate] = useState('');

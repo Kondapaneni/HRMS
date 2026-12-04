@@ -6,7 +6,7 @@ export const SwitchField = React.memo(({
   label,
   value = false,
   onChange,
-  onBlur,
+
   required = false,
   disabled = false,
   readOnly = false,
