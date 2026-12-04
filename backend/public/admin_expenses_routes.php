@@ -85,7 +85,7 @@ $app->get('/api/admin/expenses', function (Request $request, Response $response,
 
         // Fetch paginated expenses
         $dataSql = "
-            SELECT ex.*, e.\"firstName\", e.\"lastName\", e.\"employeeId\" as employee_ref, e.\"position\", e.\"department\"
+            SELECT ex.id, ex.user_id, ex.title, ex.description, ex.amount, ex.category, ex.bill_url, ex.status, ex.remarks, ex.created_at, ex.updated_at, e.\"firstName\", e.\"lastName\", e.\"employeeId\" as employee_ref, e.\"position\", e.\"department\"
             FROM expenses ex
             LEFT JOIN employee e ON ex.user_id = e.\"userId\"
             $whereSql

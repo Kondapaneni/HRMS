@@ -1,0 +1,72 @@
+name: Phase 08 before and after performance
+on:
+  push:
+    branches: ['fix/phase08-performance']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phase08-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare immutable baseline
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/phase08-before" d33eb7c9a99a2095cea4a11fb76c842314317395
+          mkdir -p "$GITHUB_WORKSPACE/phase08-results"
+      - name: Install isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phase08-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/phase08-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/phase08-browser/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Measure baseline build and browser
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/phase08-before"
+          cd "$root/frontend"
+          npm ci --no-audit --no-fund
+          npm run build -- --manifest
+          node "$GITHUB_WORKSPACE/scripts/phase08_measure.mjs" "$root" "$GITHUB_WORKSPACE/phase08-results/before-build.json"
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort >/tmp/phase08-before-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do if ! kill -0 "$server" 2>/dev/null; then cat /tmp/phase08-*-preview.log; exit 1; fi; if curl -fsS http://127.0.0.1:4173/version.json >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
+          PHASE08_BASE_URL=http://127.0.0.1:4173 PHASE08_BUILD_JSON="$GITHUB_WORKSPACE/phase08-results/before-build.json" node "$GITHUB_WORKSPACE/scripts/phase08_browser.mjs" "$GITHUB_WORKSPACE/phase08-results/before-browser.json"
+      - name: Measure candidate build and browser
+        run: |
+          set -euo pipefail
+          root="$GITHUB_WORKSPACE"
+          cd "$root/frontend"
+          npm ci --no-audit --no-fund
+          node --test tests/*.test.mjs
+          npm run build -- --manifest
+          node "$root/scripts/phase08_measure.mjs" "$root" "$root/phase08-results/after-build.json"
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4174 --strictPort >/tmp/phase08-after-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do if ! kill -0 "$server" 2>/dev/null; then cat /tmp/phase08-*-preview.log; exit 1; fi; if curl -fsS http://127.0.0.1:4174/version.json >/dev/null; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:4174/ >/dev/null
+          PHASE08_BASE_URL=http://127.0.0.1:4174 PHASE08_BUILD_JSON="$root/phase08-results/after-build.json" node "$root/scripts/phase08_browser.mjs" "$root/phase08-results/after-browser.json"
+          node "$root/scripts/phase08_acceptance.mjs" "$root/phase08-results/roster-acceptance.json"
+          node "$root/scripts/phase08_specialized_acceptance.mjs" "$root/phase08-results/specialized-acceptance.json"
+          node "$root/scripts/phase08_compare.mjs" "$root/phase08-results"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase08-comparison
+          path: |
+            phase08-results/
+            /tmp/phase08-before-preview.log
+            /tmp/phase08-after-preview.log
+          retention-days: 30

@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
+import ListPagination from '../components/ui/ListPagination';
 import { 
   Search, 
   CheckCircle2, 
@@ -18,7 +18,6 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { getBranchLoanApplications } from '../services/loanServices';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 import {
   getBranchOperationsReceivedAt,
@@ -26,62 +25,9 @@ import {
 } from '../utils/branchOperationsApplicationReadState';
 import { useBranchOperationsApplicationReadState } from '../hooks/useBranchOperationsApplicationReadState';
 
-const BranchOperationsMobileLoansApplicationsList = () => {
-  const navigate = useNavigate();
-  const markAsSeen = useBranchOperationsApplicationReadState();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [loanTypeFilter, setLoanTypeFilter] = useState('All');
-
-  const { data: response, isLoading, error } = useQuery({
-    queryKey: ['branchOperations', 'applications', 'list'],
-    queryFn: getBranchLoanApplications,
-  });
-
-  const branch = response?.branch || { name: 'Assigned Branch' };
-  const applications = response?.applications || [];
-
-  const statusCounts = useMemo(() => {
-    const counts = { All: applications.length, New: 0, Created: 0, 'Under Review': 0, Approved: 0, Draft: 0, Rejected: 0 };
-    applications.forEach((app) => {
-      if (counts[app.status] !== undefined) {
-        counts[app.status] += 1;
-      }
-      if (isNewBranchOperationsApplication(app)) {
-        counts.New += 1;
-      }
-    });
-    return counts;
-  }, [applications]);
-
-  const filteredApps = useMemo(() => {
-    const filtered = applications.filter((app) => {
-      const name = app.applicant_name || app.form_data?.applicant_name || '';
-      const phone = app.phone_number || app.form_data?.phone_number || '';
-      const appId = app.application_id || '';
-      const leadId = app.lead_id || '';
-      const appLoanType = app.loan_type || app.form_data?.loan_type || 'Personal Loan';
-
-      const matchesSearch = 
-        name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        phone.includes(searchTerm) ||
-        appId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        String(leadId).includes(searchTerm);
-
-      const matchesStatus = statusFilter === 'All'
-        ? true
-        : statusFilter === 'New'
-          ? isNewBranchOperationsApplication(app)
-          : app.status === statusFilter;
-      const matchesLoanType = loanTypeFilter === 'All' ? true : appLoanType === loanTypeFilter;
-
-      return matchesSearch && matchesStatus && matchesLoanType;
-    });
-    if (statusFilter === 'New') {
-      filtered.sort((a, b) => new Date(getBranchOperationsReceivedAt(b) || 0) - new Date(getBranchOperationsReceivedAt(a) || 0));
-    }
-    return filtered;
-  }, [applications, searchTerm, statusFilter, loanTypeFilter]);
+const BranchOperationsMobileLoansApplicationsList = ({searchTerm,setSearchTerm,statusFilter,setStatusFilter,loanTypeFilter,setLoanTypeFilter,statusCounts,filteredApps,isLoading,error,pagination,branch}) => {
+  const navigate=useNavigate();
+  const markAsSeen=useBranchOperationsApplicationReadState();
 
   const formatDateSafe = (dateStr, pattern = 'dd MMM yyyy') => {
     if (!dateStr) return '—';
@@ -172,7 +118,7 @@ const BranchOperationsMobileLoansApplicationsList = () => {
             </h2>
           </div>
           <p className="text-xs font-medium text-[var(--muted)] mt-1 flex items-center gap-1.5 flex-wrap">
-            <span>{applications.length} Total Applications</span>
+            <span>{statusCounts.All} Total Applications</span>
             <span>&bull;</span>
             <span className="inline-flex items-center gap-1 font-semibold text-[var(--branch-deep)]">
               <Building2 size={13} className="text-[var(--branch-deep)]" /> {branch.name}
@@ -205,7 +151,7 @@ const BranchOperationsMobileLoansApplicationsList = () => {
                 onChange={(e) => setLoanTypeFilter(e.target.value)}
                 className="w-full bg-transparent text-xs font-semibold text-[var(--text)] appearance-none cursor-pointer outline-none pr-6"
               >
-                <option value="All">All Loan Types ({applications.length})</option>
+                <option value="All">All Loan Types ({statusCounts.All})</option>
                 <option value="Personal Loan">Personal Loans</option>
                 <option value="Business Loan">Business Loans</option>
               </select>
@@ -348,6 +294,7 @@ const BranchOperationsMobileLoansApplicationsList = () => {
             })
           )}
         </div>
+        <ListPagination {...pagination} />
       </div>
 
     </div>

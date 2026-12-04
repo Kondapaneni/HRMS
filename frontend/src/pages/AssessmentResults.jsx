@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
+import { fetchCompleteList } from '../api/pagedLists';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
 import {
@@ -25,12 +26,15 @@ import {
   Loader2
 } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
+import ListPagination from '../components/ui/ListPagination';
 import StatCard from '../components/ui/StatCard';
 import StatusBadge from '../components/ui/StatusBadge';
 import Button from '../components/ui/Button';
 
 const AssessmentResults = () => {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const limit = 25;
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -39,30 +43,29 @@ const AssessmentResults = () => {
 
   // Debounce search input (300ms)
   useEffect(() => {
+    if (searchTerm === debouncedSearchTerm) return;
     const timer = setTimeout(() => {
       setDebouncedSearchTerm(searchTerm);
+      setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearchTerm]);
 
   // Fetch attempts
-  const { data: attempts = [], isLoading, isFetching } = useQuery({
-    queryKey: ['adminAssessmentAttempts'],
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: ['adminAssessmentAttempts', debouncedSearchTerm, statusFilter, assessmentFilter, page],
     queryFn: async () => {
-      const res = await api.get('/admin/assessments/attempts');
-      return res.data?.data || res.data || [];
+      const res = await api.get('/admin/assessments/attempts', {params:{limit,offset:(page-1)*limit,search:debouncedSearchTerm,status:statusFilter,...(assessmentFilter!=='all'?{assessment_id:assessmentFilter}:{})}});
+      return res.data;
     },
-    placeholderData: (previousData) => previousData,
-    refetchInterval: 30000
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false
   });
 
   // Fetch assessments for dropdown filter
-  const { data: assessments = [] } = useQuery({
+  const { data: assessments = [], isError:assessmentsError, refetch:retryAssessments } = useQuery({
     queryKey: ['adminAssessments'],
-    queryFn: async () => {
-      const res = await api.get('/admin/assessments');
-      return res.data?.data || res.data || [];
-    }
+    queryFn: ({signal})=>fetchCompleteList(api,'/admin/assessments','data',{signal})
   });
 
   // Delete/Reset mutation
@@ -128,35 +131,13 @@ const AssessmentResults = () => {
     }
   };
 
-  const filteredAttempts = useMemo(() => {
-    return attempts.filter(att => {
-      const q = debouncedSearchTerm.toLowerCase();
-      const matchSearch = q === '' ||
-        (att.employee_name && att.employee_name.toLowerCase().includes(q)) ||
-        (att.employee_email && att.employee_email.toLowerCase().includes(q)) ||
-        (att.employee_code && att.employee_code.toString().toLowerCase().includes(q)) ||
-        (att.assessment_title && att.assessment_title.toLowerCase().includes(q));
-
-      const matchAssessment = assessmentFilter === 'all' || att.assessment_id === assessmentFilter;
-
-      let matchStatus = true;
-      if (statusFilter === 'passed') matchStatus = att.passed === true;
-      else if (statusFilter === 'failed') matchStatus = att.passed === false;
-      else if (statusFilter === 'violation') matchStatus = att.submit_reason && att.submit_reason !== 'manual' && att.submit_reason !== 'normal' && att.submit_reason !== 'time_expired';
-
-      return matchSearch && matchAssessment && matchStatus;
-    });
-  }, [attempts, debouncedSearchTerm, statusFilter, assessmentFilter]);
-
-  // Statistics
-  const stats = useMemo(() => {
-    const total = attempts.length;
-    const passedCount = attempts.filter(a => a.passed).length;
-    const passRate = total > 0 ? Math.round((passedCount / total) * 100) : 0;
-    const avgScore = total > 0 ? Math.round(attempts.reduce((acc, curr) => acc + (curr.percentage || 0), 0) / total) : 0;
-    const violationsCount = attempts.filter(a => a.submit_reason && a.submit_reason !== 'manual' && a.submit_reason !== 'normal' && a.submit_reason !== 'time_expired').length;
-    return { total, passedCount, passRate, avgScore, violationsCount };
-  }, [attempts]);
+  const attempts = data?.data || [];
+  const filteredAttempts = attempts;
+  const total = Number(data?.total) || 0;
+  const stats = data?.stats || {total:0,passedCount:0,passRate:0,avgScore:0,violationsCount:0};
+  useEffect(()=>{
+    if(data && !isFetching && page>Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
+  },[data,isFetching,page,total]);
 
   if (isLoading && !attempts.length && !debouncedSearchTerm) return <PageLoader message="Loading assessment results..." />;
 
@@ -168,7 +149,7 @@ const AssessmentResults = () => {
           <h1 className="text-[24px] font-medium text-[var(--text)] tracking-[-0.01em] flex items-center gap-2">
             Employee assessment results
             <span className="text-[12px] font-medium text-[var(--brand-deep)] bg-[var(--brand-tint)] px-2.5 py-0.5 rounded-[9px]">
-              {attempts.length} Evaluated
+              {stats.total} Evaluated
             </span>
           </h1>
           <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -232,7 +213,7 @@ const AssessmentResults = () => {
           <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
             <select
               value={assessmentFilter}
-              onChange={(e) => setAssessmentFilter(e.target.value)}
+              onChange={(e) => { setAssessmentFilter(e.target.value); setPage(1); }}
               className="h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] focus:border-[var(--brand)] rounded-[12px] text-[13px] text-[var(--text)] outline-none cursor-pointer"
             >
               <option value="all">All assessments</option>
@@ -243,7 +224,7 @@ const AssessmentResults = () => {
 
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
               className="h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] focus:border-[var(--brand)] rounded-[12px] text-[13px] text-[var(--text)] outline-none cursor-pointer"
             >
               <option value="all">All outcomes</option>
@@ -396,6 +377,10 @@ const AssessmentResults = () => {
           )}
         </div>
       </div>
+
+      <ListPagination page={page} total={total} limit={limit} setPage={setPage} loading={isFetching} error={isError} retry={refetch} />
+
+      {assessmentsError && <button type="button" className="text-xs underline" onClick={()=>retryAssessments()}>Unable to load assessment filter. Retry</button>}
 
       {/* Slideover Right Drawer for Detailed Evaluation Sheet */}
       {selectedAttempt && createPortal(

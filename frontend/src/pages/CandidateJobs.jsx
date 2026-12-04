@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
+import ListPagination from '../components/ui/ListPagination';
 import SearchBar from '../components/ui/SearchBar';
 import { 
   Search, 
@@ -24,6 +25,14 @@ import CandidateMobileJobs from './CandidateMobileJobs';
 const CandidateJobs = () => {
   const { profile } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch,setDebouncedSearch] = useState('');
+  const [page,setPage] = useState(1);
+  const limit=25;
+  React.useEffect(()=>{
+    if(searchTerm===debouncedSearch)return;
+    const timer=setTimeout(()=>{setDebouncedSearch(searchTerm);setPage(1);},300);
+    return ()=>clearTimeout(timer);
+  },[searchTerm,debouncedSearch]);
   const [filterDept, setFilterDept] = useState('');
   const [filterType, setFilterType] = useState('');
   
@@ -35,33 +44,26 @@ const CandidateJobs = () => {
   
   const queryClient = useQueryClient();
 
-  const { data: pageData, isLoading: isLoadingJobs } = useQuery({
-    queryKey: ['candidate', 'jobs_page', profile?.id],
-    queryFn: async () => {
-      if (!profile?.id) return null;
-      const [jobsRes, appsRes] = await Promise.all([
-        api.get('/candidate/jobs'),
-        api.get('/candidate/applications')
-      ]);
-      return {
-        jobs: jobsRes.data.jobs || [],
-        applications: appsRes.data.applications || []
-      };
+  const pageKey=['candidate','jobs_page',profile?.id,debouncedSearch,filterDept,filterType,page];
+  const {data:pageData,isLoading:isLoadingJobs,isFetching,isError,refetch}=useQuery({
+    queryKey:pageKey,
+    queryFn:async({signal})=>{
+      const {data}=await api.get('/candidate/jobs',{params:{limit,offset:(page-1)*limit,search:debouncedSearch,department:filterDept,type:filterType},signal});
+      return {...data,applications:(data.jobs||[]).filter(j=>j.application_status!=null).map(j=>({job_id:j.id,status:j.application_status}))};
     },
-    enabled: !!profile?.id,
-    staleTime: 5 * 60 * 1000
+    enabled:!!profile?.id,
+    staleTime:60_000,
   });
-
-  const jobs = pageData?.jobs || [];
-  const applications = pageData?.applications || [];
-  
-  // Map of job_id -> application
-  const appliedJobs = applications.reduce((acc, app) => {
-    acc[app.job_id] = app;
-    return acc;
-  }, {});
-
-  const departments = [...new Set(jobs.map(job => job.department))];
+  const jobs=pageData?.jobs||[];
+  const applications=pageData?.applications||[];
+  const total=Number(pageData?.total)||0;
+  const appliedJobs=Object.fromEntries(applications.map(app=>[app.job_id,app]));
+  const departments=pageData?.departments||[];
+  React.useEffect(()=>{
+    if(pageData&&!isFetching&&page>Math.max(1,Math.ceil(total/limit)))setPage(Math.max(1,Math.ceil(total/limit)));
+  },[pageData,isFetching,page,total]);
+  const changeDept=value=>{setFilterDept(value);setPage(1);};
+  const changeType=value=>{setFilterType(value);setPage(1);};
   const jobTypes = ['full-time', 'part-time', 'contract', 'internship', 'temporary', 'remote'];
 
   const { data: profileData, isLoading: isLoadingProfile } = useQuery({
@@ -96,12 +98,7 @@ const CandidateJobs = () => {
     }
   }, [resumes, selectedResumeUrl]);
 
-  const filteredJobs = jobs.filter(job => {
-    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) || (job.description && job.description.toLowerCase().includes(searchTerm.toLowerCase()));
-    const matchesDept = filterDept === '' || job.department === filterDept;
-    const matchesType = filterType === '' || (job.type && job.type.toLowerCase().replace(' ', '-') === filterType);
-    return matchesSearch && matchesDept && matchesType;
-  });
+  const filteredJobs=jobs;
 
   const applyMutation = useMutation({
     mutationFn: async ({ job, resumeUrl, noticePeriod, coverNote }) => {
@@ -113,9 +110,9 @@ const CandidateJobs = () => {
       });
       return res.data;
     },
-    onMutate: async ({ job, resumeUrl, noticePeriod, coverNote }) => {
-      await queryClient.cancelQueries({ queryKey: ['candidate', 'jobs_page', profile?.id] });
-      const previousPageData = queryClient.getQueryData(['candidate', 'jobs_page', profile?.id]);
+    onMutate: async ({ job, resumeUrl, noticePeriod, coverNote, key }) => {
+      await queryClient.cancelQueries({ queryKey: key, exact: true });
+      const previousPageData = queryClient.getQueryData(key);
 
       if (previousPageData) {
         const optimisticApp = {
@@ -136,7 +133,7 @@ const CandidateJobs = () => {
           }
         };
 
-        queryClient.setQueryData(['candidate', 'jobs_page', profile?.id], {
+        queryClient.setQueryData(key, {
           ...previousPageData,
           applications: [optimisticApp, ...(previousPageData.applications || [])]
         });
@@ -146,13 +143,13 @@ const CandidateJobs = () => {
       setCoverNote('');
       setNoticePeriod('Immediate');
 
-      return { previousPageData };
+      return { previousPageData,key };
     },
-    onSuccess: (data, variables) => {
+    onSuccess: (data, variables, context) => {
       toast.success(`Successfully applied for ${variables.job.title}!`);
       
-      if (data?.application) {
-        queryClient.setQueryData(['candidate', 'jobs_page', profile?.id], (old) => {
+      if (data?.application && context?.key) {
+        queryClient.setQueryData(context.key, (old) => {
           if (!old) return old;
           const filtered = (old.applications || []).filter(a => a.job_id !== variables.job.id);
           const realApp = {
@@ -175,7 +172,7 @@ const CandidateJobs = () => {
     },
     onError: (error, variables, context) => {
       if (context?.previousPageData) {
-        queryClient.setQueryData(['candidate', 'jobs_page', profile?.id], context.previousPageData);
+        queryClient.setQueryData(context.key, context.previousPageData);
       }
       console.error(error);
       toast.error('Failed to submit application.');
@@ -189,6 +186,7 @@ const CandidateJobs = () => {
       return;
     }
     applyMutation.mutate({ 
+      key: pageKey,
       job: selectedJob, 
       resumeUrl: selectedResumeUrl,
       noticePeriod,
@@ -211,8 +209,8 @@ const CandidateJobs = () => {
 
   const handleReset = () => {
     setSearchTerm('');
-    setFilterDept('');
-    setFilterType('');
+    changeDept('');
+    changeType('');
   };
 
   if ((isLoading || isLoadingJobs) && !pageData) {
@@ -224,15 +222,16 @@ const CandidateJobs = () => {
       {/* Mobile View */}
       <CandidateMobileJobs 
         jobs={jobs}
+        total={total}
         appliedJobs={appliedJobs}
         departments={departments}
         jobTypes={jobTypes}
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
         filterDept={filterDept}
-        setFilterDept={setFilterDept}
+        setFilterDept={changeDept}
         filterType={filterType}
-        setFilterType={setFilterType}
+        setFilterType={changeType}
         isProfileComplete={isProfileComplete}
         setSelectedJob={setSelectedJob}
         getStatusBadge={getStatusBadge}
@@ -251,7 +250,7 @@ const CandidateJobs = () => {
             <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2.5">
               <span>Available Positions</span>
               <span className="text-xs font-semibold text-[var(--brand-deep)] bg-[var(--brand-tint)] border border-[var(--brand)]/20 px-2.5 py-0.5 rounded-full">
-                {filteredJobs.length} Open Roles
+                {total} Open Roles
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--muted)] mt-1">
@@ -282,7 +281,7 @@ const CandidateJobs = () => {
               <select
                 id="department"
                 value={filterDept}
-                onChange={e => setFilterDept(e.target.value)}
+                onChange={e => changeDept(e.target.value)}
                 className="w-full h-10 px-3.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] text-xs font-semibold text-[var(--text)] focus:bg-[var(--surface)] focus:border-[var(--brand)] transition-all outline-none cursor-pointer"
               >
                 <option value="">All Departments</option>
@@ -299,7 +298,7 @@ const CandidateJobs = () => {
               <select
                 id="type"
                 value={filterType}
-                onChange={e => setFilterType(e.target.value)}
+                onChange={e => changeType(e.target.value)}
                 className="w-full h-10 px-3.5 rounded-full border border-[var(--line)] bg-[var(--surface-alt)] text-xs font-semibold text-[var(--text)] focus:bg-[var(--surface)] focus:border-[var(--brand)] transition-all outline-none cursor-pointer"
               >
                 <option value="">All Types</option>
@@ -456,6 +455,8 @@ const CandidateJobs = () => {
           )}
         </div>
       </div>
+
+      <ListPagination page={page} total={total} limit={limit} setPage={setPage} loading={isFetching} error={isError} retry={refetch}/>
 
       {/* Slide-Over Application Drawer */}
       {selectedJob && typeof document !== 'undefined' && createPortal(

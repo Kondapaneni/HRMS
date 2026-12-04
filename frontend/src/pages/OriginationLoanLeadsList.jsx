@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
+import ListPagination from '../components/ui/ListPagination';
 import { getLeads } from '../services/loanServices';
 import { 
   Search, 
@@ -23,60 +24,32 @@ import { maskPhoneNumber } from '../utils/phoneUtils';
 const OriginationLoanLeadsList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState('All');
+  const [selectedStatusFilter, setStatusFilter] = useState('All');
+  const [page, setPage] = useState(1);
+  const setSelectedStatusFilter = (status) => { setStatusFilter(status); setPage(1); };
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
 
   // Debounce the search input
   React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 300);
+    const timer = setTimeout(() => { setDebouncedSearch(searchTerm); setPage(1); }, 300);
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const { data: response, isLoading, isFetching, error } = useQuery({
-    queryKey: ['origination', 'leads', 'list', debouncedSearch],
+  const { data: response, isLoading, isFetching, error, refetch } = useQuery({
+    queryKey: ['origination', 'leads', 'list', debouncedSearch, 'page', selectedStatusFilter, page],
     queryFn: getLeads,
   });
-
-  const rawLeads = response?.leads || [];
-
-  const filteredLeads = useMemo(() => {
-    let result = rawLeads;
-
-    if (selectedStatusFilter !== 'All') {
-      result = result.filter(lead => {
-        if (selectedStatusFilter === 'Active/In Progress') {
-          return lead.status === 'Active' || lead.status === 'In Progress';
-        }
-        return lead.status === selectedStatusFilter;
-      });
+  const filteredLeads = response?.leads || [];
+  const total = response?.total ?? 0;
+  const statusCounts = response?.stats || { All: 0, New: 0, 'Follow Up': 0, Converted: 0, 'Not Interested': 0 };
+  React.useEffect(() => {
+    if (response && !isFetching) {
+      const last = Math.max(1, Math.ceil(total / 25));
+      if (page > last) setPage(last);
     }
-
-    if (debouncedSearch && debouncedSearch.trim()) {
-      const term = debouncedSearch.trim().toLowerCase();
-      result = result.filter(lead => {
-        return (
-          lead.name?.toLowerCase().includes(term) ||
-          lead.phone?.toLowerCase().includes(term) ||
-          lead.address?.toLowerCase().includes(term) ||
-          lead.loan_type?.toLowerCase().includes(term) ||
-          lead.product_type?.toLowerCase().includes(term)
-        );
-      });
-    }
-
-    return result;
-  }, [rawLeads, selectedStatusFilter, debouncedSearch]);
-
-  const statusCounts = useMemo(() => {
-    const counts = { All: rawLeads.length, New: 0, 'Follow Up': 0, Converted: 0, 'Not Interested': 0 };
-    rawLeads.forEach(l => {
-      if (counts[l.status] !== undefined) {
-        counts[l.status] += 1;
-      }
-    });
-    return counts;
-  }, [rawLeads]);
+  }, [response, isFetching, total, page]);
+  const pagination = {page, total, limit:25, setPage, loading:isFetching, error, retry:refetch};
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -124,7 +97,7 @@ const OriginationLoanLeadsList = () => {
     <>
       {/* Mobile View */}
       <div className="md:hidden">
-        <OriginationMobileLoanLeadsList />
+        <OriginationMobileLoanLeadsList {...{searchTerm,setSearchTerm,selectedStatusFilter,setSelectedStatusFilter,filteredLeads,statusCounts,isLoading,error,pagination}} />
       </div>
 
       {/* Web Desktop Experience */}
@@ -138,7 +111,7 @@ const OriginationLoanLeadsList = () => {
             <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2">
               <span>Loan Leads Directory</span> 
               <span className="text-xs font-semibold text-[var(--brand-deep)] bg-[var(--brand-tint)] px-2.5 py-0.5 rounded-full">
-                {rawLeads.length} Total
+                {statusCounts.All} Total
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--muted)] mt-0.5">
@@ -295,6 +268,7 @@ const OriginationLoanLeadsList = () => {
               </table>
             </div>
           )}
+          <ListPagination {...pagination} />
         </div>
       </div>
 

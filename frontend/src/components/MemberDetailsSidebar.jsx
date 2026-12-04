@@ -14,6 +14,7 @@ const MemberDetailsSidebar = ({ isOpen, onClose, member, type = 'loan' }) => {
   const { data: appsResponse, isLoading: isLoadingApps } = useQuery({
     queryKey: ['origination', 'applications', 'list'],
     queryFn: getLoanApplications,
+    enabled: isOpen && !!member && !isSale,
   });
 
   const createdLeadIds = React.useMemo(() => {

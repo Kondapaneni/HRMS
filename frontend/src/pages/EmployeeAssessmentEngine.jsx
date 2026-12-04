@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Clock, ChevronLeft, ChevronRight, Send, AlertTriangle,
   Circle, CheckCircle2, Save, ShieldAlert, Loader2, ArrowLeft,
@@ -11,6 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 const EmployeeAssessmentEngine = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const location = useLocation();
   const assessmentId = location.state?.assessmentId;
 
@@ -100,6 +102,7 @@ const EmployeeAssessmentEngine = () => {
         submit_reason: reason
       });
 
+      void queryClient.invalidateQueries({ queryKey: ['employeeAssessments'] });
       // Exit fullscreen safely
       if (document.fullscreenElement) {
         try { await document.exitFullscreen(); } catch (e) { /* ignore */ }
@@ -121,7 +124,7 @@ const EmployeeAssessmentEngine = () => {
       setUploadProgress('');
       submittedRef.current = false;
     }
-  }, [navigate]);
+  }, [navigate, queryClient]);
 
   // ===================== INITIAL LOAD =====================
   useEffect(() => {
@@ -133,6 +136,7 @@ const EmployeeAssessmentEngine = () => {
     const startExam = async () => {
       try {
         const res = await api.post(`/employee/assessments/${assessmentId}/start`);
+        void queryClient.invalidateQueries({ queryKey: ['employeeAssessments'] });
         setExamData(res.data);
         setAnswers(res.data.saved_answers || {});
 
@@ -155,7 +159,7 @@ const EmployeeAssessmentEngine = () => {
     };
 
     startExam();
-  }, [assessmentId, navigate]);
+  }, [assessmentId, navigate, queryClient]);
 
   // ===================== FULLSCREEN + BACK BUTTON BLOCK =====================
   useEffect(() => {

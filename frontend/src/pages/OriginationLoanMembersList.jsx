@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
-import { getLeads, getLoanApplications } from '../services/loanServices';
+import ListPagination from '../components/ui/ListPagination';
+import { getLoanMembersPage } from '../services/loanServices';
 import { Search, Loader2, Eye, Phone, MapPin } from 'lucide-react';
 import { format } from 'date-fns';
 import MemberDetailsSidebar from '../components/MemberDetailsSidebar';
@@ -12,43 +13,22 @@ const OriginationLoanMembersList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedMember, setSelectedMember] = useState(null);
+  const [page,setPage] = useState(1);
 
   // Debounce the search input
   React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 300);
+    const timer = setTimeout(() => {setDebouncedSearch(searchTerm);setPage(1);}, 300);
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  const { data: response, isLoading, isFetching, error } = useQuery({
-    queryKey: ['origination', 'leads', 'list', debouncedSearch],
-    queryFn: getLeads,
+  const {data:response,isLoading,isFetching,error,refetch}=useQuery({
+    queryKey:['origination','leads','members',debouncedSearch,page],
+    queryFn:getLoanMembersPage,
   });
-
-  // Pre-fetch applications list so member details and sidebar load status instantly without flicker
-  useQuery({
-    queryKey: ['origination', 'applications', 'list'],
-    queryFn: getLoanApplications,
-  });
-
-  // Filter only converted leads and group by phone
-  const convertedLeads = (response?.leads || []).filter(lead => lead.status === 'Converted');
-  const members = Object.values(convertedLeads.reduce((acc, lead) => {
-    if (!acc[lead.phone]) {
-      acc[lead.phone] = {
-        id: lead.phone,
-        lead_id: lead.id,
-        name: lead.name,
-        phone: lead.phone,
-        address: lead.address,
-        updated_at: lead.updated_at,
-        created_at: lead.created_at,
-        status: 'Converted',
-        loans: []
-      };
-    }
-    acc[lead.phone].loans.push(lead);
-    return acc;
-  }, {}));
+  const members=response?.members||[];
+  const total=response?.total??0;
+  React.useEffect(()=>{if(response&&!isFetching&&page>Math.max(1,Math.ceil(total/25)))setPage(Math.max(1,Math.ceil(total/25)));},[response,isFetching,page,total]);
+  const pagination={page,total,limit:25,setPage,loading:isFetching,error,retry:refetch};
 
   const formatLoanTypes = (loans) => {
     if (!loans || loans.length === 0) return 'Personal Loan';
@@ -64,7 +44,7 @@ const OriginationLoanMembersList = () => {
     <>
       {/* Mobile View */}
       <div className="md:hidden">
-        <OriginationMobileLoanMemberList />
+        <OriginationMobileLoanMemberList {...{searchTerm,setSearchTerm,members,total,isLoading,error,pagination}} />
       </div>
 
       {/* Web Desktop Experience */}
@@ -78,7 +58,7 @@ const OriginationLoanMembersList = () => {
             <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2">
               <span>Converted Loan Members</span> 
               <span className="text-xs font-semibold text-[var(--badge-success-text)] bg-[var(--badge-success-bg)] px-2.5 py-0.5 rounded-full">
-                {members.length} Converted
+                {total} Converted
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--muted)] mt-0.5">
@@ -183,6 +163,7 @@ const OriginationLoanMembersList = () => {
               </table>
             </div>
           )}
+          <ListPagination {...pagination} />
         </div>
       </div>
 

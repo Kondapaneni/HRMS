@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import SearchBar from '../components/ui/SearchBar';
+import ListPagination from '../components/ui/ListPagination';
 import { 
   Search, 
   Phone, 
@@ -17,65 +17,10 @@ import {
   Users
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { getSalesLeads } from '../services/salesServices';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 
-const OriginationMobileSaleLeadsList = () => {
-  const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState('All');
-
-  // Debounce search input
-  React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
-
-  const { data: response, isLoading, error } = useQuery({
-    queryKey: ['sales', 'leads', 'list', debouncedSearch],
-    queryFn: () => getSalesLeads({ search: debouncedSearch }),
-  });
-
-  const rawLeads = response?.leads || response?.data || [];
-
-  const filteredLeads = useMemo(() => {
-    let result = rawLeads;
-
-    if (selectedStatusFilter !== 'All') {
-      result = result.filter(lead => {
-        if (selectedStatusFilter === 'Active/In Progress') {
-          return lead.status === 'Active' || lead.status === 'In Progress';
-        }
-        return lead.status === selectedStatusFilter;
-      });
-    }
-
-    if (debouncedSearch && debouncedSearch.trim()) {
-      const term = debouncedSearch.trim().toLowerCase();
-      result = result.filter(lead => {
-        return (
-          lead.name?.toLowerCase().includes(term) ||
-          lead.phone?.toLowerCase().includes(term) ||
-          lead.address?.toLowerCase().includes(term) ||
-          lead.product_type?.toLowerCase().includes(term) ||
-          lead.loan_type?.toLowerCase().includes(term)
-        );
-      });
-    }
-
-    return result;
-  }, [rawLeads, selectedStatusFilter, debouncedSearch]);
-
-  const statusCounts = useMemo(() => {
-    const counts = { All: rawLeads.length, New: 0, 'Follow Up': 0, Converted: 0, 'Not Interested': 0 };
-    rawLeads.forEach(l => {
-      if (counts[l.status] !== undefined) {
-        counts[l.status] += 1;
-      }
-    });
-    return counts;
-  }, [rawLeads]);
+const OriginationMobileSaleLeadsList = ({searchTerm,setSearchTerm,selectedStatusFilter,setSelectedStatusFilter,filteredLeads,statusCounts,isLoading,error,pagination}) => {
+  const navigate=useNavigate();
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -150,7 +95,7 @@ const OriginationMobileSaleLeadsList = () => {
             </button>
           </div>
           <p className="text-xs font-medium text-[var(--muted)] mt-1">
-            {rawLeads.length} Total Prospect Entries
+            {statusCounts.All} Total Prospect Entries
           </p>
         </div>
       </section>
@@ -275,6 +220,7 @@ const OriginationMobileSaleLeadsList = () => {
             })
           )}
         </div>
+        <ListPagination {...pagination} />
       </div>
 
     </div>

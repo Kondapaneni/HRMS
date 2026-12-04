@@ -137,8 +137,7 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
     
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = $params['search'] ?? '';
 
     $user = $request->getAttribute('user');
@@ -179,14 +178,14 @@ $app->get('/api/admin/leaves', function (Request $request, Response $response, $
 
     // Get leaves with pagination
     $query = '
-        SELECT l.*, 
+        SELECT l.id, l."employeeId", l."leaveType", l."startDate", l."endDate", l.days, l.reason, l.status, l."appliedDate", l."approvedBy", l."createdAt", l."updatedAt", 
                e."firstName" as "empFirstName", e."lastName" as "empLastName", e."employeeId" as "empCode",
                u."firstName" as "appFirstName", u."lastName" as "appLastName"
         FROM leaves l
         LEFT JOIN employee e ON l."employeeId" = e."userId"
         LEFT JOIN users u ON l."approvedBy" = u.id
         ' . $whereClause . '
-        ORDER BY l."startDate" DESC
+        ORDER BY l."startDate" DESC, l.id DESC
         LIMIT ? OFFSET ?
     ';
     

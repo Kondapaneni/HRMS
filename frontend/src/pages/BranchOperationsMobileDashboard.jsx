@@ -1,8 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { getBranchDashboardData } from '../services/loanServices';
 import PageLoader from '../components/PageLoader';
 import { 
   Users, 
@@ -38,11 +36,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { format } from 'date-fns';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 
-const BranchOperationsMobileDashboard = () => {
+const BranchOperationsMobileDashboard = ({ data, isLoading, selectedPipeline, setSelectedPipeline, selectedEmployee, setSelectedEmployee, filteredCreators }) => {
   const { profile } = useAuth();
   const navigate = useNavigate();
-  const [selectedPipeline, setSelectedPipeline] = useState('all'); // 'all' | 'loans' | 'sales'
-  const [selectedEmployee, setSelectedEmployee] = useState('all');
   const [chartTab, setChartTab] = useState('daily'); // 'daily' | 'monthly'
   const [activityTab, setActivityTab] = useState('leads'); // 'leads' | 'applications'
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -59,35 +55,9 @@ const BranchOperationsMobileDashboard = () => {
     return 'Good Evening';
   };
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['branchOperationsDashboard', selectedEmployee, selectedPipeline],
-    queryFn: getBranchDashboardData
-  });
-
   const branch = data?.branch || { name: 'Assigned Branch' };
-  const allCreators = data?.creators || [];
   const recentLeads = data?.recentLeads || [];
   const recentApplications = data?.recentApplications || [];
-
-  const filteredCreators = useMemo(() => {
-    if (selectedPipeline === 'loans') {
-      return allCreators.filter(c => c.has_loans !== false);
-    }
-    if (selectedPipeline === 'sales') {
-      return allCreators.filter(c => c.has_sales !== false);
-    }
-    return allCreators;
-  }, [allCreators, selectedPipeline]);
-
-  // When pipeline changes, verify selectedEmployee exists in filtered list; if not, reset to 'all'
-  useEffect(() => {
-    if (selectedEmployee !== 'all' && filteredCreators.length > 0) {
-      const exists = filteredCreators.some(c => c.userId === selectedEmployee);
-      if (!exists) {
-        setSelectedEmployee('all');
-      }
-    }
-  }, [selectedPipeline, filteredCreators, selectedEmployee]);
 
   const stats = data?.stats || {
     total_leads_month: 0,

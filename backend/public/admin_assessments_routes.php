@@ -13,10 +13,7 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
     $queryParams = $request->getQueryParams();
     $department = trim($queryParams['department'] ?? '');
     $search = trim($queryParams['search'] ?? '');
-    $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 50;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams);
 
     $db = new Database();
     $conn = $db->getConnection();
@@ -31,15 +28,14 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         }
 
         if (!empty($search)) {
-            $where[] = '(title ILIKE ? OR department ILIKE ? OR description ILIKE ?)';
+            $where[] = '(title ILIKE ? OR department ILIKE ?)';
             $searchTerm = '%' . $search . '%';
-            $params[] = $searchTerm;
             $params[] = $searchTerm;
             $params[] = $searchTerm;
         }
 
         $whereClause = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
-        $sql = "SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, status, assessment_date, questions_count, selected_questions, assigned_employee_ids, created_by, created_at, updated_at FROM assessments {$whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?";
+        $sql = "SELECT id, title, department, duration_minutes, passing_percentage, max_attempts, marks_per_question, randomize_questions, randomize_options, result_visibility, status, assessment_date, questions_count, selected_questions, assigned_employee_ids, created_by, created_at, updated_at FROM assessments {$whereClause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
         $stmt = $conn->prepare($sql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -50,14 +46,15 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         $stmt->execute();
         $assessments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $countSql = "SELECT COUNT(*) FROM assessments {$whereClause}";
+        $countSql = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status IS NULL OR status = '' OR lower(status)='active') AS active, COUNT(DISTINCT COALESCE(NULLIF(department,''),'General')) AS depts, COALESCE(SUM(CASE WHEN jsonb_typeof(selected_questions)='array' THEN jsonb_array_length(selected_questions) ELSE 0 END),0) AS \"totalQuestions\", COALESCE(ROUND(AVG(COALESCE(NULLIF(trunc(passing_percentage),0),70))),70) AS \"avgPass\" FROM assessments {$whereClause}";
         $stmtCount = $conn->prepare($countSql);
         $paramIndex = 1;
         foreach ($params as $p) {
             $stmtCount->bindValue($paramIndex++, $p);
         }
         $stmtCount->execute();
-        $totalCount = (int)$stmtCount->fetchColumn();
+        $stats = array_map('intval', $stmtCount->fetch(PDO::FETCH_ASSOC));
+        $totalCount = $stats['total'];
 
         foreach ($assessments as &$a) {
             $a['instructions'] = AssessmentConstants::DEFAULT_INSTRUCTIONS;
@@ -71,7 +68,8 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
         $response->getBody()->write(json_encode([
             'data' => $assessments,
             'assessments' => $assessments,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'stats' => $stats
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
@@ -84,10 +82,7 @@ $app->get('/api/admin/assessments', function (Request $request, Response $respon
 $app->get('/api/admin/assessments/attempts', function (Request $request, Response $response, $args) {
     $queryParams = $request->getQueryParams();
     $assessmentId = $queryParams['assessment_id'] ?? null;
-    $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 50;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams);
 
     $db = new Database();
     $conn = $db->getConnection();
@@ -100,8 +95,19 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
             $params[] = $assessmentId;
         }
 
+        $search = trim((string)($queryParams['search'] ?? ''));
+        $status = $queryParams['status'] ?? 'all';
+        if ($status === 'passed') $whereSql .= ' AND att.passed IS TRUE';
+        if ($status === 'failed') $whereSql .= ' AND att.passed IS NOT TRUE';
+        if ($status === 'violation') $whereSql .= " AND COALESCE(att.submit_reason,'') NOT IN ('','manual','normal','time_expired')";
+        if ($search !== '') {
+            $whereSql .= " AND (COALESCE(e.\"firstName\" || ' ' || e.\"lastName\", u.\"firstName\" || ' ' || u.\"lastName\", 'Unknown Employee') ILIKE ? OR COALESCE(e.email,u.email,'') ILIKE ? OR e.\"employeeId\" ILIKE ? OR a.title ILIKE ?)";
+            $params = array_merge($params,array_fill(0,4,'%'.$search.'%'));
+        }
+        $from = 'FROM assessment_attempts att JOIN assessments a ON att.assessment_id = a.id LEFT JOIN employee e ON att.employee_id = e."userId" OR att.employee_id = e.id LEFT JOIN users u ON att.employee_id = u.id';
+
         $sql = "
-            SELECT att.*, 
+            SELECT att.id, att.assessment_id, att.employee_id, att.attempt_number, att.start_time, att.end_time, att.status, att.answers_data, att.score, att.total_marks, att.percentage, att.passed, att.submit_reason, att.created_at, att.updated_at, 
                    att.score as total_score,
                    att.total_marks as max_score,
                    a.title as assessment_title, 
@@ -111,12 +117,9 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
                    COALESCE(e.email, u.email, '') as employee_email,
                    COALESCE(e.department, u.department, 'General') as employee_department,
                    e.\"employeeId\" as employee_code
-            FROM assessment_attempts att
-            JOIN assessments a ON att.assessment_id = a.id
-            LEFT JOIN employee e ON att.employee_id = e.\"userId\" OR att.employee_id = e.id
-            LEFT JOIN users u ON att.employee_id = u.id
+            {$from}
             {$whereSql}
-            ORDER BY COALESCE(att.end_time, att.start_time) DESC
+            ORDER BY COALESCE(att.end_time, att.start_time) DESC, att.id DESC
             LIMIT ? OFFSET ?
         ";
 
@@ -130,7 +133,7 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
         $stmt->execute();
         $attempts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $countSql = "SELECT COUNT(*) FROM assessment_attempts att {$whereSql}";
+        $countSql = "SELECT COUNT(*) {$from} {$whereSql}";
         $stmtCount = $conn->prepare($countSql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -138,6 +141,14 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
         }
         $stmtCount->execute();
         $totalCount = (int)$stmtCount->fetchColumn();
+
+        // Global dashboard totals, independent of filters and pagination.
+        $stats = array_map('intval', $conn->query("SELECT COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE passed IS TRUE) AS \"passedCount\",
+            COALESCE(ROUND(100.0*COUNT(*) FILTER (WHERE passed IS TRUE)/NULLIF(COUNT(*),0)),0) AS \"passRate\",
+            COALESCE(ROUND(AVG(COALESCE(percentage,0))),0) AS \"avgScore\",
+            COUNT(*) FILTER (WHERE COALESCE(submit_reason,'') NOT IN ('','manual','normal','time_expired')) AS \"violationsCount\"
+            FROM assessment_attempts WHERE status != 'in_progress'")->fetch(PDO::FETCH_ASSOC));
 
         foreach ($attempts as &$att) {
             $att['score'] = isset($att['score']) ? (float)$att['score'] : 0;
@@ -170,7 +181,8 @@ $app->get('/api/admin/assessments/attempts', function (Request $request, Respons
         $response->getBody()->write(json_encode([
             'data' => $attempts,
             'attempts' => $attempts,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'stats' => $stats
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {
@@ -418,10 +430,7 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
     $queryParams = $request->getQueryParams();
     $department = trim($queryParams['department'] ?? '');
     $search = trim($queryParams['search'] ?? '');
-    $limit = isset($queryParams['limit']) ? (int)$queryParams['limit'] : 50;
-    $offset = isset($queryParams['offset']) ? (int)$queryParams['offset'] : (isset($queryParams['page']) ? (max(1, (int)$queryParams['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($queryParams);
 
     $db = new Database();
     $conn = $db->getConnection();
@@ -444,7 +453,7 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         }
 
         $whereClause = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
-        $sql = "SELECT id, department, question_type, question_text, options, correct_option, correct_options, created_by, created_at, updated_at FROM department_question_bank {$whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?";
+        $sql = "SELECT id, department, question_type, question_text, options, correct_option, correct_options, created_by, created_at, updated_at FROM department_question_bank {$whereClause} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?";
         $stmt = $conn->prepare($sql);
         $paramIndex = 1;
         foreach ($params as $p) {
@@ -455,14 +464,15 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         $stmt->execute();
         $questions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $countSql = "SELECT COUNT(*) FROM department_question_bank {$whereClause}";
+        $countSql = "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE question_type IS NULL OR question_type='' OR question_type='mcq_single') AS single, COUNT(*) FILTER (WHERE question_type='mcq_multiple') AS multiple, COUNT(DISTINCT department) AS depts FROM department_question_bank {$whereClause}";
         $stmtCount = $conn->prepare($countSql);
         $paramIndex = 1;
         foreach ($params as $p) {
             $stmtCount->bindValue($paramIndex++, $p);
         }
         $stmtCount->execute();
-        $totalCount = (int)$stmtCount->fetchColumn();
+        $stats = array_map('intval', $stmtCount->fetch(PDO::FETCH_ASSOC));
+        $totalCount = $stats['total'];
 
         // Decode options and correct_options json
         foreach ($questions as &$q) {
@@ -490,7 +500,8 @@ $app->get('/api/admin/questions', function (Request $request, Response $response
         $response->getBody()->write(json_encode([
             'data' => $questions,
             'questions' => $questions,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'stats' => $stats
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {

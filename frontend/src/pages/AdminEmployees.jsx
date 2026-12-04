@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
-import { Search, Plus, MoreVertical, Eye, Edit, Settings, Loader2, Users } from 'lucide-react';
+import { Search, Plus, MoreVertical, Eye, Edit, Settings, Loader2, Users, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
@@ -14,26 +14,37 @@ const AdminEmployees = () => {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const limit = 25;
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    if (search === debouncedSearch) return;
+    const timer = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 300);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
-  const { data: employees = [], isLoading: initialLoading, isFetching } = useQuery({
-    queryKey: ['admin', 'employees', debouncedSearch],
+  const { data, isLoading: initialLoading, isFetching, isPlaceholderData, isError, refetch } = useQuery({
+    queryKey: ['admin', 'employees', debouncedSearch, page],
     queryFn: async () => {
-      const res = await api.get(`/admin/employees?search=${encodeURIComponent(debouncedSearch)}`);
-      return res.data.employees || [];
+      const res = await api.get('/admin/employees', { params: { search: debouncedSearch, limit, offset: (page - 1) * limit } });
+      return res.data;
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) => previousQuery?.queryKey?.[2] === debouncedSearch ? previousData : undefined,
     staleTime: 30 * 1000,
     onError: () => toast.error('Failed to load employees'),
   });
 
+  const employees = data?.employees || [];
+  const total = Number(data?.total) || 0;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  useEffect(() => {
+    if (data && !isFetching && page > totalPages) setPage(totalPages);
+  }, [data, isFetching, page, totalPages]);
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setDebouncedSearch(search);
+    setPage(1);
   };
 
   const formatDate = (dateString) => {
@@ -76,7 +87,7 @@ const AdminEmployees = () => {
               Employees directory
             </h1>
             <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[var(--brand-tint)] text-[var(--brand-deep)]">
-              {employees.length} total
+              {total} total
             </span>
           </div>
           <p className="text-xs text-[var(--muted)] mt-0.5">
@@ -121,7 +132,9 @@ const AdminEmployees = () => {
 
         {/* Table Body */}
         <div className="flex-1 overflow-x-auto min-h-[300px] relative pb-28">
-          {initialLoading && employees.length === 0 ? (
+          {isError ? (
+            <div role="alert" className="flex flex-col items-center gap-3 py-16 text-sm text-[var(--muted)]">Unable to load employees.<Button variant="secondary" onClick={() => refetch()}>Retry</Button></div>
+          ) : (isPlaceholderData || (initialLoading && employees.length === 0)) ? (
             <div className="flex items-center justify-center h-64">
               <Loader2 className="h-7 w-7 animate-spin text-[var(--brand-deep)]" />
             </div>
@@ -254,6 +267,14 @@ const AdminEmployees = () => {
               </tbody>
             </table>
           )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] p-4 text-xs text-[var(--muted)]" aria-label="Employee pagination">
+          <span aria-live="polite">{isPlaceholderData ? 'Loading page…' : total ? `${(page - 1) * limit + 1}–${Math.min(page * limit, total)} of ${total}` : '0 employees'}</span>
+          <div className="flex items-center gap-3">
+            <button type="button" aria-label="Previous page" disabled={page <= 1 || isFetching} onClick={() => setPage(p => Math.max(1, p - 1))} className="rounded-full border border-[var(--line)] p-2 disabled:opacity-40"><ChevronLeft size={16} /></button>
+            <span>Page {page} of {totalPages}</span>
+            <button type="button" aria-label="Next page" disabled={page >= totalPages || isFetching} onClick={() => setPage(p => Math.min(totalPages, p + 1))} className="rounded-full border border-[var(--line)] p-2 disabled:opacity-40"><ChevronRight size={16} /></button>
+          </div>
         </div>
       </div>
 

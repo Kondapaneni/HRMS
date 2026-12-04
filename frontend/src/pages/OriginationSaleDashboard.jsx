@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getSalesDashboardData, getSalesLeads } from '../services/salesServices';
+import { getSalesDashboardData } from '../services/salesServices';
 import { 
   Users, 
   TrendingUp, 
@@ -38,12 +38,8 @@ const OriginationSaleDashboard = () => {
     queryFn: getSalesDashboardData
   });
 
-  const { data: leadsResponse, isLoading: leadsLoading } = useQuery({
-    queryKey: ['sales', 'leads', 'recent'],
-    queryFn: () => getSalesLeads()
-  });
-
-  const recentLeads = (leadsResponse?.leads || []).slice(0, 5);
+  const recentLeads = (data?.recentLeads || []).slice(0, 5);
+  const leadsLoading = isLoading;
 
   const stats = data?.stats || {
     total_leads_month: 0,
@@ -112,7 +108,7 @@ const OriginationSaleDashboard = () => {
     <>
       {/* Mobile View */}
       <div className="md:hidden">
-        <OriginationMobileSaleDashboard />
+        <OriginationMobileSaleDashboard dashboardData={data} isDashboardLoading={isLoading} />
       </div>
 
       {/* Web Desktop Experience */}

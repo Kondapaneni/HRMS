@@ -20,7 +20,7 @@ $app->get('/api/employee/attendance', function (Request $request, Response $resp
         $endDate = date('Y-m-t', strtotime($startDate));
         
         $stmt = $conn->prepare('
-            SELECT a.*, e."shiftTime", s."startTime" as "shiftStartTime", s."endTime" as "shiftEndTime" 
+            SELECT a.id, a."employeeId", a.date, a."checkIn", a."checkOut", a.hours, a.status, a."isRegularized", a."checkInPhoto", a."checkOutPhoto", a."checkInLat", a."checkInLng", a."checkInAddress", a."checkOutLat", a."checkOutLng", a."checkOutAddress", a."createdAt", a."updatedAt", e."shiftTime", s."startTime" as "shiftStartTime", s."endTime" as "shiftEndTime" 
             FROM attendance a 
             JOIN employee e ON a."employeeId" = e."userId" 
             LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel"
@@ -30,7 +30,7 @@ $app->get('/api/employee/attendance', function (Request $request, Response $resp
         $stmt->execute([$decodedToken->id, $startDate, $endDate]);
     } else {
         $stmt = $conn->prepare('
-            SELECT a.*, e."shiftTime", s."startTime" as "shiftStartTime", s."endTime" as "shiftEndTime" 
+            SELECT a.id, a."employeeId", a.date, a."checkIn", a."checkOut", a.hours, a.status, a."isRegularized", a."checkInPhoto", a."checkOutPhoto", a."checkInLat", a."checkInLng", a."checkInAddress", a."checkOutLat", a."checkOutLng", a."checkOutAddress", a."createdAt", a."updatedAt", e."shiftTime", s."startTime" as "shiftStartTime", s."endTime" as "shiftEndTime" 
             FROM attendance a 
             JOIN employee e ON a."employeeId" = e."userId" 
             LEFT JOIN shift_times s ON e."shiftTime" = s."shiftLabel"

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import SearchBar from '../components/ui/SearchBar';
+import ListPagination from '../components/ui/ListPagination';
 import { 
   Search, 
   Phone, 
@@ -15,60 +15,11 @@ import {
   FileText
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { getLeads, getLoanApplications } from '../services/loanServices';
 import { maskPhoneNumber } from '../utils/phoneUtils';
 
-const OriginationMobileLoanMemberList = () => {
-  const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-
-  // Debounce search input
-  React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
-
-  const { data: response, isLoading, error } = useQuery({
-    queryKey: ['origination', 'leads', 'list', debouncedSearch],
-    queryFn: getLeads,
-  });
-
-  // Pre-fetch applications list so mobile member details load status instantly without flicker
-  useQuery({
-    queryKey: ['origination', 'applications', 'list'],
-    queryFn: getLoanApplications,
-  });
-
-  // Filter only converted leads and group by phone
-  const convertedLeads = (response?.leads || []).filter(lead => lead.status === 'Converted');
-  const members = Object.values(convertedLeads.reduce((acc, lead) => {
-    if (!acc[lead.phone]) {
-      acc[lead.phone] = {
-        id: lead.phone,
-        lead_id: lead.id,
-        name: lead.name,
-        phone: lead.phone,
-        address: lead.address,
-        updated_at: lead.updated_at,
-        created_at: lead.created_at,
-        status: 'Converted',
-        loans: []
-      };
-    }
-    acc[lead.phone].loans.push(lead);
-    return acc;
-  }, {}));
-
-  const filteredMembers = members.filter(member => {
-    if (!searchTerm) return true;
-    const term = searchTerm.toLowerCase();
-    return (
-      member.name?.toLowerCase().includes(term) ||
-      member.phone?.includes(term) ||
-      member.address?.toLowerCase().includes(term)
-    );
-  });
+const OriginationMobileLoanMemberList = ({searchTerm,setSearchTerm,members,total,isLoading,error,pagination}) => {
+  const navigate=useNavigate();
+  const filteredMembers=members;
 
   const formatLoanTypes = (loans) => {
     if (!loans || loans.length === 0) return 'Personal Loan';
@@ -95,7 +46,7 @@ const OriginationMobileLoanMemberList = () => {
             </h2>
           </div>
           <p className="text-xs font-medium text-[var(--muted)] mt-1">
-            {members.length} Verified Borrower Profiles
+            {total} Verified Borrower Profiles
           </p>
         </div>
       </section>
@@ -206,6 +157,7 @@ const OriginationMobileLoanMemberList = () => {
             })
           )}
         </div>
+        <ListPagination {...pagination} />
       </div>
 
     </div>

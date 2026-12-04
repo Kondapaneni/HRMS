@@ -74,7 +74,13 @@ $app->group('/api/sales', function (\Slim\Routing\RouteCollectorProxy $group) {
                 ? round((($totalLeadsMonth - $totalLeadsLastMonth) / $totalLeadsLastMonth) * 100)
                 : ($totalLeadsMonth > 0 ? 100 : 0);
 
+            // The two responsive views only render the five newest owner-scoped leads.
+            $stmt = $conn->prepare("SELECT id, name, phone, address, status, product_type, created_at FROM public.sale_leads WHERE created_by = :uid ORDER BY created_at DESC, id DESC LIMIT 5");
+            $stmt->execute([':uid' => $user->id]);
+            $recentLeads = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
             $response->getBody()->write(json_encode([
+                'recentLeads' => $recentLeads,
                 'stats' => [
                     'total_leads_month' => (int)$totalLeadsMonth,
                     'percent_change_total' => $percentChangeTotal,

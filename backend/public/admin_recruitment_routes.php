@@ -15,10 +15,7 @@ $app->get('/api/admin/candidates', function (Request $request, Response $respons
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = trim($params['search'] ?? '');
 
     $where = "WHERE role IN ('candidate', 'employee')";
@@ -30,7 +27,7 @@ $app->get('/api/admin/candidates', function (Request $request, Response $respons
     }
     
     try {
-        $stmt = $conn->prepare("SELECT id, \"firstName\", \"lastName\", email FROM users {$where} ORDER BY \"firstName\" ASC, \"lastName\" ASC LIMIT ? OFFSET ?");
+        $stmt = $conn->prepare("SELECT id, \"firstName\", \"lastName\", email FROM users {$where} ORDER BY \"firstName\" ASC, \"lastName\" ASC, id ASC LIMIT ? OFFSET ?");
         $paramIndex = 1;
         foreach ($queryParams as $p) {
             $stmt->bindValue($paramIndex++, $p);
@@ -64,10 +61,7 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = trim($params['search'] ?? '');
 
     $where = '';
@@ -81,11 +75,11 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
     try {
         // We need to fetch jobs along with the count of applications
         $stmt = $conn->prepare("
-            SELECT j.*, 
+            SELECT j.id, j.title, j.department, j.location, j.type, j.status, j.description, j.experience, j.salary_min, j.salary_max, j.vacancy, j.skills, j.qualification, j.deadline, j.description_pdf_url, j.created_at, j.updated_at, 
                    (SELECT COUNT(*) FROM applications a WHERE a.job_id = j.id) as applications_count
             FROM jobs j
             {$where}
-            ORDER BY j.created_at DESC
+            ORDER BY j.created_at DESC, j.id DESC
             LIMIT ? OFFSET ?
         ");
         $paramIndex = 1;
@@ -112,10 +106,12 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
         }
         $stmtCount->execute();
         $totalCount = (int)$stmtCount->fetchColumn();
+        $published = (int)$conn->query("SELECT COUNT(*) FROM jobs WHERE status='Published'")->fetchColumn();
 
         $response->getBody()->write(json_encode([
             'jobs' => $jobs,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'published' => $published
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
@@ -125,6 +121,18 @@ $app->get('/api/admin/jobs', function (Request $request, Response $response, $ar
 })->add(new AuthMiddleware(['admin'], 'recruitment'));
 
 // Create a new job
+// Lightweight complete selector, served in bounded pages.
+$app->get('/api/admin/jobs/options', function (Request $request, Response $response) {
+    $conn=(new Database())->getConnection();
+    [$limit,$offset]=\App\Utils\Pagination::bounds($request->getQueryParams());
+    $stmt=$conn->prepare('SELECT id,title FROM jobs ORDER BY title,id LIMIT ? OFFSET ?');
+    $stmt->bindValue(1,$limit,PDO::PARAM_INT);
+    $stmt->bindValue(2,$offset,PDO::PARAM_INT);
+    $stmt->execute();
+    $response->getBody()->write(json_encode(['jobs'=>$stmt->fetchAll(PDO::FETCH_ASSOC),'total'=>(int)$conn->query('SELECT COUNT(*) FROM jobs')->fetchColumn()]));
+    return $response->withHeader('Content-Type','application/json');
+})->add(new AuthMiddleware(['admin'], 'recruitment'));
+
 $app->post('/api/admin/jobs', function (Request $request, Response $response, $args) {
     $data = $request->getParsedBody() ?? [];
     $file = $request->getUploadedFiles()['description_file'] ?? null;
@@ -228,10 +236,7 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = trim($params['search'] ?? '');
 
     try {
@@ -244,15 +249,24 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
             $queryParams = [$searchTerm, $searchTerm, $searchTerm, $searchTerm];
         }
 
+        foreach (['job_id'=>'a.job_id','status'=>'a.status'] as $param=>$column) {
+            if (isset($params[$param]) && is_string($params[$param]) && $params[$param]!=='') {
+                $where .= ($where?' AND ':'WHERE ').$column.' = ?';
+                $queryParams[]=$params[$param];
+            }
+        }
+
         $sql = "
-            SELECT a.*, r.display_name AS resume_name, j.title as job_title, j.department as job_department,
+            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name, j.title as job_title, j.department as job_department, j.location AS job_location,
+                   u.\"firstName\" AS candidate_first_name,u.\"lastName\" AS candidate_last_name,u.email AS candidate_email, cp.phone AS candidate_phone, cp.experience AS candidate_experience,
                    (SELECT COUNT(*) FROM candidate_documents cd WHERE cd.candidate_id = a.candidate_id AND (cd.status = 'pending' OR cd.status IS NULL)) as pending_documents_count
             FROM applications a 
             JOIN jobs j ON a.job_id = j.id
             LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             LEFT JOIN users u ON a.candidate_id = u.id
+            LEFT JOIN candidate_profiles cp ON cp.user_id=a.candidate_id
             {$where}
-            ORDER BY a.applied_date DESC
+            ORDER BY a.applied_date DESC, a.id DESC
             LIMIT ? OFFSET ?
         ";
         
@@ -279,6 +293,8 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
         }
         $stmtCount->execute();
         $totalCount = (int)$stmtCount->fetchColumn();
+        $stats = array_map('intval',$conn->query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status LIKE '%Interview%') AS interviews,
+            COUNT(*) FILTER (WHERE status IN ('Hired','Selected','Converted to Employee')) AS hired FROM applications")->fetch(PDO::FETCH_ASSOC));
 
         $appIds = array_column($applications, 'id');
         $timelinesByApp = [];
@@ -297,16 +313,20 @@ $app->get('/api/admin/applications', function (Request $request, Response $respo
             // Format to match Supabase structure expectations
             $app['jobs'] = [
                 'title' => $app['job_title'],
-                'department' => $app['job_department']
+                'department' => $app['job_department'],
+                'location' => $app['job_location']
             ];
-            unset($app['job_title'], $app['job_department']);
+            $app['candidate']=['id'=>$app['candidate_id'],'firstName'=>$app['candidate_first_name'],'lastName'=>$app['candidate_last_name'],'email'=>$app['candidate_email']];
+            $app['candidate_profile']=['phone'=>$app['candidate_phone'],'experience'=>$app['candidate_experience']];
+            unset($app['job_title'], $app['job_department'],$app['job_location'],$app['candidate_first_name'],$app['candidate_last_name'],$app['candidate_email'],$app['candidate_phone'],$app['candidate_experience']);
             $app = ResumeFiles::presentApplication(OfferLetterFiles::present($app,true),true);
         }
         unset($app);
 
         $response->getBody()->write(json_encode([
             'applications' => $applications,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'stats' => $stats
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
@@ -437,7 +457,7 @@ $app->get('/api/admin/applications/{id}', function (Request $request, Response $
 
     try {
         $sql = "
-            SELECT a.*, r.display_name AS resume_name,
+            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name,
                    j.title as job_title, 
                    j.department as job_department,
                    j.location as job_location,
@@ -491,13 +511,10 @@ $app->get('/api/admin/candidate-profiles', function (Request $request, Response 
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     
     try {
-        $stmt = $conn->prepare('SELECT id, user_id, phone, address, current_title, experience, resume_url, avatar_url, created_at, updated_at FROM candidate_profiles ORDER BY created_at DESC LIMIT ? OFFSET ?');
+        $stmt = $conn->prepare('SELECT id, user_id, phone, address, current_title, experience, resume_url, avatar_url, created_at, updated_at FROM candidate_profiles ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?');
         $stmt->bindValue(1, $limit, PDO::PARAM_INT);
         $stmt->bindValue(2, $offset, PDO::PARAM_INT);
         $stmt->execute();
@@ -529,10 +546,7 @@ $app->get('/api/admin/candidate-documents', function (Request $request, Response
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $candidateId = $params['candidate_id'] ?? '';
     
     try {
@@ -543,7 +557,7 @@ $app->get('/api/admin/candidate-documents', function (Request $request, Response
             $queryParams[] = $candidateId;
         }
 
-        $stmt = $conn->prepare("SELECT id, candidate_id, document_type, file_name, status, uploaded_at FROM candidate_documents {$where} ORDER BY uploaded_at DESC LIMIT ? OFFSET ?");
+        $stmt = $conn->prepare("SELECT id, candidate_id, document_type, file_name, status, uploaded_at FROM candidate_documents {$where} ORDER BY uploaded_at DESC, id DESC LIMIT ? OFFSET ?");
         $paramIndex = 1;
         foreach ($queryParams as $p) {
             $stmt->bindValue($paramIndex++, $p);

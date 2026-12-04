@@ -14,26 +14,28 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = trim($params['search'] ?? '');
 
-    $where = '';
+    $conditions = [];
     $queryParams = [];
     if (!empty($search)) {
-        $where = 'WHERE tv.title ILIKE ?';
+        $conditions[] = 'tv.title ILIKE ?';
         $queryParams = ['%' . $search . '%'];
     }
 
+    $assignment = "CASE WHEN jsonb_typeof(tv.assigned_employee_ids)='array' THEN jsonb_array_length(tv.assigned_employee_ids) ELSE 0 END";
+    if (($params['assignment'] ?? '') === 'Assigned') $conditions[] = "({$assignment}) > 0";
+    if (($params['assignment'] ?? '') === 'Open') $conditions[] = "({$assignment}) = 0";
+    $where = $conditions ? 'WHERE '.implode(' AND ',$conditions) : '';
+
     try {
         $sql = "
-            SELECT tv.*, u.\"firstName\", u.\"lastName\" 
+            SELECT tv.id, tv.title, tv.video_url, tv.created_by, tv.assigned_employee_ids, tv.created_at, tv.updated_at, u.\"firstName\", u.\"lastName\" 
             FROM training_videos tv
             LEFT JOIN users u ON tv.created_by = u.id
             {$where}
-            ORDER BY tv.created_at DESC
+            ORDER BY tv.created_at DESC, tv.id DESC
             LIMIT ? OFFSET ?
         ";
         $stmt = $conn->prepare($sql);
@@ -54,6 +56,9 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
         }
         $stmtCount->execute();
         $totalCount = (int)$stmtCount->fetchColumn();
+        $stats = array_map('intval',$conn->query("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE ({$assignment}) > 0) AS \"assignedCourses\",
+            (SELECT COUNT(DISTINCT enrolled.value) FROM training_videos v CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(v.assigned_employee_ids)='array' THEN v.assigned_employee_ids ELSE '[]'::jsonb END) enrolled(value)) AS \"enrolledStaff\"
+            FROM training_videos tv")->fetch(PDO::FETCH_ASSOC));
 
         foreach ($videos as &$video) {
             $video=TrainingFiles::present($video,true);
@@ -68,7 +73,8 @@ $app->get('/api/admin/training/videos', function (Request $request, Response $re
         $response->getBody()->write(json_encode([
             'data' => $videos,
             'videos' => $videos,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'stats' => $stats
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (\Exception $e) {

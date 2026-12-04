@@ -12,8 +12,7 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
     
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = $params['search'] ?? '';
 
     $whereClause = "";
@@ -26,12 +25,12 @@ $app->get('/api/admin/payroll', function (Request $request, Response $response, 
     }
 
     $query = '
-        SELECT p.*, 
+        SELECT p.id, p."employeeId", p.month, p.year, p."earningsJson", p."deductionsJson", p."detailsJson", p."netSalary", p.status, 
                e."firstName" as "empFirstName", e."lastName" as "empLastName", e."employeeId" as "empCode"
         FROM payslips p
         LEFT JOIN employee e ON p."employeeId" = e."userId"
         ' . $whereClause . '
-        ORDER BY p.year DESC, p.month DESC
+        ORDER BY p.year DESC, p.month DESC, p.id DESC
         LIMIT ? OFFSET ?
     ';
     
@@ -121,7 +120,7 @@ $app->post('/api/admin/payroll/generate', function (Request $request, Response $
     }
 
     // Get employee
-    $stmtEmp = $conn->prepare('SELECT e.*, b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e."userId" = ?');
+    $stmtEmp = $conn->prepare('SELECT e."userId", e."employeeId", e."firstName", e.salary, e."joinDate", e.position, e."dateOfBirth", e."panNumber", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e."userId" = ?');
     $stmtEmp->execute([$employeeId]);
     $employee = $stmtEmp->fetch(PDO::FETCH_ASSOC);
 
@@ -333,7 +332,7 @@ $app->post('/api/admin/payroll/generate-bulk', function (Request $request, Respo
     $existingPayslips = array_flip($stmtExist->fetchAll(PDO::FETCH_COLUMN));
 
     // 2. Employees
-    $stmtEmp = $conn->prepare("SELECT e.*, b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)");
+    $stmtEmp = $conn->prepare("SELECT e.\"userId\", e.\"employeeId\", e.\"firstName\", e.salary, e.\"joinDate\", e.position, e.\"dateOfBirth\", e.\"panNumber\", b.name as branch_name FROM employee e LEFT JOIN branches b ON e.branch = b.id WHERE e.\"userId\" IN ($placeholders)");
     $stmtEmp->execute($employeeIds);
     $employeesMap = [];
     foreach ($stmtEmp->fetchAll(PDO::FETCH_ASSOC) as $emp) $employeesMap[$emp['userId']] = $emp;

@@ -38,11 +38,16 @@ import OfferLetterPDF from '../components/offerLetter/OfferLetterPDF';
 import StatCard from '../components/ui/StatCard';
 import StatusBadge from '../components/ui/StatusBadge';
 import Button from '../components/ui/Button';
+import ListPagination from '../components/ui/ListPagination';
+import { fetchCompleteList } from '../api/pagedLists';
 
 const AdminRecruitment = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('jobs'); // 'jobs', 'applications'
   const queryClient = useQueryClient();
+  const [jobPage,setJobPage] = useState(1);
+  const [appPage,setAppPage] = useState(1);
+  const limit = 25;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -51,53 +56,37 @@ const AdminRecruitment = () => {
 
   // Debounce search query (300ms)
   useEffect(() => {
+    if(searchQuery===debouncedSearchQuery)return;
     const timer = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
+      setAppPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery,debouncedSearchQuery]);
 
-  const { data: jobs = [], isLoading: isLoadingJobs } = useQuery({
-    queryKey: ['admin', 'jobs'],
-    queryFn: async () => {
-      const res = await api.get('/admin/jobs');
-      return res.data.jobs || [];
-    },
-    onError: () => toast.error('Failed to load jobs')
+  const {data:jobData,isLoading:isLoadingJobs,isFetching:jobsFetching,isError:jobsError,refetch:retryJobs}=useQuery({
+    queryKey:['admin','jobs',jobPage],
+    queryFn:async({signal})=>(await api.get('/admin/jobs',{params:{limit,offset:(jobPage-1)*limit},signal})).data,
   });
-
-  const { data: applications = [], isLoading: isLoadingApps } = useQuery({
-    queryKey: ['admin', 'applications', debouncedSearchQuery],
-    queryFn: async () => {
-      const res = await api.get(`/admin/applications?search=${encodeURIComponent(debouncedSearchQuery)}`);
-      return res.data.applications || [];
-    },
-    onError: () => toast.error('Failed to load applications')
+  const {data:appData,isLoading:isLoadingApps,isFetching:appsFetching,isError:appsError,refetch:retryApps}=useQuery({
+    queryKey:['admin','applications',debouncedSearchQuery,jobFilter,statusFilter,appPage],
+    queryFn:async({signal})=>(await api.get('/admin/applications',{params:{limit,offset:(appPage-1)*limit,search:debouncedSearchQuery,job_id:jobFilter,status:statusFilter},signal})).data,
   });
-
-  const { data: candidateProfiles = [] } = useQuery({
-    queryKey: ['admin', 'candidate_profiles'],
-    queryFn: async () => {
-      const res = await api.get('/admin/candidate-profiles');
-      return res.data.profiles || [];
-    }
+  const jobs=jobData?.jobs||[];
+  const applications=appData?.applications||[];
+  const jobTotal=Number(jobData?.total)||0;
+  const appTotal=Number(appData?.total)||0;
+  const {data:jobOptions=[],isError:optionsError,refetch:retryOptions}=useQuery({
+    queryKey:['admin','jobs','options'],
+    queryFn:({signal})=>fetchCompleteList(api,'/admin/jobs/options','jobs',{signal}),
+    enabled:activeTab==='applications',
   });
-
-  const { data: candidatesInfo = [] } = useQuery({
-    queryKey: ['admin', 'candidates_info'],
-    queryFn: async () => {
-      const res = await api.get('/admin/candidates');
-      return res.data.candidates || [];
-    }
-  });
-
-  const { data: allCandidateDocuments = [] } = useQuery({
-    queryKey: ['admin', 'all_candidate_documents'],
-    queryFn: async () => {
-      const res = await api.get('/admin/candidate-documents');
-      return res.data.documents || [];
-    }
-  });
+  useEffect(()=>{
+    if(jobData&&!jobsFetching&&jobPage>Math.max(1,Math.ceil(jobTotal/limit)))setJobPage(Math.max(1,Math.ceil(jobTotal/limit)));
+  },[jobData,jobsFetching,jobPage,jobTotal]);
+  useEffect(()=>{
+    if(appData&&!appsFetching&&appPage>Math.max(1,Math.ceil(appTotal/limit)))setAppPage(Math.max(1,Math.ceil(appTotal/limit)));
+  },[appData,appsFetching,appPage,appTotal]);
 
   const { data: branches = [] } = useQuery({
     queryKey: ['admin', 'branches'],
@@ -190,6 +179,7 @@ const AdminRecruitment = () => {
     onSuccess: (newStatus) => {
       toast.success(`Application updated to ${newStatus}`);
       queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      queryClient.invalidateQueries({ queryKey: ['admin_pending_docs'] });
     },
     onError: (error) => {
       console.error(error);
@@ -198,14 +188,14 @@ const AdminRecruitment = () => {
   });
 
   const updateApplicationStatus = (app, status) => {
-    const userInfo = candidatesInfo.find(u => u.id === app.candidate_id);
+    const userInfo = app.candidate;
     updateStatusMutation.mutate({ app, userInfo, newStatus: status });
   };
 
   const handleScheduleInterview = (e) => {
     e.preventDefault();
     if (!selectedApp) return;
-    const userInfo = candidatesInfo.find(u => u.id === selectedApp.candidate_id);
+    const userInfo = selectedApp.candidate;
     const notes = `Date: ${interviewData.date}, Time: ${interviewData.time}, Location: ${interviewData.location}. ${interviewData.notes}`;
     updateStatusMutation.mutate({ 
       app: selectedApp, 
@@ -240,7 +230,7 @@ const AdminRecruitment = () => {
       await api.post('/admin/convert-candidate', payload);
     },
     onSuccess: () => {
-      const userInfo = candidatesInfo.find(u => u.id === selectedApp.candidate_id);
+      const userInfo = selectedApp.candidate;
       updateStatusMutation.mutate({ 
         app: selectedApp, 
         userInfo, 
@@ -272,8 +262,8 @@ const AdminRecruitment = () => {
   };
 
   const openConvertModal = (app) => {
-    const appProfile = candidateProfiles.find(p => p.user_id === app.candidate_id);
-    const userInfo = candidatesInfo.find(u => u.id === app.candidate_id);
+    const appProfile = app.candidate_profile;
+    const userInfo = app.candidate;
     setSelectedApp(app);
     setConvertData({
       firstName: userInfo?.firstName || '',
@@ -292,8 +282,8 @@ const AdminRecruitment = () => {
   };
 
   const openOfferModal = (app) => {
-    const appProfile = candidateProfiles.find(p => p.user_id === app.candidate_id);
-    const userInfo = candidatesInfo.find(u => u.id === app.candidate_id);
+    const appProfile = app.candidate_profile;
+    const userInfo = app.candidate;
     setSelectedApp(app);
     setOfferData({
       firstName: userInfo?.firstName || '',
@@ -335,6 +325,7 @@ const AdminRecruitment = () => {
       form.append('file', blob, 'offer-letter.pdf');
       await api.post('/admin/applications/' + encodeURIComponent(selectedApp.id) + '/offer-letter', form, { headers: { 'Content-Type': 'multipart/form-data' } });
       queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      queryClient.invalidateQueries({ queryKey: ['admin_pending_docs'] });
       setIsOfferModalOpen(false);
       toast.success('Offer letter saved and notification queued.');
     } catch (error) {
@@ -367,16 +358,11 @@ const AdminRecruitment = () => {
     return `${(firstName || '').charAt(0)}${(lastName || '').charAt(0)}`.toUpperCase() || 'CA';
   };
 
-  const filteredApplications = applications.filter(app => {
-    const matchesJob = jobFilter ? app.job_id === jobFilter : true;
-    const matchesStatus = statusFilter ? app.status === statusFilter : true;
-    return matchesJob && matchesStatus;
-  });
-
-  const openPositions = jobs.filter(j => j.status === 'Published').length;
-  const totalApplicants = applications.length;
-  const inInterview = applications.filter(a => (a.status || '').includes('Interview')).length;
-  const hiredCount = applications.filter(a => ['Hired', 'Selected', 'Converted to Employee'].includes(a.status)).length;
+  const filteredApplications=applications;
+  const openPositions=Number(jobData?.published)||0;
+  const totalApplicants=Number(appData?.stats?.total)||0;
+  const inInterview=Number(appData?.stats?.interviews)||0;
+  const hiredCount=Number(appData?.stats?.hired)||0;
 
   if (isLoadingJobs) return <PageLoader message="Loading recruitment data..." />;
 
@@ -444,10 +430,10 @@ const AdminRecruitment = () => {
           }`}
         >
           <Briefcase className="w-4 h-4" />
-          Job openings ({jobs.length})
+          Job openings ({jobTotal})
         </button>
         <button
-          onClick={() => { setActiveTab('applications'); setJobFilter(''); }}
+          onClick={() => { setActiveTab('applications'); setJobFilter(''); setAppPage(1); }}
           className={`flex items-center gap-2 px-4 py-2 text-[13px] font-medium rounded-full transition-colors cursor-pointer ${
             activeTab === 'applications'
               ? 'bg-[var(--ink)] text-white'
@@ -455,7 +441,7 @@ const AdminRecruitment = () => {
           }`}
         >
           <Users className="w-4 h-4" />
-          Applicant pipeline ({applications.length})
+          Applicant pipeline ({totalApplicants})
         </button>
       </div>
 
@@ -522,7 +508,7 @@ const AdminRecruitment = () => {
                     <Button 
                       variant="secondary"
                       size="sm"
-                      onClick={() => { setActiveTab('applications'); setJobFilter(job.id); }}
+                      onClick={() => { setActiveTab('applications'); setJobFilter(job.id); setAppPage(1); }}
                     >
                       View candidates
                     </Button>
@@ -561,6 +547,8 @@ const AdminRecruitment = () => {
         </div>
       )}
 
+      {activeTab==='jobs' && <ListPagination page={jobPage} total={jobTotal} limit={limit} setPage={setJobPage} loading={jobsFetching} error={jobsError} retry={retryJobs}/>}
+
       {/* Content Body: Applicant Pipeline */}
       {activeTab === 'applications' && (
         <div className="space-y-[14px]">
@@ -576,18 +564,18 @@ const AdminRecruitment = () => {
             <div className="flex flex-col sm:flex-row items-center gap-3">
               <select 
                 value={jobFilter}
-                onChange={(e) => setJobFilter(e.target.value)}
+                onChange={(e) => { setJobFilter(e.target.value); setAppPage(1); }}
                 className="w-full sm:w-auto h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 rounded-[12px] text-[13px] text-[var(--text)] outline-none cursor-pointer"
               >
                 <option value="">All job positions</option>
-                {jobs.map(job => (
+                {jobOptions.map(job => (
                   <option key={job.id} value={job.id}>{job.title}</option>
                 ))}
               </select>
 
               <select 
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => { setStatusFilter(e.target.value); setAppPage(1); }}
                 className="w-full sm:w-auto h-10 px-3.5 bg-[var(--surface-alt)] border border-[var(--line)] focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/20 rounded-[12px] text-[13px] text-[var(--text)] outline-none cursor-pointer"
               >
                 <option value="">All pipeline statuses</option>
@@ -617,10 +605,9 @@ const AdminRecruitment = () => {
                 const isHired = status === 'Hired' || status === 'Selected';
                 const isInterview = status.includes('Interview');
                 const nextInterviewRound = getNextInterviewRound(status);
-                const appProfile = candidateProfiles.find(p => p.user_id === app.candidate_id);
-                const userInfo = candidatesInfo.find(u => u.id === app.candidate_id);
-                const candidateDocs = allCandidateDocuments.filter(d => d.candidate_id === app.candidate_id);
-                const pendingDocsCount = candidateDocs.filter(d => d.status === 'pending').length;
+                const appProfile = app.candidate_profile;
+                const userInfo = app.candidate;
+                const pendingDocsCount = Number(app.pending_documents_count)||0;
                 
                 return (
                   <div key={app.id} className="rounded-[24px] bg-[var(--surface)] p-5 space-y-4">
@@ -774,6 +761,9 @@ const AdminRecruitment = () => {
           </div>
         </div>
       )}
+
+      {activeTab==='applications' && <ListPagination page={appPage} total={appTotal} limit={limit} setPage={setAppPage} loading={appsFetching} error={appsError} retry={retryApps}/>}
+      {activeTab==='applications' && optionsError && <button type="button" onClick={()=>retryOptions()} className="text-xs underline">Unable to load job filter. Retry</button>}
 
       {/* Configure Job Offer Letter Full Screen Studio */}
       {isOfferModalOpen && createPortal(

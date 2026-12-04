@@ -24,8 +24,12 @@ export const getDashboardData = async () => {
  * Fetches all loan leads.
  * @returns {Promise<Object>}
  */
-export const getLeads = async ({ queryKey }) => {
+export const getLeads = async ({ queryKey, signal }) => {
   const search = queryKey[3] || '';
+  if (queryKey[4] === 'page') {
+    const response = await api.get('/leads/list', { params: { search, status: queryKey[5], limit: 25, offset: (queryKey[6] - 1) * 25 }, signal });
+    return response.data;
+  }
   const url = search ? `/leads/list?search=${encodeURIComponent(search)}` : '/leads/list';
   const response = await api.get(url);
   return response.data;
@@ -217,7 +221,7 @@ export const getBranches = async () => {
  * @param {Object} context - React Query query context
  * @returns {Promise<Object>}
  */
-export const getBranchLeads = async ({ queryKey } = {}) => {
+export const getBranchLeads = async ({ queryKey, signal } = {}) => {
   const employeeId = queryKey?.[1] || '';
   const pipeline = queryKey?.[2] || 'all';
   const status = queryKey?.[3] || 'All';
@@ -228,9 +232,23 @@ export const getBranchLeads = async ({ queryKey } = {}) => {
   if (pipeline && pipeline !== 'all') params.append('pipeline', pipeline);
   if (status && status !== 'All') params.append('status', status);
   if (search && search.trim()) params.append('search', search.trim());
+  if (queryKey?.[5]) { params.append('limit','25'); params.append('offset',String((queryKey[5]-1)*25)); }
 
   const qs = params.toString();
   const url = qs ? `/branch-operations/leads?${qs}` : '/branch-operations/leads';
-  const response = await api.get(url);
+  const response = await api.get(url,{signal});
+  return response.data;
+};
+
+export const getLoanMembersPage = async ({queryKey,signal}) => {
+  const response = await api.get('/members',{params:{search:queryKey[3],limit:25,offset:(queryKey[4]-1)*25},signal});
+  return response.data;
+};
+
+// Page directory requests are separate from the legacy detail/selection list contract.
+export const getLoanApplicationsPage = async ({queryKey,signal}) => {
+  const [portal,,,page,limit,search,status,loan_type,sort]=queryKey;
+  const url=portal==='branchOperations'?'/branch-operations/applications':'/loans/applications';
+  const response=await api.get(url,{params:{limit,offset:(page-1)*limit,search,status,loan_type,sort},signal});
   return response.data;
 };

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getDashboardData, getLeads } from '../services/loanServices';
+import { getDashboardData } from '../services/loanServices';
 import { 
   Users, 
   TrendingUp, 
@@ -37,12 +37,8 @@ const OriginationLoanDashboard = () => {
     queryFn: getDashboardData
   });
 
-  const { data: leadsResponse, isLoading: leadsLoading } = useQuery({
-    queryKey: ['origination', 'leads', 'list', ''],
-    queryFn: getLeads
-  });
-
-  const recentLeads = (leadsResponse?.leads || []).slice(0, 5);
+  const recentLeads = (data?.recentLeads || []).slice(0, 5);
+  const leadsLoading = isLoading;
 
   const stats = data?.stats || {
     total_leads_month: 0,
@@ -111,7 +107,7 @@ const OriginationLoanDashboard = () => {
     <>
       {/* Mobile View */}
       <div className="md:hidden">
-        <OriginationMobileLoanDashboard />
+        <OriginationMobileLoanDashboard dashboardData={data} isDashboardLoading={isLoading} />
       </div>
 
       {/* Web Desktop Experience */}

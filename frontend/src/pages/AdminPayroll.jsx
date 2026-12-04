@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
+import { fetchCompleteList } from '../api/pagedLists';
 import { 
   IndianRupee, 
   Search, 
@@ -86,9 +87,8 @@ const AdminPayroll = () => {
   // Fetch employees for the dropdown
   const { data: employees = [] } = useQuery({
     queryKey: ['admin', 'employees-dropdown'],
-    queryFn: async () => {
-      const response = await api.get(`/admin/employees?limit=500`);
-      return response.data.employees || [];
+    queryFn: async ({signal}) => {
+      return fetchCompleteList(api,'/admin/employees','employees',{signal});
     },
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,

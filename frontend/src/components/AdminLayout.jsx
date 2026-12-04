@@ -33,7 +33,10 @@ const AdminLayout = () => {
       return Number(data.count) || 0;
     },
     enabled: profile?.role === 'admin',
-    refetchInterval: 5000,
+    refetchInterval: 60000,
+    staleTime: 15000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: 'always',
   });
 
   if (profile?.role !== 'admin') return <AdminFeaturesLayout />;

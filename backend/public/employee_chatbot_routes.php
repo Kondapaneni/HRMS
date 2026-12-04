@@ -29,12 +29,12 @@ $app->post('/api/employee/chatbot/query', function (Request $request, Response $
 
     // 1. Fetch current employee profile
     $empStmt = $conn->prepare('
-        SELECT e.*,
+        SELECT e.id, e.address, e."bloodGroup", e.branch, e."dateOfBirth", e.department, e.email, e."emergencyContact", e."emergencyPhone", e."employeeId", e."employmentType", e."firstName", e.gender, e."joinDate", e."lastName", e."maritalStatus", e."panNumber", e.phone, e.position, e.salary, e."shiftTime", e.status, e."weekOff", e."workEmail", e."workMode",
                b.name as "branchName",
                m."firstName" as "managerFirstName", m."lastName" as "managerLastName", m.email as "managerEmail"
         FROM employee e
-        LEFT JOIN employee m ON e."managerId" = m.id::text
-        LEFT JOIN branches b ON (b.id::text = e.branch OR LOWER(b.name) = LOWER(e.branch))
+        LEFT JOIN employee m ON e."managerId" = m.id
+        LEFT JOIN branches b ON b.id = e.branch
         WHERE e."userId" = ?
         LIMIT 1
     ');

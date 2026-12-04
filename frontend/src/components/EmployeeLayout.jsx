@@ -36,28 +36,20 @@ const EmployeeLayout = () => {
 
   // Check today's assessment
   const { data: employeeAssessments = [] } = useQuery({
-    queryKey: ['employeeAssessmentsList'],
+    queryKey: ['employeeAssessments'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/employee/assessments');
-        return res.data || [];
-      } catch (e) {
-        return [];
-      }
+      const res = await api.get('/employee/assessments');
+      return res.data || [];
     },
-    staleTime: 60000,
+    staleTime: 30_000,
   });
 
   // Check training videos
   const { data: employeeTrainingVideos = [] } = useQuery({
-    queryKey: ['employeeTrainingVideosList'],
+    queryKey: ['employee', 'trainingVideos'],
     queryFn: async () => {
-      try {
-        const res = await api.get('/employee/training/videos');
-        return res.data || [];
-      } catch (e) {
-        return [];
-      }
+      const res = await api.get('/employee/training/videos');
+      return res.data || [];
     },
     staleTime: 60000,
   });

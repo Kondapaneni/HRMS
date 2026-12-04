@@ -46,13 +46,9 @@ class Database
                     if (($identity['login_role'] ?? '')!=='app_runtime' || ($identity['effective_role'] ?? '')!=='app_runtime') {
                         throw new DatabaseUnavailableException();
                     }
-                    $role=self::$conn->query('SELECT current_user')->fetchColumn();
-                    if ($role!=='app_runtime') throw new DatabaseUnavailableException();
-                    self::$conn->exec("SET search_path TO pg_catalog, public, pg_temp");
-                    self::$conn->exec("SET statement_timeout TO '20s'");
-                    self::$conn->exec("SET lock_timeout TO '5s'");
-                    self::$conn->exec("SET idle_in_transaction_session_timeout TO '30s'");
-                    self::$conn->exec("SET application_name TO 'hrms-api'");
+                    // The identity query already checked both login and effective role.
+                    // One round trip applies all existing session-local safeguards.
+                    DatabaseConnectionPolicy::applySessionSettings(self::$conn);
                     error_log('Database security: restricted runtime role active; TLS mode '.$sslMode.
                         '; login role '.$identity['login_role']);
                 }

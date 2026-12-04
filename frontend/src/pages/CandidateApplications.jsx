@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import PageLoader from '../components/PageLoader';
+import ListPagination from '../components/ui/ListPagination';
 import { 
   FileText, 
   ChevronRight, 
@@ -21,16 +22,18 @@ import CandidateMobileApplications from './CandidateMobileApplications';
 
 const CandidateApplications = () => {
   const { profile } = useAuth();
+  const [page,setPage]=useState(1);
+  const limit=25;
   const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
   const [timelineApp, setTimelineApp] = useState(null);
   
-  const { data: applications = [], isLoading } = useQuery({
-    queryKey: ['candidate', 'applications', profile?.id],
-    queryFn: async () => {
-      const res = await api.get('/candidate/applications');
+  const { data, isLoading, isFetching,isError,refetch } = useQuery({
+    queryKey: ['candidate', 'applications', profile?.id,page],
+    queryFn: async ({signal}) => {
+      const res = await api.get('/candidate/applications',{params:{limit,offset:(page-1)*limit},signal});
       const apps = res.data.applications || [];
 
-      return apps.map(app => {
+      return {total:Number(res.data.total)||0,applications:apps.map(app => {
         const timeline = Array.isArray(app.application_timeline) ? app.application_timeline.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)) : [];
         const resumeName = app.resume_name || 'No resume';
         
@@ -50,11 +53,17 @@ const CandidateApplications = () => {
           coverNote: app.cover_note,
           timeline: timeline
         };
-      });
+      })};
     },
     enabled: !!profile?.id,
     staleTime: 5 * 60 * 1000
   });
+
+  const applications=data?.applications||[];
+  const total=data?.total||0;
+  React.useEffect(()=>{
+    if(data&&!isFetching&&page>Math.max(1,Math.ceil(total/limit)))setPage(Math.max(1,Math.ceil(total/limit)));
+  },[data,isFetching,page,total]);
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -97,6 +106,7 @@ const CandidateApplications = () => {
       {/* Mobile View */}
       <CandidateMobileApplications 
         applications={applications}
+        total={total}
         getStatusBadge={(status) => getStatusBadge(status).className}
         setIsTimelineModalOpen={setIsTimelineModalOpen}
         setTimelineApp={setTimelineApp}
@@ -115,7 +125,7 @@ const CandidateApplications = () => {
             <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--text)] tracking-tight flex items-center gap-2.5">
               <span>My Applications</span>
               <span className="text-xs font-semibold text-[var(--brand-deep)] bg-[var(--brand-tint)] border border-[var(--brand)]/20 px-2.5 py-0.5 rounded-full">
-                {applications.length} Submissions
+                {total} Submissions
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-[var(--muted)] mt-1">
@@ -263,6 +273,8 @@ const CandidateApplications = () => {
           )}
         </div>
       </div>
+
+      <ListPagination page={page} total={total} limit={limit} setPage={setPage} loading={isFetching} error={isError} retry={refetch}/>
 
       {/* Slide-Over Application Progress Timeline Drawer */}
       {isTimelineModalOpen && timelineApp && typeof document !== 'undefined' && createPortal(

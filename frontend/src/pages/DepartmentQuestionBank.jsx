@@ -21,6 +21,7 @@ import {
   Loader2
 } from 'lucide-react';
 import PageLoader from '../components/PageLoader';
+import ListPagination from '../components/ui/ListPagination';
 import StatCard from '../components/ui/StatCard';
 import StatusBadge from '../components/ui/StatusBadge';
 import Button from '../components/ui/Button';
@@ -39,6 +40,8 @@ const DEPARTMENTS = [
 
 const DepartmentQuestionBank = () => {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const limit = 25;
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
@@ -47,11 +50,13 @@ const DepartmentQuestionBank = () => {
 
   // Debounce search query (300ms)
   useEffect(() => {
+    if (searchQuery === debouncedSearchQuery) return;
     const timer = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
+      setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, debouncedSearchQuery]);
 
   const [form, setForm] = useState({
     department: 'Engineering',
@@ -61,27 +66,26 @@ const DepartmentQuestionBank = () => {
     correct_options: [0] // array of integer indices
   });
 
-  const { data: questions = [], isLoading, isFetching } = useQuery({
-    queryKey: ['adminQuestions', selectedDeptFilter, debouncedSearchQuery],
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
+    queryKey: ['adminQuestions', selectedDeptFilter, debouncedSearchQuery, page],
     queryFn: async () => {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({limit: String(limit), offset: String((page-1)*limit)});
       if (selectedDeptFilter !== 'All') params.append('department', selectedDeptFilter);
       if (debouncedSearchQuery) params.append('search', debouncedSearchQuery);
       
       const url = `/admin/questions?${params.toString()}`;
       const res = await api.get(url);
-      return res.data?.data || res.data || [];
+      return res.data;
     },
-    placeholderData: (previousData) => previousData,
   });
 
-  const stats = useMemo(() => {
-    const total = questions.length;
-    const single = questions.filter(q => q.question_type === 'mcq_single' || !q.question_type).length;
-    const multiple = questions.filter(q => q.question_type === 'mcq_multiple').length;
-    const depts = new Set(questions.map(q => q.department)).size;
-    return { total, single, multiple, depts };
-  }, [questions]);
+  const questions = data?.data || [];
+  const total = Number(data?.total) || 0;
+  const stats = data?.stats || {total:0,single:0,multiple:0,depts:0};
+  useEffect(() => {
+    if (data && !isFetching && page > Math.max(1,Math.ceil(total/limit))) setPage(Math.max(1,Math.ceil(total/limit)));
+  }, [data,isFetching,page,total]);
+
 
   const saveMutation = useMutation({
     mutationFn: async ({ formData }) => {
@@ -207,7 +211,7 @@ const DepartmentQuestionBank = () => {
           <h1 className="text-[24px] font-medium text-[var(--text)] tracking-[-0.01em] flex items-center gap-2">
             Department question bank
             <span className="text-[12px] font-medium text-[var(--brand-deep)] bg-[var(--brand-tint)] px-2.5 py-0.5 rounded-[9px]">
-              {questions.length} Items
+              {total} Items
             </span>
           </h1>
           <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -259,7 +263,7 @@ const DepartmentQuestionBank = () => {
           {/* Department Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
             <button
-              onClick={() => setSelectedDeptFilter('All')}
+              onClick={() => { setSelectedDeptFilter('All'); setPage(1); }}
               className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors shrink-0 cursor-pointer ${
                 selectedDeptFilter === 'All'
                   ? 'bg-[var(--ink)] text-white'
@@ -271,7 +275,7 @@ const DepartmentQuestionBank = () => {
             {DEPARTMENTS.map((dept) => (
               <button
                 key={dept}
-                onClick={() => setSelectedDeptFilter(dept)}
+                onClick={() => { setSelectedDeptFilter(dept); setPage(1); }}
                 className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-colors shrink-0 cursor-pointer ${
                   selectedDeptFilter === dept
                     ? 'bg-[var(--ink)] text-white'
@@ -427,6 +431,8 @@ const DepartmentQuestionBank = () => {
           )}
         </div>
       </div>
+
+      <ListPagination page={page} total={total} limit={limit} setPage={setPage} loading={isFetching} error={isError} retry={refetch} />
 
       {/* Slideover Right Drawer */}
       {showModal && createPortal(

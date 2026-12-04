@@ -300,23 +300,26 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     $search = trim($params['search'] ?? '');
     
     try {
         $where = "WHERE status = 'Published'";
         $queryParams = [];
         if (!empty($search)) {
-            $where .= ' AND (title ILIKE ? OR department ILIKE ? OR location ILIKE ?)';
+            $where .= ' AND (title ILIKE ? OR description ILIKE ? OR department ILIKE ? OR location ILIKE ?)';
             $searchTerm = '%' . $search . '%';
-            $queryParams = [$searchTerm, $searchTerm, $searchTerm];
+            $queryParams = [$searchTerm, $searchTerm, $searchTerm, $searchTerm];
         }
 
-        $stmt = $conn->prepare("SELECT id, title, department, location, type, status, description, experience, salary_min, salary_max, vacancy, skills, qualification, deadline, description_pdf_url, created_at, updated_at FROM jobs {$where} ORDER BY created_at DESC LIMIT ? OFFSET ?");
+        $dept = $params['department'] ?? '';
+        $type = $params['type'] ?? '';
+        if (is_string($dept) && $dept !== '') { $where .= ' AND department = ?'; $queryParams[] = $dept; }
+        if (is_string($type) && $type !== '') { $where .= " AND lower(replace(type,' ','-')) = ?"; $queryParams[] = $type; }
+        $actor = $request->getAttribute('user');
+        $stmt = $conn->prepare("SELECT id, title, department, location, type, status, description, experience, salary_min, salary_max, vacancy, skills, qualification, deadline, description_pdf_url, created_at, updated_at, (SELECT a.status FROM applications a WHERE a.job_id=jobs.id AND a.candidate_id=? ORDER BY a.applied_date DESC,a.id DESC LIMIT 1) AS application_status FROM jobs {$where} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?");
         $paramIndex = 1;
+        $stmt->bindValue($paramIndex++, $actor->id);
         foreach ($queryParams as $p) {
             $stmt->bindValue($paramIndex++, $p);
         }
@@ -335,7 +338,8 @@ $app->get('/api/candidate/jobs', function (Request $request, Response $response,
 
         $response->getBody()->write(json_encode([
             'jobs' => $jobs,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'departments' => $conn->query("SELECT DISTINCT department FROM jobs WHERE status='Published' AND department IS NOT NULL ORDER BY department")->fetchAll(PDO::FETCH_COLUMN)
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
@@ -360,20 +364,17 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
     $db = new Database();
     $conn = $db->getConnection();
     $params = $request->getQueryParams();
-    $limit = isset($params['limit']) ? (int)$params['limit'] : 50;
-    $offset = isset($params['offset']) ? (int)$params['offset'] : (isset($params['page']) ? (max(1, (int)$params['page']) - 1) * $limit : 0);
-    if ($limit <= 0) $limit = 50;
-    if ($offset < 0) $offset = 0;
+    [$limit,$offset] = \App\Utils\Pagination::bounds($params);
     
     try {
         // Fetch applications with job details and timeline
         $stmt = $conn->prepare('
-            SELECT a.*, r.display_name AS resume_name, j.title as job_title, j.department as job_department 
+            SELECT a.id, a.job_id, a.candidate_id, a.resume_url, a.status, a.notice_period, a.cover_note, a.applied_date, a.updated_at, a.offer_letter_key, a.resume_id, r.display_name AS resume_name, j.title as job_title, j.department as job_department, j.location AS job_location, j.type AS job_type, j.deadline AS job_deadline 
             FROM applications a 
             JOIN jobs j ON a.job_id = j.id
             LEFT JOIN public.candidate_resumes r ON r.id=a.resume_id AND r.candidate_id=a.candidate_id
             WHERE a.candidate_id = ? 
-            ORDER BY a.applied_date DESC
+            ORDER BY a.applied_date DESC, a.id DESC
             LIMIT ? OFFSET ?
         ');
         $stmt->bindValue(1, $decodedToken->id);
@@ -382,9 +383,10 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
         $stmt->execute();
         $applications = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $stmtCount = $conn->prepare('SELECT COUNT(*) FROM applications WHERE candidate_id = ?');
+        $stmtCount = $conn->prepare("SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status IN ('Shortlisted','Interviewing')) AS shortlisted FROM applications WHERE candidate_id = ?");
         $stmtCount->execute([$decodedToken->id]);
-        $totalCount = (int)$stmtCount->fetchColumn();
+        $stats = array_map('intval',$stmtCount->fetch(PDO::FETCH_ASSOC));
+        $totalCount = $stats['total'];
 
         $appIds = array_column($applications, 'id');
         $timelinesByApp = [];
@@ -403,16 +405,17 @@ $app->get('/api/candidate/applications', function (Request $request, Response $r
             // Format to match Supabase structure expectations
             $app['jobs'] = [
                 'title' => $app['job_title'],
-                'department' => $app['job_department']
+                'department' => $app['job_department'], 'location'=>$app['job_location'],'type'=>$app['job_type'],'deadline'=>$app['job_deadline']
             ];
-            unset($app['job_title'], $app['job_department']);
+            unset($app['job_title'], $app['job_department'],$app['job_location'],$app['job_type'],$app['job_deadline']);
             $app = ResumeFiles::presentApplication(OfferLetterFiles::present($app,false),false);
         }
         unset($app);
 
         $response->getBody()->write(json_encode([
             'applications' => $applications,
-            'total' => $totalCount
+            'total' => $totalCount,
+            'stats' => $stats
         ]));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);
     } catch (Exception $e) {
