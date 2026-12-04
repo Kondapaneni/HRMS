@@ -37,12 +37,12 @@ $app->post('/api/admin/chatbot/query', function (Request $request, Response $res
     $employees = [];
     try {
         $empStmt = $conn->query('
-            SELECT e.*,
+            SELECT e.branch, e.department, e.email, e."employeeId", e."employmentType", e."firstName", e."joinDate", e."lastName", e.phone, e.position, e.salary, e."shiftTime", e.status, e."workEmail",
                    b.name as "branchName",
                    m."firstName" as "managerFirstName", m."lastName" as "managerLastName", m.email as "managerEmail"
             FROM employee e
-            LEFT JOIN employee m ON e."managerId" = m.id::text
-            LEFT JOIN branches b ON (b.id::text = e.branch OR LOWER(b.name) = LOWER(e.branch))
+            LEFT JOIN employee m ON e."managerId" = m.id
+            LEFT JOIN branches b ON b.id = e.branch
             ORDER BY e."firstName" ASC, e."lastName" ASC
         ');
         $employees = $empStmt ? $empStmt->fetchAll(PDO::FETCH_ASSOC) : [];

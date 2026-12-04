@@ -44,4 +44,17 @@ final class DatabaseConnectionPolicy
         }
         return $dsn;
     }
+
+    /** Apply the same five session safeguards in one round trip. */
+    public static function applySessionSettings(\PDO $conn): void
+    {
+        $stmt=$conn->query("SELECT
+            pg_catalog.set_config('search_path','pg_catalog, public, pg_temp',false),
+            pg_catalog.set_config('statement_timeout','20s',false),
+            pg_catalog.set_config('lock_timeout','5s',false),
+            pg_catalog.set_config('idle_in_transaction_session_timeout','30s',false),
+            pg_catalog.set_config('application_name','hrms-api',false)");
+        if ($stmt===false || $stmt->fetch(\PDO::FETCH_NUM)===false) throw new DatabaseUnavailableException();
+        $stmt->closeCursor();
+    }
 }

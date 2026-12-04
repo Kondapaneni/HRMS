@@ -190,6 +190,7 @@ const AdminRecruitment = () => {
     onSuccess: (newStatus) => {
       toast.success(`Application updated to ${newStatus}`);
       queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      queryClient.invalidateQueries({ queryKey: ['admin_pending_docs'] });
     },
     onError: (error) => {
       console.error(error);
@@ -335,6 +336,7 @@ const AdminRecruitment = () => {
       form.append('file', blob, 'offer-letter.pdf');
       await api.post('/admin/applications/' + encodeURIComponent(selectedApp.id) + '/offer-letter', form, { headers: { 'Content-Type': 'multipart/form-data' } });
       queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
+      queryClient.invalidateQueries({ queryKey: ['admin_pending_docs'] });
       setIsOfferModalOpen(false);
       toast.success('Offer letter saved and notification queued.');
     } catch (error) {
