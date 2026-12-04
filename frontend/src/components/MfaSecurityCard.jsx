@@ -1,20 +1,5 @@
-import React, { useState } from 'react';
-import { 
-  ShieldCheck, 
-  ShieldAlert, 
-  Shield, 
-  KeyRound, 
-  QrCode, 
-  Copy, 
-  Check, 
-  Download, 
-  RefreshCw, 
-  AlertTriangle, 
-  X, 
-  Loader2,
-  Lock,
-  Smartphone
-} from 'lucide-react';
+import { useState } from 'react';
+import { ShieldCheck, KeyRound, Copy, Check, Download, AlertTriangle, X, Loader2, Lock, Smartphone } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { motion, AnimatePresence } from 'framer-motion';

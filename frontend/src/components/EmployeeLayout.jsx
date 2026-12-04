@@ -1,25 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import {
-  Home,
-  Clock,
-  Calendar,
-  CalendarCheck,
-  CalendarDays,
-  IndianRupee,
-  Wallet,
-  DollarSign,
-  BarChart2,
-  Briefcase,
-  ShoppingBag,
-  Building2,
-  Award,
-  Play,
-  User,
-  Megaphone,
-  Sparkles,
-  Shield,
-} from 'lucide-react';
+import { Home, Clock, CalendarCheck, IndianRupee, Wallet, BarChart2, Briefcase, ShoppingBag, Building2, User, Megaphone, Shield } from 'lucide-react';
 import { useLocation, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -27,7 +8,7 @@ import MaintenanceOverlay from './MaintenanceOverlay';
 import GlobalSearch from './GlobalSearch';
 import EmployeeChatbot from './EmployeeChatbot';
 import AppShell from './AppShell';
-import BottomNav from './ui/BottomNav';
+import './ui/BottomNav';
 import api from '../api/axios';
 
 const EmployeeLayout = () => {

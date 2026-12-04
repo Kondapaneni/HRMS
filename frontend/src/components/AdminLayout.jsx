@@ -1,4 +1,4 @@
-import React from 'react';
+
 import { useAuth } from '../contexts/AuthContext';
 import { 
   LayoutGrid, 
@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useLocation, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
+
 import GlobalSearch from './GlobalSearch';
 import AdminFeaturesLayout from './AdminFeaturesLayout';
 import AdminChatbot from './AdminChatbot';
