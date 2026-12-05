@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
+import { candidateProfileOptions } from '../api/candidateProfile.js';
 import CandidateMobileDashboard from './CandidateMobileDashboard';
 
 const StatCard = ({ title, value, subtitle, icon: Icon, theme = 'blue' }) => {
@@ -77,19 +78,18 @@ const CandidateDashboard = () => {
     return 'Good Evening';
   };
 
+  const { data: profileData, isLoading: profileLoading } = useQuery(candidateProfileOptions(api, profile?.id));
   const { data: dashboardData, isLoading } = useQuery({
     queryKey: ['candidate', 'dashboard', profile?.id],
     queryFn: async () => {
       if (!profile?.id) return null;
 
-      const [profileRes, appsRes, jobsRes] = await Promise.all([
-        api.get('/candidate/profile').catch(() => ({ data: { profile: null } })),
+      const [appsRes, jobsRes] = await Promise.all([
         api.get('/candidate/applications',{params:{limit:4}}).catch(() => ({ data: { applications: [],total:0,stats:{shortlisted:0} } })),
         api.get('/candidate/jobs',{params:{limit:4}}).catch(() => ({ data: { jobs: [],total:0 } }))
       ]);
 
       return {
-        profileData: profileRes.data.profile || null,
         appsData: appsRes.data.applications || [],
         jobsData: jobsRes.data.jobs || [],
         totalApps:Number(appsRes.data.total)||0,
@@ -101,7 +101,6 @@ const CandidateDashboard = () => {
     staleTime: 5 * 60 * 1000
   });
 
-  const profileData = dashboardData?.profileData;
   const applications = dashboardData?.appsData || [];
   const allJobs = dashboardData?.jobsData || [];
   const jobs = allJobs.slice(0, 4);
@@ -147,7 +146,7 @@ const CandidateDashboard = () => {
     }
   };
 
-  if (isLoading && !dashboardData) {
+  if ((isLoading && !dashboardData) || (profileLoading && !profileData)) {
     return <PageLoader message="Loading Candidate Dashboard..." />;
   }
 

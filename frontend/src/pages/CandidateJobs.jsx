@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { candidateProfileOptions } from '../api/candidateProfile.js';
 import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 import { downloadResume } from '../utils/resumeFiles';
 import { useAuth } from '../contexts/AuthContext';
@@ -67,15 +68,7 @@ const CandidateJobs = () => {
   const changeType=value=>{setFilterType(value);setPage(1);};
   const jobTypes = ['full-time', 'part-time', 'contract', 'internship', 'temporary', 'remote'];
 
-  const { data: profileData, isLoading: isLoadingProfile } = useQuery({
-    queryKey: ['candidate', 'profile_for_jobs', profile?.id],
-    queryFn: async () => {
-      const res = await api.get('/candidate/profile');
-      return res.data.profile;
-    },
-    enabled: !!profile?.id,
-    staleTime: 5 * 60 * 1000
-  });
+  const { data: profileData, isLoading: isLoadingProfile } = useQuery(candidateProfileOptions(api, profile?.id));
 
   const resumes = Array.isArray(profileData?.resume_url) ? profileData.resume_url : [];
   

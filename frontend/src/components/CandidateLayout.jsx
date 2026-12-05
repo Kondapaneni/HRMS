@@ -12,19 +12,13 @@ import { useQuery } from '@tanstack/react-query';
 import MaintenanceOverlay from './MaintenanceOverlay';
 import AppShell from './AppShell';
 import api from '../api/axios';
+import { candidateProfileOptions } from '../api/candidateProfile.js';
 
 const CandidateLayout = () => {
   const { profile } = useAuth();
 
 
-  useQuery({
-    queryKey: ['candidate', 'profile', profile?.id],
-    queryFn: async () => {
-      const { data } = await api.get('/candidate/profile');
-      return data?.profile || null;
-    },
-    enabled: !!profile?.id,
-  });
+  useQuery(candidateProfileOptions(api, profile?.id));
 
   // Fetch news & maintenance status
   const { data: newsData } = useQuery({
