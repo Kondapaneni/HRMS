@@ -27,9 +27,6 @@ export function createTransientRouteStateStore({ maxEntries = 40, maxBytes = 4 *
       if (!handles(value)) return null;
       const item = entries.get(value[marker]);
       if (!item) return null;
-      // Recently visited history entries stay available within this session.
-      entries.delete(value[marker]);
-      entries.set(value[marker], item);
       return item.value;
     },
     clear() { entries.clear(); bytes = 0; },

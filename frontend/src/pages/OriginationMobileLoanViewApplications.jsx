@@ -53,7 +53,7 @@ export default function OriginationMobileLoanViewApplications({
   const { data: response, isLoading } = useQuery({
     queryKey: ['origination', 'applications', 'list'],
     queryFn: getLoanApplications,
-    enabled: !stateApplication,
+    enabled: !stateApplication && !!paramAppId,
   });
 
   let application = stateApplication;
@@ -64,8 +64,6 @@ export default function OriginationMobileLoanViewApplications({
       application = response.applications.find(
         (a) => String(a.id) === String(paramAppId) || String(a.application_id) === String(paramAppId)
       );
-    } else if (response.applications.length > 0) {
-      application = response.applications[0];
     }
     if (application) {
       formData = application.form_data;

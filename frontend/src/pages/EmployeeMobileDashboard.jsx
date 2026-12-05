@@ -1,7 +1,6 @@
 import { formatBusinessTime, formatBusinessDate, parseAttendanceTimestamp, calendarDateKey } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState, useEffect } from 'react';
-import PageLoader from '../components/PageLoader';
 import { LogIn, LogOut, Clock, Shield, ChevronRight, Briefcase, Building2, ShoppingBag, Cake } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -126,7 +125,6 @@ const EmployeeMobileDashboard = ({ attendance, leaves, fullProfile, lockoutSecon
   const heroSubtitle = [fullProfile?.position, fullProfile?.department].filter(Boolean).join(' · ') || 'Employee';
   const attendanceBadge = getAttendanceBadge(todayRecord?.status);
 
-  if (loading) return <PageLoader message="Loading Dashboard..." />;
 
   return (
     <div className="space-y-6 pb-6 font-sans antialiased text-[var(--text)]">
@@ -343,7 +341,7 @@ const EmployeeMobileDashboard = ({ attendance, leaves, fullProfile, lockoutSecon
             })
           ) : (
             <div className="text-center text-[var(--muted)] text-sm py-4 font-medium">
-              No upcoming birthdays.
+              {loading ? 'Loading birthdays...' : 'No upcoming birthdays.'}
             </div>
           )}
         </div>

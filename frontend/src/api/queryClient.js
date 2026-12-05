@@ -115,6 +115,10 @@ export function createQueryClient() {
   for (const key of [['mfa', 'status'], ['employee', 'mapsRateLimit'], ['employee', 'geofences']]) {
     queryClient.setQueryDefaults(key, { gcTime: RETENTION.short, staleTime: 0, refetchOnMount: 'always' })
   }
+  // A completed assessment result and its instructions contain sensitive attempt data.
+  for (const key of [['assessmentResult'], ['employeeAssessment']]) {
+    queryClient.setQueryDefaults(key, { gcTime: 0, staleTime: 0, refetchOnWindowFocus: false })
+  }
   installInactiveCacheBudget(queryClient)
   return queryClient
 }

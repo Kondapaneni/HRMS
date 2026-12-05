@@ -61,7 +61,8 @@ const EmployeeDashboard = () => {
     staleTime: 4000,
     refetchInterval: lockoutSeconds ? 5000 : 30000,
   });
-  const loading = [attendanceQuery, leaveQuery, performanceQuery, profileQuery, payrollQuery, rateQuery].some(q => q.isLoading);
+  // Do not replace the entire workspace for a cold secondary widget or a rate-limit refresh.
+  const loading = [attendanceQuery, leaveQuery, profileQuery].some(q => q.isLoading);
   const attendance = attendanceQuery.data || [];
   const leaves = leaveQuery.data || null;
   const performance = performanceQuery.data?.currentMonthSummary || null;
@@ -194,7 +195,7 @@ const EmployeeDashboard = () => {
 
   // Stats calculation
   const availablePaidLeaves = leaves?.balance ? Math.max(0, leaves.balance.paidTotal - leaves.balance.paidUsed) : '--';
-  const onTimeScore = performance?.onTimePct !== undefined ? `${performance.onTimePct}%` : '100%';
+  const onTimeScore = performance?.onTimePct !== undefined ? `${performance.onTimePct}%` : '—';
 
   if (loading) return <PageLoader message="Loading dashboard..." />;
 
@@ -430,7 +431,7 @@ const EmployeeDashboard = () => {
                 <div className="grid grid-cols-2 gap-3 text-[13px]">
                   <div className="p-3.5 rounded-[16px] bg-[var(--surface-alt)] space-y-1">
                     <p className="text-[11px] font-medium text-[var(--muted)] uppercase tracking-wider">Attendance rate</p>
-                    <p className="text-[20px] font-medium text-[var(--text)]">{performance?.attendancePct !== undefined ? `${performance.attendancePct}%` : '100%'}</p>
+                    <p className="text-[20px] font-medium text-[var(--text)]">{performance?.attendancePct !== undefined ? `${performance.attendancePct}%` : '—'}</p>
                   </div>
 
                   <div className="p-3.5 rounded-[16px] bg-[var(--surface-alt)] space-y-1">

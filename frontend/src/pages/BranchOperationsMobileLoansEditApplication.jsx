@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom';
 
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -9,6 +10,7 @@ const BranchOperationsMobileLoansEditApplication = () => {
   const location = useLocation();
   const application = location.state?.application || {};
   const fromPath = location.state?.from || '/employee/branch-operations/loans-view-applications';
+  if (!application.id && !application.application_id) return <Navigate to="/employee/branch-operations/loans-applications" replace />;
   const loanType = location.state?.loan_type || application?.loan_type || application?.form_data?.loan_type || 'Personal Loan';
   const appId = application?.application_id || application?.id || 'LA-DRAFT';
 
