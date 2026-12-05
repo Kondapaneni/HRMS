@@ -6,6 +6,7 @@ import { Loader2, Save, ChevronLeft, ChevronDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
+import { mergeProfileDraft } from '../api/employeeResources.js';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -56,21 +57,22 @@ const EditMobileProfile = () => {
   const [previousProfile, setPreviousProfile] = useState(null);
   if (profileData && previousProfile !== profileData) {
     setPreviousProfile(profileData);
-      setFormData({
-        firstName: profileData.firstName || '',
-        lastName: profileData.lastName || '',
-        email: profileData.email || '',
-        phone: profileData.phone || '',
-        address: profileData.address || '',
-        gender: matchOption(profileData.gender, GENDER_OPTIONS),
-        maritalStatus: matchOption(profileData.maritalStatus, MARITAL_OPTIONS),
-        nationality: matchOption(profileData.nationality, NATIONALITY_OPTIONS),
-        dateOfBirth: calendarDateKey(profileData.dateOfBirth),
-        bloodGroup: matchOption(profileData.bloodGroup, BLOOD_OPTIONS),
-        emergencyContact: profileData.emergencyContact || '',
-        emergencyPhone: profileData.emergencyPhone || '',
-        themePreference: profileData.themePreference || 'system'
-      });
+    const normalize = source => ({
+        firstName: source.firstName || '',
+        lastName: source.lastName || '',
+        email: source.email || '',
+        phone: source.phone || '',
+        address: source.address || '',
+        gender: matchOption(source.gender, GENDER_OPTIONS),
+        maritalStatus: matchOption(source.maritalStatus, MARITAL_OPTIONS),
+        nationality: matchOption(source.nationality, NATIONALITY_OPTIONS),
+        dateOfBirth: calendarDateKey(source.dateOfBirth),
+        bloodGroup: matchOption(source.bloodGroup, BLOOD_OPTIONS),
+        emergencyContact: source.emergencyContact || '',
+        emergencyPhone: source.emergencyPhone || '',
+        themePreference: source.themePreference || 'system'
+    });
+    setFormData(prev => mergeProfileDraft(prev, previousProfile ? normalize(previousProfile) : null, normalize(profileData)));
   }
 
   const updateProfileMutation = useMutation({
@@ -82,7 +84,7 @@ const EditMobileProfile = () => {
       if (formData.themePreference) {
         setThemePreference(formData.themePreference);
       }
-      queryClient.invalidateQueries(['employee', 'profile']);
+      await queryClient.invalidateQueries({ queryKey: ['employee', 'profile'], exact: true });
       if (fetchProfile) await fetchProfile();
       navigate('/employee/profile');
     },

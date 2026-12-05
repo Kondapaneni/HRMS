@@ -6,6 +6,7 @@ import { LogIn, LogOut, Clock, Shield, ChevronRight, Briefcase, Building2, Shopp
 import { Link, useNavigate } from 'react-router-dom';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,7 +18,7 @@ import {
   isEmployeeOnLeaveToday,
 } from '../utils/attendanceUtils';
 
-const EmployeeMobileDashboard = () => {
+const EmployeeMobileDashboard = ({ attendance, leaves, fullProfile, rateLimitStatus, rateLimitUpdatedAt }) => {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -30,83 +31,15 @@ const EmployeeMobileDashboard = () => {
 
 
 
-  useQuery({
-    queryKey: ['employee', 'trainingVideos'],
-    queryFn: async () => {
-      try {
-        const res = await api.get('/employee/training/videos');
-        return res.data || [];
-      } catch {
-        return [];
-      }
-    },
-    staleTime: 60000,
-  });
-
-
-
-
-
-  const { data: dashboardData, isLoading: loading } = useQuery({
-    queryKey: ['employee', 'dashboard'],
-    queryFn: async () => {
-      const [attRes, leavesRes, perfRes, profileRes, payslipsRes, mapsRateRes, holidaysRes, expensesRes, birthdaysRes] = await Promise.all([
-        api.get('/employee/attendance').catch(() => ({ data: [] })),
-        api.get('/employee/leaves').catch(() => ({ data: null })),
-        api.get('/employee/performance').catch(() => ({ data: {} })),
-        api.get('/employee/profile').catch(() => ({ data: {} })),
-        api.get('/employee/payroll').catch(() => ({ data: { payslips: [] } })),
-        api.get('/employee/maps-rate-limit-status').catch(() => ({ data: { locked: false } })),
-        api.get('/employee/holidays').catch(() => ({ data: [] })),
-        api.get('/employee/expenses').catch(() => ({ data: { expenses: [] } })),
-        api.get('/employee/birthdays').catch(() => ({ data: { birthdays: [] } }))
-      ]);
-      return {
-        attendance: attRes.data,
-        leaves: leavesRes.data,
-        performance: perfRes.data?.currentMonthSummary || null,
-        fullProfile: profileRes.data?.profile || null,
-        latestPayslip: payslipsRes.data?.payslips?.[0] || null,
-        mapsRateLimit: mapsRateRes.data,
-        holidays: holidaysRes.data || [],
-        expenses: expensesRes.data?.expenses || [],
-        birthdays: birthdaysRes.data?.birthdays || []
-      };
-    },
-    staleTime: 30 * 1000
-  });
-
-  // Dedicated query to poll rate-limit status dynamically
-  const { data: rateLimitStatus } = useQuery({
-    queryKey: ['employee', 'mapsRateLimit'],
-    queryFn: async () => {
-      try {
-        const res = await api.get('/employee/maps-rate-limit-status');
-        return res.data;
-      } catch {
-        return { locked: false, secondsRemaining: null };
-      }
-    },
-    refetchInterval: lockoutSeconds ? 5000 : 30000,
-    staleTime: 4000,
-  });
-
-  const attendance = dashboardData?.attendance || [];
-  const leaves = dashboardData?.leaves || null;
-  const fullProfile = dashboardData?.fullProfile || profile;
-
-
-  const birthdays = dashboardData?.birthdays || [];
-
+  const { data: birthdays = [], isLoading: loading } = useQuery(employeeResourceOptions(api, 'birthdays'));
 
   const upcomingBirthdays = birthdays.slice(0, 3);
 
-  const [previousRateLimit, setPreviousRateLimit] = useState(null);
-  const status = rateLimitStatus || dashboardData?.mapsRateLimit;
-  if (status && previousRateLimit !== status) {
-    setPreviousRateLimit(status);
-    if (status.locked && status.secondsRemaining > 0) setLockoutSeconds(status.secondsRemaining);
-    else if (!status.locked) setLockoutSeconds(null);
+  const [previousRateLimit, setPreviousRateLimit] = useState(0);
+  if (rateLimitStatus && previousRateLimit !== rateLimitUpdatedAt) {
+    setPreviousRateLimit(rateLimitUpdatedAt);
+    const remaining = Math.max(0, Number(rateLimitStatus.secondsRemaining || 0) - Math.floor((Date.now() - rateLimitUpdatedAt) / 1000));
+    setLockoutSeconds(rateLimitStatus.locked && remaining > 0 ? remaining : null);
   }
 
   useEffect(() => {
@@ -116,7 +49,6 @@ const EmployeeMobileDashboard = () => {
           if (prev && prev > 1) return prev - 1;
           // When timer expires, immediately invalidate queries to unblock buttons
           queryClient.invalidateQueries({ queryKey: ['employee', 'mapsRateLimit'] });
-          queryClient.invalidateQueries({ queryKey: ['employee', 'dashboard'] });
           return null;
         });
       }, 1000);

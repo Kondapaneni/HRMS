@@ -5,6 +5,7 @@ import { Loader2, Save, AlertCircle, User, Shield, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
+import { mergeProfileDraft } from '../api/employeeResources.js';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import EditMobileProfile from './EditMobileProfile';
@@ -44,21 +45,22 @@ const EditProfile = () => {
   const [previousProfile, setPreviousProfile] = useState(null);
   if (profileData && previousProfile !== profileData) {
     setPreviousProfile(profileData);
-      setFormData({
-        firstName: profileData.firstName || '',
-        lastName: profileData.lastName || '',
-        email: profileData.email || '',
-        phone: profileData.phone || '',
-        address: profileData.address || '',
-        gender: profileData.gender || '',
-        maritalStatus: profileData.maritalStatus || '',
-        nationality: profileData.nationality || '',
-        dateOfBirth: calendarDateKey(profileData.dateOfBirth),
-        bloodGroup: profileData.bloodGroup || '',
-        emergencyContact: profileData.emergencyContact || '',
-        emergencyPhone: profileData.emergencyPhone || '',
-        themePreference: profileData.themePreference || 'system'
-      });
+    const normalize = source => ({
+        firstName: source.firstName || '',
+        lastName: source.lastName || '',
+        email: source.email || '',
+        phone: source.phone || '',
+        address: source.address || '',
+        gender: source.gender || '',
+        maritalStatus: source.maritalStatus || '',
+        nationality: source.nationality || '',
+        dateOfBirth: calendarDateKey(source.dateOfBirth),
+        bloodGroup: source.bloodGroup || '',
+        emergencyContact: source.emergencyContact || '',
+        emergencyPhone: source.emergencyPhone || '',
+        themePreference: source.themePreference || 'system'
+    });
+    setFormData(prev => mergeProfileDraft(prev, previousProfile ? normalize(previousProfile) : null, normalize(profileData)));
   }
 
   const updateProfileMutation = useMutation({

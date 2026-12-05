@@ -63,7 +63,7 @@ const EmployeePayroll = () => {
       const res = await api.get('/employee/payroll');
       return res.data.payslips || [];
     },
-    staleTime: 15 * 60 * 1000,
+    staleTime: 60_000,
     onError: () => toast.error('Failed to load payroll data.'),
   });
 

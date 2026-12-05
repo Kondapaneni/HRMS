@@ -1,4 +1,4 @@
-import { formatBusinessTime, formatBusinessDate, formatCalendarMonthYear, parseAttendanceTimestamp } from '../utils/calendarDates.js';
+import { formatBusinessTime, formatBusinessDate, formatCalendarMonthYear, parseAttendanceTimestamp, businessMonthKey } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -23,6 +23,7 @@ import {
   Building2
 } from 'lucide-react';
 import api from '../api/axios';
+import { employeeResourceOptions, invalidateEmployeeAttendance } from '../api/employeeResources.js';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,45 +50,33 @@ const EmployeeDashboard = () => {
     return () => clearInterval(timer);
   }, []);
 
-  const { data: dashboardData, isLoading: loading } = useQuery({
-    queryKey: ['employee', 'dashboard'],
-    queryFn: async () => {
-      const [attRes, leavesRes, perfRes, profileRes, payslipsRes, mapsRateRes] = await Promise.all([
-        api.get('/employee/attendance').catch(() => ({ data: [] })),
-        api.get('/employee/leaves').catch(() => ({ data: null })),
-        api.get('/employee/performance').catch(() => ({ data: {} })),
-        api.get('/employee/profile').catch(() => ({ data: {} })),
-        api.get('/employee/payroll').catch(() => ({ data: { payslips: [] } })),
-        api.get('/employee/maps-rate-limit-status').catch(() => ({ data: { locked: false } }))
-      ]);
-      return {
-        attendance: attRes.data,
-        leaves: leavesRes.data,
-        performance: perfRes.data?.currentMonthSummary || null,
-        fullProfile: profileRes.data?.profile || null,
-        latestPayslip: payslipsRes.data?.payslips?.[0] || null,
-        mapsRateLimit: mapsRateRes.data
-      };
-    },
-    staleTime: 30 * 1000
+  const month = businessMonthKey(currentTime);
+  const attendanceQuery = useQuery(employeeResourceOptions(api, 'attendance', month));
+  const leaveQuery = useQuery(employeeResourceOptions(api, 'leaves'));
+  const performanceQuery = useQuery(employeeResourceOptions(api, 'performance'));
+  const profileQuery = useQuery(employeeResourceOptions(api, 'profile'));
+  const payrollQuery = useQuery(employeeResourceOptions(api, 'payroll'));
+  const rateQuery = useQuery({
+    ...employeeResourceOptions(api, 'mapsRateLimit'),
+    staleTime: 4000,
+    refetchInterval: lockoutSeconds ? 5000 : 30000,
   });
-
-  const attendance = dashboardData?.attendance || [];
-  const leaves = dashboardData?.leaves || null;
-  const performance = dashboardData?.performance || null;
-  const fullProfile = dashboardData?.fullProfile || profile;
-  const latestPayslip = dashboardData?.latestPayslip || null;
+  const loading = [attendanceQuery, leaveQuery, performanceQuery, profileQuery, payrollQuery, rateQuery].some(q => q.isLoading);
+  const attendance = attendanceQuery.data || [];
+  const leaves = leaveQuery.data || null;
+  const performance = performanceQuery.data?.currentMonthSummary || null;
+  const fullProfile = profileQuery.data?.profile || profile;
+  const latestPayslip = payrollQuery.data?.[0] || null;
   const todayRecord = findTodayAttendanceRecord(attendance);
   const checkedIn = todayRecord && todayRecord.checkIn && !todayRecord.checkOut;
   const checkOutTime = todayRecord && todayRecord.checkOut;
   const isOnLeaveToday = isEmployeeOnLeaveToday(leaves?.history || [], todayRecord);
 
-  const [previousRateLimit, setPreviousRateLimit] = useState(null);
-  if (dashboardData && previousRateLimit !== dashboardData) {
-    setPreviousRateLimit(dashboardData);
-    const status = dashboardData.mapsRateLimit;
-    if (status?.locked && status.secondsRemaining > 0) setLockoutSeconds(status.secondsRemaining);
-    else if (status && !status.locked) setLockoutSeconds(null);
+  const [previousRateLimit, setPreviousRateLimit] = useState(0);
+  if (rateQuery.data && previousRateLimit !== rateQuery.dataUpdatedAt) {
+    setPreviousRateLimit(rateQuery.dataUpdatedAt);
+    const remaining = Math.max(0, Number(rateQuery.data.secondsRemaining || 0) - Math.floor((Date.now() - rateQuery.dataUpdatedAt) / 1000));
+    setLockoutSeconds(rateQuery.data.locked && remaining > 0 ? remaining : null);
   }
 
   useEffect(() => {
@@ -95,7 +84,7 @@ const EmployeeDashboard = () => {
       const timer = setInterval(() => {
         setLockoutSeconds(prev => {
           if (prev && prev > 1) return prev - 1;
-          queryClient.invalidateQueries({ queryKey: ['employee', 'dashboard'] });
+          queryClient.invalidateQueries({ queryKey: ['employee', 'mapsRateLimit'] });
           return null;
         });
       }, 1000);
@@ -176,24 +165,18 @@ const EmployeeDashboard = () => {
 
           const updatedAtt = punchRes.data?.attendance;
           if (updatedAtt) {
-            queryClient.setQueryData(['employee', 'dashboard'], (old) => {
-              if (!old) return old;
-              const oldAttendance = Array.isArray(old.attendance) ? [...old.attendance] : [];
-              const idx = oldAttendance.findIndex(r => r.id === updatedAtt.id || r.date === updatedAtt.date);
-              if (idx >= 0) {
-                oldAttendance[idx] = updatedAtt;
-              } else {
-                oldAttendance.unshift(updatedAtt);
-              }
-              return {
-                ...old,
-                attendance: oldAttendance
-              };
+            queryClient.setQueryData(['employee', 'attendance', month], (old) => {
+              if (!Array.isArray(old)) return old;
+              const next = [...old];
+              const idx = next.findIndex(r => r.id === updatedAtt.id || r.date === updatedAtt.date);
+              if (idx >= 0) next[idx] = updatedAtt;
+              else next.unshift(updatedAtt);
+              return next;
             });
           }
 
           toast.success(`Successfully ${action.replace('-', ' ')}ed!`);
-          queryClient.invalidateQueries({ queryKey: ['employee', 'dashboard'] });
+          void invalidateEmployeeAttendance(queryClient);
         } catch (error) {
           console.error(error);
           toast.error(error.response?.data?.error || `Failed to ${action}.`);
@@ -226,7 +209,7 @@ const EmployeeDashboard = () => {
     <>
       {/* Mobile Experience Render */}
       <div className="md:hidden">
-        <EmployeeMobileDashboard />
+        <EmployeeMobileDashboard attendance={attendance} leaves={leaves} fullProfile={fullProfile} rateLimitStatus={rateQuery.data} rateLimitUpdatedAt={rateQuery.dataUpdatedAt} />
       </div>
 
       {/* Web Desktop Experience */}

@@ -18,7 +18,7 @@ const EmployeeMobilePayroll = ({ profile }) => {
       const res = await api.get('/employee/payroll');
       return res.data?.payslips || [];
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
   });
   const [selectedPayslip, setSelectedPayslip] = useState(null);
 
