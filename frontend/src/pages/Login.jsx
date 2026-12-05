@@ -8,12 +8,11 @@ import {
   ArrowLeft, 
   RefreshCw
 } from 'lucide-react';
-import { useNavigate, Navigate, Link } from 'react-router-dom';
+import { Navigate, Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import { useAuth } from '../contexts/AuthContext';
 
 const Login = () => {
-  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -81,12 +80,12 @@ const Login = () => {
     };
   }, [loginMethod]);
 
-  const { user, profile, profileLoading, signIn, verifyMfa, sendLoginOtp, signInWithOtp } = useAuth();
+  const { user, profile, signIn, verifyMfa, sendLoginOtp, signInWithOtp } = useAuth();
   const ADMIN_ROLES = ['admin'];
 
   // Redirect if already authenticated
   if (user) {
-    if (profileLoading || !profile) {
+    if (!profile) {
       return (
         <div className="h-screen w-full flex flex-col items-center justify-center bg-[#F4F6F4] text-neutral-600 text-sm">
           <div className="w-9 h-9 border-3 border-black border-t-transparent rounded-full animate-spin mb-4" />
@@ -123,19 +122,7 @@ const Login = () => {
         return;
       }
 
-      const userData = res;
-
-      if (userData.forcePasswordChange) {
-        navigate('/change-password');
-      } else if (ADMIN_ROLES.includes(userData.role)) {
-        navigate('/admin');
-      } else if (userData.role === 'employee') {
-        navigate('/employee');
-      } else if (userData.role === 'candidate') {
-        navigate('/candidate/dashboard');
-      } else {
-        throw new Error(`Unrecognised account role '${userData.role}'. Contact your administrator.`);
-      }
+      // The verified profile above owns the redirect; never navigate with a stale submit closure.
     } catch (err) {
       if (err.response?.status === 429) {
         if (err.response.data?.secondsRemaining) {
@@ -170,19 +157,8 @@ const Login = () => {
     setIsLoading(true);
 
     try {
-      const verifiedUser = await verifyMfa(mfaToken, code, isBackup);
-
-      if (verifiedUser.forcePasswordChange) {
-        navigate('/change-password');
-      } else if (ADMIN_ROLES.includes(verifiedUser.role)) {
-        navigate('/admin');
-      } else if (verifiedUser.role === 'employee') {
-        navigate('/employee');
-      } else if (verifiedUser.role === 'candidate') {
-        navigate('/candidate/dashboard');
-      } else {
-        navigate('/');
-      }
+      await verifyMfa(mfaToken, code, isBackup);
+      // Redirect only after the verified profile is committed.
     } catch (err) {
       if (err.response?.status === 429) {
         if (err.response.data?.secondsRemaining) {
@@ -314,17 +290,7 @@ const Login = () => {
         return;
       }
 
-      if (userData.forcePasswordChange) {
-        navigate('/change-password');
-      } else if (ADMIN_ROLES.includes(userData.role)) {
-        navigate('/admin');
-      } else if (userData.role === 'employee') {
-        navigate('/employee');
-      } else if (userData.role === 'candidate') {
-        navigate('/candidate/dashboard');
-      } else {
-        throw new Error(`Unrecognised account role '${userData.role}'. Contact your administrator.`);
-      }
+      // Redirect only after the verified profile is committed.
     } catch (err) {
       if (err.response?.status === 429) {
         if (err.response.data?.secondsRemaining) {

@@ -173,6 +173,9 @@ export const AuthProvider = ({ children }) => {
     };
   }, [clearIdentity, expiresAt]);
 
+  // Rotate the query client before reading the new identity, but keep the guest
+  // login form mounted until /me has resolved. The authenticated subtree is
+  // still keyed by epoch, so account/permission changes discard private UI state.
   const completeSignIn = async (data, endpoint) => {
     const { user: userData } = validateAuthResponse(endpoint, data);
     clearIdentity();
@@ -238,7 +241,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      <QueryClientProvider key={session.epoch} client={session.client}>
+      <QueryClientProvider key={user ? session.epoch : 'guest'} client={session.client}>
         {loading ? <SplashScreen /> : children}
       </QueryClientProvider>
     </AuthContext.Provider>

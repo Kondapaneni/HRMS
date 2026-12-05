@@ -126,3 +126,7 @@ Final review: avoid caching synthetic empty candidate dashboard results after AP
 ### Phase 09F first CI correction
 
 The first candidate's PHPStan audit passed (zero errors); PHPCS returned one line-length warning in the /me SELECT. Four frontend-dependent jobs timed out after passing the cache-budget tests without completing the Node test process. Split the SQL string without changing its content, defer cache eviction until the current query notification finishes, dispose detached query teardown timers, and unsubscribe observers before clearing clients in tests. Add a successful oversized-fetch eviction regression. Timeout/timer diagnosis is based on the logs and teardown order; the new CI attempt must confirm the correction. No cache freshness/retention policy or quality gate is weakened.
+
+### Phase 09F post-deployment sign-in correction
+
+Live Render request logs showed successful login and /me responses, including successful later dashboard requests. The guest login was keyed by the cache epoch and could unmount between credential verification and /me, losing loading/error state and leaving an old submit handler able to navigate against stale state. Preserve the guest component across guest-only cache rotation; retain epoch-keyed authenticated subtrees, and redirect via the verified profile rather than the submitting closure. Add built-browser password and OTP/MFA success and post-login profile-failure coverage. Actual user-device reproduction and deployment verification remain pending.

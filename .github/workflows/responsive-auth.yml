@@ -57,6 +57,7 @@ jobs:
             sleep 1
           done
           python tests/responsive_auth.py
+          python tests/signin_session_transition.py
           python tests/responsive_system_pages.py
       - uses: actions/upload-artifact@v4
         if: always()
