@@ -2,6 +2,7 @@ import React from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { routeLoaders } from './api/routeModules'
 import NavigationPrefetch from './components/NavigationPrefetch'
+import { resolveRouteState } from './api/transientRouteState.js'
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
@@ -134,6 +135,12 @@ const ADMIN_DASHBOARD_ROLES = ['admin']
 const EMPLOYEE_DASHBOARD_ROLES = ['employee', 'hr', 'manager']
 const CANDIDATE_DASHBOARD_ROLES = ['candidate']
 
+function SessionRoutes({ children }) {
+  const location = useLocation()
+  // Routes supplies the resolved location to the matched route subtree only.
+  return <Routes location={{ ...location, state: resolveRouteState(location.state) }}>{children}</Routes>
+}
+
 function App() {
   return (
     <Router>
@@ -165,7 +172,7 @@ function App() {
               },
             }}
           />
-          <Routes>
+          <SessionRoutes>
             <Route path="/" element={<Login />} />
             <Route path="/login" element={<Login />} />
             <Route path="/candidate/login" element={<RouteContent><CandidateLogin /></RouteContent>} />
@@ -386,7 +393,7 @@ function App() {
             <Route path="/503" element={<SystemPage status="503" />} />
             {/* Catch-all 404 Route */}
             <Route path="*" element={<RouteContent><NotFound /></RouteContent>} />
-          </Routes>
+          </SessionRoutes>
             </OrientationPageGate>
           </ThemeProvider>
         </AuthProvider>

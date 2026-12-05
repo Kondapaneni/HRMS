@@ -1,3 +1,5 @@
+import { clearTransientRouteState } from './transientRouteState.js';
+
 // Memory-only request epoch. This is not an authentication token.
 let epoch = 0;
 const listeners = new Set();
@@ -5,7 +7,10 @@ export const SESSION_CHANGE_KEY = 'karyahr:session-change';
 export const SESSION_RECHECK_MS = 60_000;
 
 export const currentSessionEpoch = () => epoch;
-export const advanceSessionEpoch = () => ++epoch;
+export const advanceSessionEpoch = () => {
+  clearTransientRouteState();
+  return ++epoch;
+};
 export const isCurrentSessionEpoch = value => value === epoch;
 
 export function subscribeSessionStatus(listener) {

@@ -4,7 +4,6 @@ import { SERVICE_MESSAGE, isAuthEndpoint, validateAuthResponse } from './authRes
 import { currentSessionEpoch, isCurrentSessionEpoch, publishSessionChange, reportSessionStatus } from './sessionCache.js';
 
 const DEACTIVATED_ACCOUNT_MESSAGE = 'Your account has been deactivated. Please contact your administrator.';
-let deactivationRedirectScheduled = false;
 
 export const isNativeApp = false;
 export const isIOS = (() => {
@@ -109,15 +108,10 @@ api.interceptors.response.use(
       return Promise.reject(error);
     } else if (error.response && error.response.status === 403) {
       if (error.response.data?.error === DEACTIVATED_ACCOUNT_MESSAGE) {
-        if (!deactivationRedirectScheduled) {
-          deactivationRedirectScheduled = true;
-          toast.error(DEACTIVATED_ACCOUNT_MESSAGE, {
-            id: 'account-deactivated',
-            duration: 5000,
-          });
-          // The session provider clears identity and routes immediately. Avoid a delayed
-          // redirect that could interrupt a newly established session.
-        }
+        toast.error(DEACTIVATED_ACCOUNT_MESSAGE, {
+          id: 'account-deactivated',
+          duration: 5000,
+        });
       }
     } else if (error.response && error.response.status === 429) {
       // 429 errors are now handled directly by the components to show inline countdowns

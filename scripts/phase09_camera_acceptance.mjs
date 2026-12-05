@@ -13,9 +13,6 @@ let context;
 try {
   context = await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,permissions:['camera'],serviceWorkers:'block'});
   await context.addInitScript(() => {
-    if (location.pathname === '/employee/attendance/camera' && !history.state?.usr) {
-      history.replaceState({usr:{action:'check-in',latitude:16.5,longitude:80.6,address:'CI-only fixture'},key:'camera-ci',idx:0},'');
-    }
     const devices = navigator.mediaDevices;
     const acquire = devices.getUserMedia.bind(devices);
     window.__cameraTest = {allow:false,streams:[]};
@@ -37,7 +34,14 @@ try {
     if(url.pathname==='/api/employee/profile')return route.fulfill({json:{profile,assets:[],team:null}});
     return route.fulfill({status:404,json:{error:'Not available in isolated camera fixture'}});
   });
-  await page.goto(base+'/employee/attendance/camera');
+  await page.goto(base+'/employee');
+  await page.getByRole('link', { name: 'Attendance', exact: true }).filter({ visible: true }).first().waitFor({timeout:30000});
+  // Simulate an in-session React Router navigation entry, never a persisted fixture.
+  await page.evaluate(() => {
+    history.pushState({usr:{action:'check-in',latitude:16.5,longitude:80.6,address:'CI-only fixture'},key:'camera-ci',idx:(history.state?.idx ?? 0)+1},'', '/employee/attendance/camera');
+    window.dispatchEvent(new PopStateEvent('popstate', {state:history.state}));
+  });
+  assert.equal(await page.evaluate(()=>Object.hasOwn(history.state.usr,'latitude')),false);
   await page.getByRole('heading',{name:'Camera Error'}).waitFor({timeout:30000});
   results.push('permission denial rendered');
   await page.evaluate(()=>{window.__cameraTest.allow=true;});

@@ -84,7 +84,7 @@ export const AuthProvider = ({ children }) => {
         return true;
       } catch (error) {
         if (!isCurrentSessionEpoch(epoch)) return false;
-        if ([401, 403].includes(error.response?.status)) {
+        if ([401, 403, 404].includes(error.response?.status)) {
           if (identityRef.current !== null) clearIdentity();
           else {
             setProfile(null);
@@ -135,7 +135,10 @@ export const AuthProvider = ({ children }) => {
       // Never retain data from a previous cookie, even if the new account has the same role.
       setLoading(true);
       clearIdentity();
-      void fetchProfile().finally(() => setLoading(false));
+      const epoch = currentSessionEpoch();
+      void fetchProfile().finally(() => {
+        if (isCurrentSessionEpoch(epoch)) setLoading(false);
+      });
     };
     const unsubscribe = subscribeSessionStatus(onStatus);
     const timer = setInterval(refresh, SESSION_RECHECK_MS);
@@ -173,9 +176,13 @@ export const AuthProvider = ({ children }) => {
   const completeSignIn = async (data, endpoint) => {
     const { user: userData } = validateAuthResponse(endpoint, data);
     clearIdentity();
+    const epoch = currentSessionEpoch();
     if (!(await fetchProfile())) {
-      try { await api.post('/logout'); } catch { /* no usable session */ }
-      clearIdentity();
+      // A delayed sign-in completion must not revoke a replacement session.
+      if (isCurrentSessionEpoch(epoch)) {
+        try { await api.post('/logout'); } catch { /* no usable session */ }
+        if (isCurrentSessionEpoch(epoch)) clearIdentity();
+      }
       throw new Error(SERVICE_MESSAGE);
     }
     return userData;
@@ -212,12 +219,14 @@ export const AuthProvider = ({ children }) => {
   };
 
   const signOut = async () => {
+    const epoch = currentSessionEpoch();
     try {
       await api.post('/logout');
     } catch (err) {
       // Do not claim sign-out if the server could not revoke the HttpOnly session.
       if (err.response?.status !== 401) throw err;
     }
+    if (!isCurrentSessionEpoch(epoch)) return;
     clearIdentity();
     try { if ('caches' in window) await Promise.all((await caches.keys()).map(key=>caches.delete(key))); } catch { /* Browser cache unavailable */ }
   };
