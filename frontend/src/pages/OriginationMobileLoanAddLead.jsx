@@ -1,3 +1,4 @@
+import { invalidateLeadViews } from '../api/originationCache.js';
 import { useState } from 'react';
 import { 
   ArrowLeft, 
@@ -56,9 +57,7 @@ const OriginationMobileLoanAddLead = () => {
     try {
       setIsSubmitting(true);
       await createLead(formData);
-      queryClient.invalidateQueries({ queryKey: ['origination', 'leads'] });
-      queryClient.invalidateQueries({ queryKey: ['origination', 'leads', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['leadsDashboard'] });
+      void invalidateLeadViews(queryClient, 'loan');
       toast.success('Lead added successfully!');
       navigate('/employee/loans/origination/leads');
     } catch (error) {

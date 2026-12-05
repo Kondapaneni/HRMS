@@ -74,8 +74,13 @@ export const AuthProvider = ({ children }) => {
         identityRef.current = scope;
         setExpiresAt(deadline);
         void warmAuthenticatedRoute(next, window.location.pathname);
-        setProfile(next);
-        setUser({ email: next.email, id: next.id });
+        // Periodic /me checks must not reset form state on unchanged identity.
+        // Expiry metadata is tracked independently in expiresAt.
+        const { sessionRemainingSeconds: remaining, ...displayProfile } = next;
+        void remaining;
+        setProfile(previous => JSON.stringify(previous) === JSON.stringify(displayProfile) ? previous : displayProfile);
+        setUser(previous => previous?.id === next.id && previous?.email === next.email
+          ? previous : { email: next.email, id: next.id });
         return true;
       } catch (error) {
         if (!isCurrentSessionEpoch(epoch)) return false;

@@ -1,3 +1,4 @@
+import { loanLeadCollectionKey } from '../api/originationCache.js';
 import React from 'react';
 import { 
   ArrowLeft, 
@@ -24,7 +25,7 @@ const OriginationMobileLoanMemberDetails = ({ member: propMember }) => {
 
   // Fetch leads if propMember or location.state.member is missing
   const { data: response, isLoading: isLoadingLeads } = useQuery({
-    queryKey: ['origination', 'leads', 'member-details', memberId],
+    queryKey: loanLeadCollectionKey,
     queryFn: getLeads,
     enabled: !propMember && !!memberId
   });

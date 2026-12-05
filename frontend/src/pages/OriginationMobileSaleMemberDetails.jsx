@@ -1,3 +1,4 @@
+import { salesLeadCollectionKey } from '../api/originationCache.js';
 import React from 'react';
 import { 
   ArrowLeft, 
@@ -25,8 +26,8 @@ const OriginationMobileSaleMemberDetails = ({ member: propMember }) => {
 
   // Fetch leads if propMember or location.state.member is missing
   const { data: response, isLoading: isLoadingLeads } = useQuery({
-    queryKey: ['sales', 'leads', 'member-details', memberId],
-    queryFn: () => getSalesLeads(),
+    queryKey: salesLeadCollectionKey,
+    queryFn: ({ signal }) => getSalesLeads({ signal }),
     enabled: !propMember && !!memberId
   });
 

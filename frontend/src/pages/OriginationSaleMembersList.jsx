@@ -1,3 +1,4 @@
+import { salesLeadCollectionKey } from '../api/originationCache.js';
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SearchBar from '../components/ui/SearchBar';
@@ -20,8 +21,8 @@ const OriginationSaleMembersList = () => {
   }, [searchTerm]);
 
   const { data: response, isLoading, isFetching, error } = useQuery({
-    queryKey: ['sales', 'leads', 'list', debouncedSearch],
-    queryFn: () => getSalesLeads({ search: debouncedSearch }),
+    queryKey: debouncedSearch ? [...salesLeadCollectionKey, debouncedSearch] : salesLeadCollectionKey,
+    queryFn: ({ signal }) => getSalesLeads({ search: debouncedSearch, signal }),
   });
 
   // Filter only converted sales leads and group by phone

@@ -1,3 +1,4 @@
+import { invalidateLeadViews, loanLeadCollectionKey } from '../api/originationCache.js';
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -28,7 +29,7 @@ const OriginationMobileLoanLeadDetails = () => {
   const queryClient = useQueryClient();
   const leadId = new URLSearchParams(location.search).get('id') || location.state?.lead?.id;
   const { data: leadResponse, isLoading: leadLoading } = useQuery({
-    queryKey: ['origination', 'leads', 'detail', leadId], queryFn: getLeads, enabled: !!leadId
+    queryKey: loanLeadCollectionKey, queryFn: getLeads, enabled: !!leadId
   });
   const lead = (leadResponse?.leads || leadResponse?.data || []).find(l => String(l.id) === String(leadId));
 
@@ -55,12 +56,8 @@ const OriginationMobileLoanLeadDetails = () => {
       setCurrentStatus(variables.status);
       if (variables.loan_type) {
         setCurrentLoanType(variables.loan_type);
-        if (lead) lead.loan_type = variables.loan_type;
       }
-      if (lead) lead.status = variables.status;
-      queryClient.invalidateQueries({ queryKey: ['origination', 'leads'] });
-      queryClient.invalidateQueries({ queryKey: ['origination', 'leads', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['leadsDashboard'] });
+      void invalidateLeadViews(queryClient, 'loan');
       setShowConvertModal(false);
     },
     onError: (error) => {

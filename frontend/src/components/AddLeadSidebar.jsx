@@ -1,3 +1,4 @@
+import { invalidateLeadViews } from '../api/originationCache.js';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
@@ -66,17 +67,13 @@ const AddLeadSidebar = ({ isOpen, onClose, type = 'loan' }) => {
       setIsSubmitting(true);
       if (isSale) {
         await createSalesLead(formData);
-        queryClient.invalidateQueries({ queryKey: ['sales', 'leads'] });
-        queryClient.invalidateQueries({ queryKey: ['salesDashboard'] });
+        void invalidateLeadViews(queryClient, 'sale');
         toast.success('Sales lead added successfully!');
       } else {
         await createLead(formData);
-        queryClient.invalidateQueries({ queryKey: ['origination', 'leads'] });
-        queryClient.invalidateQueries({ queryKey: ['leadsDashboard'] });
+        void invalidateLeadViews(queryClient, 'loan');
         toast.success('Lead added successfully!');
       }
-      queryClient.invalidateQueries({ queryKey: ['branchOperationsDashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['branchOperationsLeads'] });
       resetForm();
       onClose();
     } catch (error) {

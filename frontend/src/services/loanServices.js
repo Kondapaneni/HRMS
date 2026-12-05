@@ -15,8 +15,8 @@ export const createLead = async (leadData) => {
  * Fetches dashboard statistics and charts data for loan leads.
  * @returns {Promise<Object>}
  */
-export const getDashboardData = async () => {
-  const response = await api.get('/leads/dashboard');
+export const getDashboardData = async ({ signal } = {}) => {
+  const response = await api.get('/leads/dashboard', { signal });
   return response.data;
 };
 
@@ -31,7 +31,7 @@ export const getLeads = async ({ queryKey, signal }) => {
     return response.data;
   }
   const url = search ? `/leads/list?search=${encodeURIComponent(search)}` : '/leads/list';
-  const response = await api.get(url);
+  const response = await api.get(url, { signal });
   return response.data;
 };
 
@@ -71,8 +71,8 @@ export const submitLoanApplication = async (loanType, formData, status = 'Create
  * Fetches created and draft loan applications.
  * @returns {Promise<Object>}
  */
-export const getLoanApplications = async () => {
-  const response = await api.get('/loans/applications');
+export const getLoanApplications = async ({ signal } = {}) => {
+  const response = await api.get('/loans/applications', { signal });
   return response.data;
 };
 
@@ -149,7 +149,7 @@ export const updateLoanApplicationDetails = async (appId, formData, loanType) =>
  * @param {Object} context - React Query query context
  * @returns {Promise<Object>}
  */
-export const getBranchDashboardData = async ({ queryKey } = {}) => {
+export const getBranchDashboardData = async ({ queryKey, signal } = {}) => {
   const employeeId = queryKey?.[1] || '';
   const pipeline = queryKey?.[2] || 'all';
   const params = new URLSearchParams();
@@ -158,7 +158,7 @@ export const getBranchDashboardData = async ({ queryKey } = {}) => {
 
   const qs = params.toString();
   const url = qs ? `/branch-operations/dashboard?${qs}` : '/branch-operations/dashboard';
-  const response = await api.get(url);
+  const response = await api.get(url, { signal });
   return response.data;
 };
 
@@ -166,8 +166,8 @@ export const getBranchDashboardData = async ({ queryKey } = {}) => {
  * Fetches loan applications belonging to the user's branch that have reached Branch Operations stage.
  * @returns {Promise<Object>}
  */
-export const getBranchLoanApplications = async () => {
-  const response = await api.get('/branch-operations/applications');
+export const getBranchLoanApplications = async ({ signal } = {}) => {
+  const response = await api.get('/branch-operations/applications', { signal });
   return response.data;
 };
 
@@ -206,14 +206,9 @@ export const updateBranchLoanApplication = async (appId, formData, loanType) => 
  * Fetches company branches through the authenticated HRMS API.
  * @returns {Promise<Array>} List of { id, name }
  */
-export const getBranches = async () => {
-  try {
-    const { data } = await api.get('/branches');
-    return [...(data.branches || [])].sort((a,b) => String(a.name).localeCompare(String(b.name)));
-  } catch (e) {
-    console.warn('Error fetching branches:', e);
-    return [];
-  }
+export const getBranches = async ({ signal } = {}) => {
+  const { data } = await api.get('/branches', { signal });
+  return [...(data.branches || [])].sort((a,b) => String(a.name).localeCompare(String(b.name)));
 };
 
 /**

@@ -85,6 +85,32 @@ export function createQueryClient() {
       gcTime: RETENTION.short, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always',
     })
   }
+  // Branch-scoped directory and summary reads reuse the current session only.
+  // Full application records, documents and draft sources remain short-lived.
+  for (const key of [
+    ['leadsDashboard'], ['salesDashboard'], ['branchOperationsDashboard'],
+    ['origination', 'leads', 'list'], ['origination', 'leads', 'members'],
+    ['sales', 'leads', 'list'], ['branchOperationsLeads'],
+    ['origination', 'activities'],
+  ]) {
+    queryClient.setQueryDefaults(key, {
+      gcTime: RETENTION.medium, staleTime: 30_000, refetchOnMount: 'always', refetchOnWindowFocus: 'always',
+    })
+  }
+  for (const key of [
+    ['origination', 'leads', 'all'], ['sales', 'leads', 'all'],
+    ['origination', 'applications'], ['branchOperations', 'applications'],
+  ]) {
+    queryClient.setQueryDefaults(key, {
+      gcTime: RETENTION.short, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always',
+    })
+  }
+  queryClient.setQueryDefaults(['origination', 'applications', 'draft-source'], {
+    gcTime: 0, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false, refetchOnReconnect: false,
+  })
+  queryClient.setQueryDefaults(['branches', 'list'], {
+    gcTime: RETENTION.medium, staleTime: 60_000, refetchOnMount: true, refetchOnWindowFocus: 'always',
+  })
   // Security state and rate-limit responses must not be retained for hours.
   for (const key of [['mfa', 'status'], ['employee', 'mapsRateLimit'], ['employee', 'geofences']]) {
     queryClient.setQueryDefaults(key, { gcTime: RETENTION.short, staleTime: 0, refetchOnMount: 'always' })
