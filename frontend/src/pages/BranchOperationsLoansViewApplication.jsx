@@ -143,7 +143,7 @@ export default function BranchOperationsLoansViewApplication() {
   const { data: branches = [] } = useQuery({
     queryKey: ['branches', 'list'],
     queryFn: getBranches,
-    staleTime: 1000 * 60 * 30,
+    staleTime: 60_000,
   });
 
   const branchMap = useMemo(() => {

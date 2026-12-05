@@ -1,3 +1,4 @@
+import { invalidateLoanApplicationViews } from '../api/originationCache.js';
 import PrivateLoanImage from '../components/PrivateLoanImage';
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -168,7 +169,7 @@ export default function OriginationMobileLoanViewApplications({
 
       setLocalTimeline((prev) => [...prev, timelineEvent]);
       setLocalStatus('Under Review');
-      queryClient.invalidateQueries({ queryKey: ['origination', 'applications', 'list'] });
+      void invalidateLoanApplicationViews(queryClient);
       toast.success('Application transferred to Branch Operations successfully.');
     } catch (err) {
       console.error(err);

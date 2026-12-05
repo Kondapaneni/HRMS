@@ -1,3 +1,4 @@
+import { invalidateLoanApplicationViews } from '../api/originationCache.js';
 import { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -178,7 +179,7 @@ export default function OriginationLoanViewApplication() {
 
       setLocalTimeline((prev) => [...prev, timelineEvent]);
       setLocalStatus('Under Review');
-      queryClient.invalidateQueries({ queryKey: ['origination', 'applications', 'list'] });
+      void invalidateLoanApplicationViews(queryClient);
       toast.success('Application transferred to Branch Operations successfully.');
     } catch (err) {
       console.error(err);
@@ -192,7 +193,7 @@ export default function OriginationLoanViewApplication() {
   const { data: branches = [] } = useQuery({
     queryKey: ['branches', 'list'],
     queryFn: getBranches,
-    staleTime: 1000 * 60 * 30,
+    staleTime: 60_000,
   });
 
   const branchMap = useMemo(() => {

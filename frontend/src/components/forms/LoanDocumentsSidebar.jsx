@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateLoanDocumentViews } from '../../api/originationCache.js';
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Camera, UploadCloud, CheckCircle2, Trash2, Loader2, User, Users, Shield, Clock } from 'lucide-react';
@@ -14,6 +16,7 @@ export function LoanDocumentsSidebar({
   application = {}, 
   onDocumentsUpdated 
 }) {
+  const queryClient = useQueryClient();
   const [isUploadingSlot, setIsUploadingSlot] = useState(null);
   const [documentsState, setDocumentsState] = useState(
     formData.documents || application.documents || application.form_data?.documents || {}
@@ -114,6 +117,7 @@ export function LoanDocumentsSidebar({
       const result=await saveLoanDocuments(targetId,slotKey,optimizedFile);
       setDocumentsState(result.documents||{});
       onDocumentsUpdated?.(result.documents||{});
+      void invalidateLoanDocumentViews(queryClient);
       toast.success('Photo uploaded successfully!');
     } catch(err) {
       toast.error(err.response?.data?.error||'Failed to upload photo.');
@@ -127,6 +131,7 @@ export function LoanDocumentsSidebar({
       const result=await deleteLoanDocument(targetId,slotKey);
       setDocumentsState(result.documents||{});
       onDocumentsUpdated?.(result.documents||{});
+      void invalidateLoanDocumentViews(queryClient);
       toast.success('Photo removed successfully.');
     }catch(err){toast.error(err.response?.data?.error||'Failed to delete photo.');}
     finally{setIsUploadingSlot(null);}
