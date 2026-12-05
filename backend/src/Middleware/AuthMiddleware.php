@@ -221,6 +221,8 @@ class AuthMiddleware
         $response->getBody()->write(json_encode(['error' => $message]));
         return $response
             ->withHeader('Content-Type', 'application/json')
+            ->withHeader('X-KaryaHR-Session-Invalid', '1')
+            ->withHeader('Cache-Control', 'no-store')
             ->withStatus(401);
     }
 
@@ -228,8 +230,13 @@ class AuthMiddleware
     {
         $response = new SlimResponse();
         $response->getBody()->write(json_encode(['error' => $message]));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus(403);
+        $response = $response->withHeader('Content-Type', 'application/json')
+            ->withHeader('Cache-Control', 'no-store');
+        if ($message === 'Your account has been deactivated. Please contact your administrator.') {
+            $response = $response->withHeader('X-KaryaHR-Session-Invalid', '1');
+        } elseif ($message === 'Password change required.' || str_starts_with($message, 'Insufficient permissions.')) {
+            $response = $response->withHeader('X-KaryaHR-Access-Changed', '1');
+        }
+        return $response->withStatus(403);
     }
 }

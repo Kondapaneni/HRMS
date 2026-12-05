@@ -1,7 +1,5 @@
 import React from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { QueryClientProvider } from '@tanstack/react-query'
-import { createQueryClient } from './api/queryClient'
 import { routeLoaders } from './api/routeModules'
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
@@ -126,8 +124,6 @@ function RouteContent({ children }) {
   return <RouteLoadBoundary resetKey={pathname}><React.Suspense fallback={<PageLoader />}>{children}</React.Suspense></RouteLoadBoundary>
 }
 
-const queryClient = createQueryClient()
-
 /**
  * Route role definitions — must mirror the backend require_role() calls.
  * Role is always sourced from the database via /auth/me; these arrays are
@@ -139,8 +135,7 @@ const CANDIDATE_DASHBOARD_ROLES = ['candidate']
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <Router>
+    <Router>
 
         <AuthProvider>
           <ThemeProvider>
@@ -393,8 +388,7 @@ function App() {
             </OrientationPageGate>
           </ThemeProvider>
         </AuthProvider>
-      </Router>
-    </QueryClientProvider>
+    </Router>
   )
 }
 
