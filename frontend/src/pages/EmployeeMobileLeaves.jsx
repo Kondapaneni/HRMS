@@ -1,3 +1,4 @@
+import { employeeResourceOptions, invalidateEmployeeLeave } from '../api/employeeResources.js';
 import { formatCalendarDate } from '../utils/calendarDates.js';
 
 import PageLoader from '../components/PageLoader';
@@ -10,11 +11,7 @@ import toast from 'react-hot-toast';
 
 const EmployeeMobileLeaves = () => {
   const { data: leavesData, isLoading: loading, error: queryError } = useQuery({
-    queryKey: ['employee', 'leaves'],
-    queryFn: async () => {
-      const res = await api.get('/employee/leaves');
-      return res.data;
-    },
+    ...employeeResourceOptions(api, 'leaves'),
     staleTime: 30_000,
   });
 
@@ -27,7 +24,7 @@ const EmployeeMobileLeaves = () => {
     },
     onSuccess: () => {
       toast.success('Leave request cancelled successfully');
-      queryClient.invalidateQueries({ queryKey: ['employee', 'leaves'] });
+      void invalidateEmployeeLeave(queryClient);
     },
     onError: (err) => {
       toast.error(err.response?.data?.error || 'Failed to cancel leave request');

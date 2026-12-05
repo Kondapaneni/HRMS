@@ -1,3 +1,4 @@
+import { employeeResourceOptions, invalidateEmployeeLeave } from '../api/employeeResources.js';
 import { localCalendarDate, businessMonthKey, calendarDateKey, formatCalendarMonthYear } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -19,11 +20,7 @@ const ApplyMobileLeave = () => {
   const [calendarDate, setCalendarDate] = useState(() => localCalendarDate(businessMonthKey() + '-01'));
   
   const { data: leavesData, isLoading: loading } = useQuery({
-    queryKey: ['employee', 'leaves'],
-    queryFn: async () => {
-      const res = await api.get('/employee/leaves');
-      return res.data;
-    }
+    ...employeeResourceOptions(api, 'leaves')
   });
 
   const balance = leavesData?.balance || { paidTotal: 12, paidUsed: 0, unpaidUsed: 0, totalApproved: 0 };
@@ -60,7 +57,7 @@ const ApplyMobileLeave = () => {
     },
     onSuccess: () => {
       toast.success('Leave request submitted successfully.');
-      queryClient.invalidateQueries({ queryKey: ['employee', 'leaves'] });
+      void invalidateEmployeeLeave(queryClient);
       navigate('/employee/leaves');
     },
     onError: (err) => {

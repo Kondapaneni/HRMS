@@ -2,14 +2,19 @@ import { calendarDateKey } from '../utils/calendarDates.js';
 
 // Keep response shapes and key contracts identical between all consumers.
 export function employeeResourceOptions(api, resource, month) {
-  const queryKey = resource === 'attendance' ? ['employee', resource, month] : ['employee', resource];
-  const endpoint = resource === 'mapsRateLimit' ? '/employee/maps-rate-limit-status' : '/employee/' + resource;
+  const monthScoped = resource === 'attendance' || (resource === 'holidays' && Boolean(month));
+  const queryKey = resource === 'assessments' ? ['employeeAssessments']
+    : monthScoped ? ['employee', resource, month] : ['employee', resource];
+  const endpoint = resource === 'mapsRateLimit' ? '/employee/maps-rate-limit-status'
+    : resource === 'trainingVideos' ? '/employee/training/videos' : '/employee/' + resource;
   return {
     queryKey,
     queryFn: async ({ signal }) => {
-      const { data } = await api.get(endpoint, { signal, ...(resource === 'attendance' ? { params: { month } } : {}) });
+      const { data } = await api.get(endpoint, { signal, ...(monthScoped ? { params: { month } } : {}) });
       if (resource === 'payroll') return data.payslips || [];
       if (resource === 'birthdays') return data?.birthdays || [];
+      if (resource === 'expenses') return data?.expenses || [];
+      if (['trainingVideos', 'assessments', 'holidays'].includes(resource)) return data || [];
       return data;
     },
   };
@@ -42,4 +47,11 @@ export function updateCachedAttendance(client, record) {
     else next.unshift(record);
     return next;
   });
+}
+
+export function invalidateEmployeeLeave(client) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ['employee', 'leaves'] }),
+    invalidateEmployeeAttendance(client),
+  ]);
 }

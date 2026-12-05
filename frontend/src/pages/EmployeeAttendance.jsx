@@ -67,7 +67,6 @@ const EmployeeAttendance = () => {
     error: queryError
   } = useQuery({
     ...employeeResourceOptions(api, 'attendance', selectedMonth),
-    placeholderData: (previousData) => previousData
   });
 
 
@@ -76,11 +75,7 @@ const EmployeeAttendance = () => {
 
 
   const { data: leavesData } = useQuery({
-    queryKey: ['employee', 'leaves'],
-    queryFn: async () => {
-      const res = await api.get('/employee/leaves');
-      return res.data;
-    },
+    ...employeeResourceOptions(api, 'leaves'),
     staleTime: 30_000
   });
 

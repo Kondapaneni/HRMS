@@ -13,7 +13,6 @@ const EmployeeMobileAttendance = () => {
 
   const { data: history = [], isLoading: loading, isFetching, error: queryError } = useQuery({
     ...employeeResourceOptions(api, 'attendance', selectedMonth),
-    placeholderData: (previousData) => previousData,
   });
 
 

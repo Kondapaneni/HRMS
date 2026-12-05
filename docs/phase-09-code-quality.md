@@ -110,3 +110,5 @@ Specialized second pass: draft/save/delete/transfer and branch edit operations n
 ## Phase 09F — navigation code warming
 
 Extend the existing shared lazy module loaders to loan, sales, and branch routes. Feature-gate specialized and delegated-admin code warming, use link hover/focus/pointer intent, and warm up to two primary navigation destinations during idle time. No private data is requested by the code-warming mechanism. Respect data saver, slow networks, offline/hidden tabs and retired session epochs. Regression tests added; CI remains deferred.
+
+Employee follow-up: share cancellable leave/expense/holiday reads and invalidate related attendance/performance after leave mutations. Remove cross-month placeholder records for attendance and holidays. Extend resource contracts for the remaining employee pages. CI not run.

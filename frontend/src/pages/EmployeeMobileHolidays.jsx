@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { formatBusinessDate, businessDateKey, getBusinessCalendarDate } from '../utils/calendarDates.js';
 import PrivateImage from '../components/PrivateImage';
 import { useState } from 'react';
@@ -13,12 +14,7 @@ const EmployeeMobileHolidays = () => {
   const [filterMode, setFilterMode] = useState('upcoming'); // 'upcoming' | 'all' | 'past'
 
   const { data: holidays = [], isLoading: loading } = useQuery({
-    queryKey: ['employee', 'holidays'],
-    queryFn: async () => {
-      const response = await api.get('/employee/holidays');
-      return response.data || [];
-    },
-    placeholderData: (previousData) => previousData,
+    ...employeeResourceOptions(api, 'holidays'),
     staleTime: 60_000,
   });
 

@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -73,11 +74,7 @@ const EmployeeExpenses = () => {
   }, [isModalOpen]);
 
   const { data: expensesData = [], isLoading } = useQuery({
-    queryKey: ['employee', 'expenses'],
-    queryFn: async () => {
-      const res = await api.get('/employee/expenses');
-      return res.data.expenses || [];
-    },
+    ...employeeResourceOptions(api, 'expenses'),
     onError: () => toast.error('Failed to load expenses.'),
   });
 
