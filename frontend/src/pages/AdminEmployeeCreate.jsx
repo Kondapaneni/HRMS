@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, User, Briefcase, Mail, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { adminShiftOptions, invalidateAdminEmployee } from '../api/adminCache.js';
 import Button from '../components/ui/Button';
 import ReportingManagerSelect from '../components/ReportingManagerSelect';
 
@@ -57,8 +58,7 @@ export default function AdminEmployeeCreate() {
     queryFn: async () => (await api.get('/branches')).data.branches || [],
   });
   const shiftsQuery = useQuery({
-    queryKey: ['admin', 'shifttimes'],
-    queryFn: async () => (await api.get('/admin/shifttimes')).data || [],
+    ...adminShiftOptions(api),
     enabled: step === 2
   });
   const shifts = shiftsQuery.data || [];
@@ -80,10 +80,7 @@ export default function AdminEmployeeCreate() {
     setSaving(true);
     try {
       await api.post('/employees', { ...form, salary });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'employees'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'employees-dropdown'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'employees-dropdown-regularize'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'attendance'] });
+      void invalidateAdminEmployee(queryClient);
       toast.success('Invitation queued. Employee account will be created after acceptance.');
       navigate('/admin/employees');
     } catch (err) {

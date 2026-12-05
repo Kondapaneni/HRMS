@@ -7,6 +7,7 @@ import { Globe, Clock, Edit2, Trash2, AlertTriangle, X, Plus, MapPin } from 'luc
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import api from '../api/axios';
+import { adminShiftOptions, invalidateResources } from '../api/adminCache.js';
 import toast from 'react-hot-toast';
 import Button from '../components/ui/Button';
 
@@ -21,19 +22,14 @@ const AdminAttendanceConfig = () => {
   const [itemToDelete, setItemToDelete] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { data: extrasData, isLoading } = useQuery({
-    queryKey: ['admin', 'attendance-extras'],
-    queryFn: async () => {
-      const [geoRes, shiftRes] = await Promise.all([
-        api.get('/admin/geolocations'),
-        api.get('/admin/shifttimes')
-      ]);
-      return { geoLocations: geoRes.data || [], shiftTimes: shiftRes.data || [] };
-    },
+  const geoQuery = useQuery({
+    queryKey: ['admin', 'geolocations'],
+    queryFn: async ({ signal }) => (await api.get('/admin/geolocations', { signal })).data || [],
   });
-
-  const geoLocations = extrasData?.geoLocations || [];
-  const shiftTimes = extrasData?.shiftTimes || [];
+  const shiftsQuery = useQuery(adminShiftOptions(api));
+  const isLoading = geoQuery.isLoading || shiftsQuery.isLoading;
+  const geoLocations = geoQuery.data || [];
+  const shiftTimes = shiftsQuery.data || [];
 
   const handleAddGeo = async (e) => {
     e.preventDefault();
@@ -49,7 +45,7 @@ const AdminAttendanceConfig = () => {
       }
       setShowGeoModal(false);
       setEditingGeo(null);
-      queryClient.invalidateQueries({ queryKey: ['admin', 'attendance-extras'] });
+      void invalidateResources(queryClient, [['admin', 'geolocations'], ['employee', 'geofences']]);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to save geo location');
     } finally {
@@ -75,7 +71,7 @@ const AdminAttendanceConfig = () => {
       }
       setShowShiftModal(false);
       setEditingShift(null);
-      queryClient.invalidateQueries({ queryKey: ['admin', 'attendance-extras'] });
+      void invalidateResources(queryClient, [['admin', 'shifttimes'], ['admin', 'employee'], ['admin', 'attendance'], ['admin', 'attendance-regularize']]);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to save shift time');
     } finally {
@@ -97,7 +93,9 @@ const AdminAttendanceConfig = () => {
         await api.delete(`/admin/shifttimes/${itemToDelete.id}`);
         toast.success('Shift time deleted successfully');
       }
-      queryClient.invalidateQueries({ queryKey: ['admin', 'attendance-extras'] });
+      void invalidateResources(queryClient, itemToDelete.type === 'geo'
+        ? [['admin', 'geolocations'], ['employee', 'geofences']]
+        : [['admin', 'shifttimes'], ['admin', 'employee'], ['admin', 'attendance'], ['admin', 'attendance-regularize']]);
     } catch {
       toast.error('Failed to delete item');
     } finally {

@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
+import { invalidateAdminPayroll } from '../api/adminCache.js';
 import { fetchCompleteList } from '../api/pagedLists';
 import { IndianRupee, ChevronLeft, ChevronRight, Download, Eye, Calculator, X, Layers, Trash2, TrendingUp, CheckCircle2, Clock, FileText, Sparkles } from 'lucide-react';
 import { pdf } from '@react-pdf/renderer';
@@ -87,7 +88,7 @@ const AdminPayroll = () => {
       const response = await api.get(`/admin/payroll?limit=${limit}&offset=${offset}&search=${encodeURIComponent(debouncedSearch)}`);
       return response.data;
     },
-    staleTime: 15 * 60 * 1000,
+    staleTime: 0,
   });
 
   const payslips = payrollResponse?.payslips || [];
@@ -111,7 +112,7 @@ const AdminPayroll = () => {
       
       toast.success('Payslip generated successfully!');
       setSelectedEmployee('');
-      queryClient.invalidateQueries({ queryKey: ['admin', 'payroll'] });
+      void invalidateAdminPayroll(queryClient);
     } catch (err) {
       console.error('Error generating payslip:', err);
       toast.error(err.response?.data?.error || 'Failed to generate payslip.');
@@ -153,7 +154,7 @@ const AdminPayroll = () => {
     try {
       await api.delete(`/admin/payroll/${payslipId}`);
       toast.success('Payslip deleted successfully');
-      queryClient.invalidateQueries({ queryKey: ['admin', 'payroll'] });
+      void invalidateAdminPayroll(queryClient);
     } catch (err) {
       console.error('Error deleting payslip:', err);
       toast.error(err.response?.data?.error || 'Failed to delete payslip');

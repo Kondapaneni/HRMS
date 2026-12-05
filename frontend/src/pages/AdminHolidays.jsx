@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import PrivateImage from '../components/PrivateImage';
 import api from '../api/axios';
+import { invalidateAdminHolidays } from '../api/adminCache.js';
 import { Button } from '../components/ui';
 
 const AdminHolidays = () => {
@@ -95,7 +96,7 @@ const AdminHolidays = () => {
       
       toast.success('Holiday saved successfully');
       closeModal();
-      queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
+      void invalidateAdminHolidays(queryClient);
     } catch (err) {
       toast.error(err.message || 'Failed to save holiday');
     } finally {
@@ -108,7 +109,7 @@ const AdminHolidays = () => {
     try {
       await api.delete(`/admin/holidays/${dateStr}`);
       toast.success('Holiday removed');
-      queryClient.invalidateQueries({ queryKey: ['admin', 'holidays'] });
+      void invalidateAdminHolidays(queryClient);
     } catch {
       toast.error('Failed to remove holiday');
     }

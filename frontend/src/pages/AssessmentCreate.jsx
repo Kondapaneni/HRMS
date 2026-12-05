@@ -120,6 +120,8 @@ const AssessmentCreate = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['adminAssessments'] });
+      queryClient.invalidateQueries({ queryKey: ['adminAssessment', id] });
+      queryClient.invalidateQueries({ queryKey: ['employeeAssessments'] });
       toast.success(isEditing ? 'Assessment updated successfully!' : 'Assessment created with custom rules & questions!');
       navigate('/admin/assessments/management');
     },

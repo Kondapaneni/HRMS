@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { invalidateAdminHolidays } from '../api/adminCache.js';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../components/ui';
 
@@ -30,12 +31,7 @@ const AdminHolidaysArchive = () => {
     },
     onSuccess: () => {
       toast.success('Holiday restored successfully');
-      queryClient.invalidateQueries({
-        queryKey: ['admin', 'holidays-archive']
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['admin', 'holidays']
-      });
+      void invalidateAdminHolidays(queryClient);
     },
     onError: () => {
       toast.error('Failed to restore holiday');

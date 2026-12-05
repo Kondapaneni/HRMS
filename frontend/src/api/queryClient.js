@@ -43,6 +43,48 @@ export function createQueryClient() {
   ]) {
     queryClient.setQueryDefaults(key, { gcTime: RETENTION.medium, staleTime, refetchOnMount: true })
   }
+  // Admin lists can render immediately on return, but other staff may have
+  // changed records: retain data separately from mandatory mount revalidation.
+  for (const [key, staleTime] of [
+    [['admin', 'dashboard'], 30_000],
+    [['admin', 'employees'], 30_000],
+    [['admin', 'employees-dropdown'], 60_000],
+    [['admin', 'employees-dropdown-regularize'], 60_000],
+    [['admin', 'employeesList'], 60_000],
+    [['admin', 'assets'], 30_000],
+    [['admin', 'attendance'], 30_000],
+    [['admin', 'attendance-regularize'], 30_000],
+    [['admin', 'leaves'], 30_000],
+    [['admin', 'expenses'], 30_000],
+    [['admin', 'holidays'], 60_000],
+    [['admin', 'holidays-archive'], 60_000],
+    [['admin', 'jobs'], 30_000],
+    [['admin', 'trainingVideos'], 30_000],
+    [['adminAssessments'], 30_000],
+    [['adminQuestions'], 30_000],
+    [['adminEmployeesForAssignment'], 60_000],
+  ]) {
+    queryClient.setQueryDefaults(key, {
+      gcTime: RETENTION.medium, staleTime, refetchOnMount: 'always', refetchOnWindowFocus: 'always',
+    })
+  }
+  for (const key of [['admin', 'branches'], ['admin', 'shifttimes']]) {
+    queryClient.setQueryDefaults(key, {
+      gcTime: RETENTION.medium, staleTime: 60_000, refetchOnMount: true, refetchOnWindowFocus: 'always',
+    })
+  }
+  // Security, individual employee/payroll records, reports, documents,
+  // assessment attempts and geolocation remain at short default retention.
+  for (const key of [
+    ['admin', 'employee'], ['admin', 'employee-settings'], ['admin', 'feature-access'],
+    ['adminSettings'], ['admin', 'payroll'], ['admin', 'applications'],
+    ['admin', 'attendance-location'], ['admin', 'geolocations'], ['admin', 'audit-logs'],
+    ['admin_documents'], ['application'], ['adminAssessment'], ['adminAssessmentAttempts'],
+  ]) {
+    queryClient.setQueryDefaults(key, {
+      gcTime: RETENTION.short, staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always',
+    })
+  }
   // Security state and rate-limit responses must not be retained for hours.
   for (const key of [['mfa', 'status'], ['employee', 'mapsRateLimit'], ['employee', 'geofences']]) {
     queryClient.setQueryDefaults(key, { gcTime: RETENTION.short, staleTime: 0, refetchOnMount: 'always' })
