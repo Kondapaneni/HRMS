@@ -37,8 +37,8 @@ const AssessmentResults = () => {
   // Fetch attempts
   const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ['adminAssessmentAttempts', debouncedSearchTerm, statusFilter, assessmentFilter, page],
-    queryFn: async () => {
-      const res = await api.get('/admin/assessments/attempts', {params:{limit,offset:(page-1)*limit,search:debouncedSearchTerm,status:statusFilter,...(assessmentFilter!=='all'?{assessment_id:assessmentFilter}:{})}});
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/admin/assessments/attempts', {signal,params:{limit,offset:(page-1)*limit,search:debouncedSearchTerm,status:statusFilter,...(assessmentFilter!=='all'?{assessment_id:assessmentFilter}:{})}});
       return res.data;
     },
     refetchInterval: 30000,

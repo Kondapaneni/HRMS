@@ -13,12 +13,12 @@ export default function ReportingManagerSelect({ value, onChange, excludeId = ''
   const [highlight, setHighlight] = useState(0);
   const selected = useQuery({
     queryKey: ['admin', 'manager-option', value],
-    queryFn: async () => (await api.get('/admin/employee-manager-options', { params: { id: value } })).data.managers?.[0] || null,
+    queryFn: async ({ signal }) => (await api.get('/admin/employee-manager-options', { signal, params: { id: value } })).data.managers?.[0] || null,
     enabled: Boolean(value)
   });
   const results = useQuery({
     queryKey: ['admin', 'manager-options', search, excludeId],
-    queryFn: async () => (await api.get('/admin/employee-manager-options', { params: { search, exclude: excludeId } })).data.managers || [],
+    queryFn: async ({ signal }) => (await api.get('/admin/employee-manager-options', { signal, params: { search, exclude: excludeId } })).data.managers || [],
     enabled: open && !disabled,
     staleTime: 0
   });

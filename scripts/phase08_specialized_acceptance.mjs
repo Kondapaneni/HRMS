@@ -26,6 +26,7 @@ const counts={All:63,New:0,Created:0,'Follow Up':0,Converted:63,'Not Interested'
 async function run(spec,viewport){
   const [path,endpoint,field,limit]=spec;
   const context=await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:'reduce',isMobile:viewport.width<768,hasTouch:viewport.width<768});
+  await context.addInitScript(memory => Object.defineProperty(navigator, 'deviceMemory', { configurable:true, get:()=>memory }), viewport.width<768?2:8);
   const page=await context.newPage();
   const errors=[],requests=[];
   page.on('pageerror',e=>errors.push(String(e)));
@@ -85,6 +86,7 @@ async function run(spec,viewport){
 }
 async function runDashboard(path,endpoint,viewport,limit){
   const context=await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:'reduce',isMobile:viewport.width<768,hasTouch:viewport.width<768});
+  await context.addInitScript(memory => Object.defineProperty(navigator, 'deviceMemory', { configurable:true, get:()=>memory }), viewport.width<768?2:8);
   const page=await context.newPage(),errors=[],requests=[];
   page.on('pageerror',e=>errors.push(String(e)));
   await page.route('**/*',async route=>{

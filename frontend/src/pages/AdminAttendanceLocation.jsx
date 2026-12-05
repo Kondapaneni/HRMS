@@ -25,8 +25,8 @@ const AdminAttendanceLocation = () => {
 
   const { data, isLoading: loading } = useQuery({
     queryKey: ['admin', 'attendance-location', id],
-    queryFn: async () => {
-      const response = await axios.get(`/admin/attendance/location/${id}`);
+    queryFn: async ({ signal }) => {
+      const response = await axios.get(`/admin/attendance/location/${id}`, { signal });
       return response.data;
     },
     enabled: !!id,

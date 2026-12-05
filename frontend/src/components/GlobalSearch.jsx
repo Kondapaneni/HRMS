@@ -32,9 +32,9 @@ const GlobalSearch = () => {
 
   const { data: results = [], isFetching } = useQuery({
     queryKey: ['globalSearch', debouncedQuery],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!debouncedQuery.trim()) return [];
-      const res = await api.get(`/admin/employees?search=${encodeURIComponent(debouncedQuery)}&limit=5`);
+      const res = await api.get(`/admin/employees?search=${encodeURIComponent(debouncedQuery)}&limit=5`, { signal });
       return res.data.employees || [];
     },
     enabled: debouncedQuery.trim().length > 0,

@@ -67,8 +67,8 @@ const AdminAssets = () => {
   // Fetch Assets from API
   const { data: assetsResponse, isLoading: assetsLoading, isFetching: assetsFetching } = useQuery({
     queryKey: ['admin', 'assets', page, debouncedSearchQuery, filter, categoryFilter],
-    queryFn: async () => {
-      const res = await api.get(`/admin/assets?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearchQuery)}&status=${filter}&category=${categoryFilter}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/assets?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearchQuery)}&status=${filter}&category=${categoryFilter}`, { signal });
       return res.data;
     },
     placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'assets', page, debouncedSearchQuery, filter, categoryFilter], 2),
@@ -89,8 +89,8 @@ const AdminAssets = () => {
   // Fetch Employees for assignment dropdown
   const { data: users = [] } = useQuery({
     queryKey: ['admin', 'employees', 'asset-options'],
-    queryFn: async () => {
-      const res = await api.get('/admin/employees?limit=200');
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/admin/employees?limit=200', { signal });
       return res.data.employees || [];
     },
   });

@@ -45,20 +45,23 @@ const EmployeeMobileMap = () => {
   // Fetch geofences from backend
   const { data, isLoading: loadingGeofences } = useQuery({
     queryKey: ['employee', 'geofences'],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        const response = await api.get('/employee/geofences');
+        const response = await api.get('/employee/geofences', { signal });
         return response.data;
       } catch (err) {
+        if (signal.aborted) throw err;
         if (err.response?.status === 429) {
           try {
-            const statusRes = await api.get('/employee/maps-rate-limit-status');
+            const statusRes = await api.get('/employee/maps-rate-limit-status', { signal });
+            if (signal.aborted) throw err;
             if (statusRes.data?.secondsRemaining) {
               setMapLockoutSeconds(statusRes.data.secondsRemaining);
             } else {
               setMapLockoutSeconds(600);
             }
           } catch {
+            if (signal.aborted) throw err;
             setMapLockoutSeconds(600);
           }
         }

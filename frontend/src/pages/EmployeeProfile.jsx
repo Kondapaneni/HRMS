@@ -31,8 +31,8 @@ const EmployeeProfile = () => {
 
   const { data: mfaStatus } = useQuery({
     queryKey: ['mfa', 'status'],
-    queryFn: async () => {
-      const res = await api.get('/mfa/status');
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/mfa/status', { signal });
       return res.data;
     },
   });

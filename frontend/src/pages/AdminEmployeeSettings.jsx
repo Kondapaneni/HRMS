@@ -21,8 +21,8 @@ const AdminEmployeeSettings = () => {
 
   const { data: employeeData, isLoading: loading } = useQuery({
     queryKey: ['admin', 'employee-settings', id],
-    queryFn: async () => {
-      const res = await api.get(`/admin/employees/${id}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/employees/${id}`, { signal });
       return res.data.employee;
     },
     enabled: !!id

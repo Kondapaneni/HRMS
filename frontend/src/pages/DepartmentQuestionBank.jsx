@@ -54,13 +54,13 @@ const DepartmentQuestionBank = () => {
 
   const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ['adminQuestions', selectedDeptFilter, debouncedSearchQuery, page],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const params = new URLSearchParams({limit: String(limit), offset: String((page-1)*limit)});
       if (selectedDeptFilter !== 'All') params.append('department', selectedDeptFilter);
       if (debouncedSearchQuery) params.append('search', debouncedSearchQuery);
       
       const url = `/admin/questions?${params.toString()}`;
-      const res = await api.get(url);
+      const res = await api.get(url, { signal });
       return res.data;
     },
   });

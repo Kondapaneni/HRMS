@@ -1,7 +1,8 @@
 import { QueryClient } from '@tanstack/react-query'
 import { installInactiveCacheBudget, RETENTION } from './cacheBudget.js'
+import { deviceCachePolicy } from './deviceCachePolicy.js'
 
-export function createQueryClient() {
+export function createQueryClient(policy = deviceCachePolicy()) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -119,6 +120,6 @@ export function createQueryClient() {
   for (const key of [['assessmentResult'], ['employeeAssessment']]) {
     queryClient.setQueryDefaults(key, { gcTime: 0, staleTime: 0, refetchOnWindowFocus: false })
   }
-  installInactiveCacheBudget(queryClient)
+  installInactiveCacheBudget(queryClient, policy)
   return queryClient
 }

@@ -28,8 +28,8 @@ const AdminLayout = () => {
 
   const { data: pendingDocsCount = 0 } = useQuery({
     queryKey: ['admin_pending_docs'],
-    queryFn: async () => {
-      const { data } = await api.get('/admin/recruitment/pending-documents-count');
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get('/admin/recruitment/pending-documents-count', { signal });
       return Number(data.count) || 0;
     },
     enabled: profile?.role === 'admin',

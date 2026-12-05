@@ -1,3 +1,5 @@
+import { priorityFamily } from './deviceCachePolicy.js';
+
 export const RETENTION = Object.freeze({
   short: 5 * 60_000,
   medium: 60 * 60_000,
@@ -19,13 +21,14 @@ export function installInactiveCacheBudget(client, limits = DEFAULT_INACTIVE_BUD
   let scheduled = false;
   let stopped = false;
 
-  function info(query, touch = false) {
+  function info(query, touch = false, measure = true) {
     let item = metadata.get(query);
     if (!item) {
       item = { order: ++clock, data: undefined, measured: false, bytes: 0 };
       metadata.set(query, item);
     }
     if (touch) item.order = ++clock;
+    if (!measure) return item;
     const data = query.state.data;
     if (!item.measured || item.data !== data) {
       item.data = data;
@@ -53,6 +56,25 @@ export function installInactiveCacheBudget(client, limits = DEFAULT_INACTIVE_BUD
         cache.remove(item.query);
       }
       const finite = entries.filter(item => Number.isFinite(item.bytes));
+      // Reserve at most half the inactive budget for the newest successful
+      // result in each explicitly reviewed navigation family. Never pin a
+      // query indefinitely or let many old filters monopolize the budget.
+      const preferred = new Set();
+      const families = new Set();
+      let preferredBytes = 0;
+      for (const item of [...finite].reverse()) {
+        const family = priorityFamily(item.query.queryKey);
+        if (!family || families.has(family) || item.query.state.status !== 'success' ||
+            item.query.state.isInvalidated || item.query.gcTime === 0) continue;
+        if (preferred.size >= Math.floor(limits.maxEntries / 2) ||
+            preferredBytes + item.bytes > limits.maxBytes / 2) continue;
+        families.add(family);
+        preferred.add(item.query);
+        preferredBytes += item.bytes;
+      }
+      // Within each tier preserve LRU ordering. Preferred entries are still
+      // evictable if necessary; normal query expiry remains authoritative.
+      finite.sort((a, b) => Number(preferred.has(a.query)) - Number(preferred.has(b.query)) || a.order - b.order);
       let bytes = finite.reduce((total, item) => total + item.bytes, 0);
       let count = finite.length;
       for (const item of finite) {
@@ -90,9 +112,9 @@ export function installInactiveCacheBudget(client, limits = DEFAULT_INACTIVE_BUD
       return;
     }
     if (['observerAdded', 'observerRemoved', 'added'].includes(event.type)) {
-      info(event.query, true);
+      info(event.query, true, false);
     } else if (event.type === 'updated' && event.action?.type === 'success') {
-      info(event.query, true);
+      info(event.query, true, false);
     }
     // A new observer is attached synchronously after query creation; never
     // evict an empty, just-created query in the middle of that attachment.

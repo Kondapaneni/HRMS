@@ -105,8 +105,8 @@ const AdminPerformance = () => {
 
   const { data: employees = [], isLoading: isLoadingEmployees, isFetching: isFetchingEmployees } = useQuery({
     queryKey: ['admin', 'employees', debouncedSearch],
-    queryFn: async () => {
-      const res = await api.get(`/admin/employees?search=${encodeURIComponent(debouncedSearch)}&limit=100`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/employees?search=${encodeURIComponent(debouncedSearch)}&limit=100`, { signal });
       return res.data.employees || [];
     },
     staleTime: 30 * 1000,
@@ -118,9 +118,9 @@ const AdminPerformance = () => {
 
   const { data: perfData, isLoading: isLoadingPerf } = useQuery({
     queryKey: ['admin', 'performance', selectedEmpId],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!selectedEmpId) return null;
-      const res = await api.get(`/admin/performance?id=${selectedEmpId}`);
+      const res = await api.get(`/admin/performance?id=${selectedEmpId}`, { signal });
       return res.data;
     },
     enabled: !!selectedEmpId,

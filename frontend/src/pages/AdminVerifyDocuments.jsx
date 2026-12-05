@@ -164,8 +164,8 @@ const AdminVerifyDocuments = () => {
 
   const { data: application, isLoading: isAppLoading } = useQuery({
     queryKey: ['application', id],
-    queryFn: async () => {
-      const res = await api.get(`/admin/applications/${id}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/applications/${id}`, { signal });
       return res.data?.application || null;
     }
   });
@@ -174,17 +174,17 @@ const AdminVerifyDocuments = () => {
 
   const { data: candidatesInfo = [] } = useQuery({
     queryKey: ['admin', 'candidates_info'],
-    queryFn: async () => {
-      const res = await api.get('/admin/candidates');
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/admin/candidates', { signal });
       return res.data.candidates || [];
     }
   });
 
   const { data: documents = [], isLoading: isDocsLoading } = useQuery({
     queryKey: ['admin_documents', application?.candidate_id],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!application?.candidate_id) return [];
-      const res = await api.get(`/admin/candidate-documents?candidate_id=${application.candidate_id}`);
+      const res = await api.get(`/admin/candidate-documents?candidate_id=${application.candidate_id}`, { signal });
       return res.data?.documents || [];
     },
     enabled: !!application?.candidate_id
