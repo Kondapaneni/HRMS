@@ -93,6 +93,7 @@ jobs:
           node "$GITHUB_WORKSPACE/scripts/phase08_acceptance.mjs" "$GITHUB_WORKSPACE/phase09-results/roster.json"
           node "$GITHUB_WORKSPACE/scripts/phase08_specialized_acceptance.mjs" "$GITHUB_WORKSPACE/phase09-results/specialized.json"
           node "$GITHUB_WORKSPACE/scripts/phase09_camera_acceptance.mjs" "$GITHUB_WORKSPACE/phase09-results/camera.json"
+          node "$GITHUB_WORKSPACE/scripts/phase09f_candidate_cache.mjs" "$GITHUB_WORKSPACE/phase09-results/candidate-cache.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
