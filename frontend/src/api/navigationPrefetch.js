@@ -1,3 +1,5 @@
+import { deviceCachePolicy } from './deviceCachePolicy.js';
+
 export function canWarmNavigation(connection, visibility, online) {
   return visibility === 'visible' && online !== false && !connection?.saveData &&
     !['slow-2g', '2g'].includes(connection?.effectiveType);
@@ -15,4 +17,14 @@ export function employeeIntentResource(profile, pathname, month) {
     '/employee/profile': ['profile'],
   };
   return Object.hasOwn(resources, pathname) ? resources[pathname] : null;
+}
+
+// Constrained devices warm code only on actual navigation intent; no idle
+// imports or speculative data requests. Normal destination fetches still run.
+export function canWarmIntent(eventType, policy = deviceCachePolicy()) {
+  return eventType === 'pointerdown' || policy.idleRoutes > 0;
+}
+
+export function canPrefetchIntent(policy = deviceCachePolicy()) {
+  return policy.dataPrefetch;
 }

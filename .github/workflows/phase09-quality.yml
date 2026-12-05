@@ -23,7 +23,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
       - name: Verify session-cache and navigation regressions
-        run: node --test tests/phase09f-*.test.mjs tests/phase8-cache.test.mjs tests/phase8-route-warming.test.mjs tests/phase6-security.test.mjs
+        run: node --test tests/phase09f-*.test.mjs tests/phase09g-*.test.mjs tests/phase8-cache.test.mjs tests/phase8-route-warming.test.mjs tests/phase6-security.test.mjs
       - name: Verify business calendar in different local time zones
         run: |
           TZ=America/Los_Angeles node --test tests/calendar-dates.test.mjs

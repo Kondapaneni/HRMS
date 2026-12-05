@@ -53,8 +53,8 @@ const AdminReports = () => {
 
   const { data: employeesData = [], isLoading: loadingEmployees } = useQuery({
     queryKey: ['admin_report_employees'],
-    queryFn: async () => {
-      const res = await api.get('/admin/reports/employees?format=json');
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/admin/reports/employees?format=json', { signal });
       return res.data?.data || (Array.isArray(res.data) ? res.data : []);
     },
     staleTime: 60 * 1000,
@@ -62,8 +62,8 @@ const AdminReports = () => {
 
   const { data: attendanceData = [], isLoading: loadingAttendance, isFetching: isFetchingAttendance } = useQuery({
     queryKey: ['admin_report_attendance', attendanceMonth],
-    queryFn: async () => {
-      const res = await api.get(`/admin/reports/attendance?month=${attendanceMonth}&format=json`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/reports/attendance?month=${attendanceMonth}&format=json`, { signal });
       return res.data?.data || (Array.isArray(res.data) ? res.data : []);
     },
     staleTime: 60 * 1000,
@@ -71,8 +71,8 @@ const AdminReports = () => {
 
   const { data: payrollData = [], isLoading: loadingPayroll, isFetching: isFetchingPayroll } = useQuery({
     queryKey: ['admin_report_payroll', payrollMonth],
-    queryFn: async () => {
-      const res = await api.get(`/admin/reports/payroll?month=${payrollMonth}&format=json`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/reports/payroll?month=${payrollMonth}&format=json`, { signal });
       return res.data?.data || (Array.isArray(res.data) ? res.data : []);
     },
     staleTime: 60 * 1000,
