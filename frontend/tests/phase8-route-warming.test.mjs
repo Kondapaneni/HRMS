@@ -46,3 +46,13 @@ test('failed optional warming can retry before first lazy render',async()=>{
   assert.equal(typeof module.default,'function');
   assert.equal(calls,2);
 });
+
+
+test('specialized and delegated routes warm only permitted code', () => {
+  assert.deepEqual(getWarmRouteNames({role:'employee',featureAccess:{canLoanOrigination:true}},'/employee/loans/origination/leads'),['OriginationLoansLayout','OriginationLoanLeadsList']);
+  assert.deepEqual(getWarmRouteNames({role:'employee',featureAccess:{canLoanOrigination:true}},'/employee/sales/origination'),[]);
+  assert.deepEqual(getWarmRouteNames({role:'manager',featureAccess:{canBranchOperations:true}},'/employee/branch-operations/loans-applications'),['BranchOperationsLayout','BranchOperationsLoansApplicationsList']);
+  assert.deepEqual(getWarmRouteNames({role:'employee',featureAccess:{canLeave:true}},'/admin/leaves'),['AdminLayout','AdminLeaves']);
+  assert.deepEqual(getWarmRouteNames({role:'employee',featureAccess:{canLeave:true}},'/admin/payroll'),[]);
+  assert.deepEqual(getWarmRouteNames({role:'candidate',featureAccess:{canLoanOrigination:true}},'/employee/loans/origination'),[]);
+});

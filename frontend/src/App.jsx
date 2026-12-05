@@ -1,6 +1,7 @@
 import React from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { routeLoaders } from './api/routeModules'
+import NavigationPrefetch from './components/NavigationPrefetch'
 import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
@@ -33,31 +34,31 @@ const EditProfile = React.lazy(routeLoaders.EditProfile)
 const EmployeeMobileMap = React.lazy(() => import('./pages/EmployeeMobileMap'))
 const EmployeeMobileCamera = React.lazy(() => import('./pages/EmployeeMobileCamera'))
 const EmployeeMobileBirthdays = React.lazy(routeLoaders.EmployeeMobileBirthdays)
-const OriginationLoansLayout = React.lazy(() => import('./components/OriginationLoansLayout'))
-const OriginationSalesLayout = React.lazy(() => import('./components/OriginationSalesLayout'))
-const OriginationSaleDashboard = React.lazy(() => import('./pages/OriginationSaleDashboard'))
-const OriginationSaleLeadsList = React.lazy(() => import('./pages/OriginationSaleLeadsList'))
-const OriginationMobileSaleAddLead = React.lazy(() => import('./pages/OriginationMobileSaleAddLead'))
-const OriginationMobileSaleLeadDetails = React.lazy(() => import('./pages/OriginationMobileSaleLeadDetails'))
-const OriginationLoanDashboard = React.lazy(() => import('./pages/OriginationLoanDashboard'))
-const OriginationLoanLeadsList = React.lazy(() => import('./pages/OriginationLoanLeadsList'))
-const OriginationMobileLoanAddLead = React.lazy(() => import('./pages/OriginationMobileLoanAddLead'))
-const OriginationMobileLoanLeadDetails = React.lazy(() => import('./pages/OriginationMobileLoanLeadDetails'))
-const OriginationMobileLoanMemberDetails = React.lazy(() => import('./pages/OriginationMobileLoanMemberDetails'))
-const OriginationLoanMembersList = React.lazy(() => import('./pages/OriginationLoanMembersList'))
-const OriginationSaleMembersList = React.lazy(() => import('./pages/OriginationSaleMembersList'))
-const OriginationMobileSaleMemberDetails = React.lazy(() => import('./pages/OriginationMobileSaleMemberDetails'))
-const OriginationSaleForms = React.lazy(() => import('./pages/OriginationSaleForms'))
-const OriginationLoanApplicationsList = React.lazy(() => import('./pages/OriginationLoanApplicationsList'))
-const OriginationLoanForms = React.lazy(() => import('./pages/OriginationLoanForms'))
-const OriginationLoanViewApplication = React.lazy(() => import('./pages/OriginationLoanViewApplication'))
-const OriginationActivities = React.lazy(() => import('./pages/OriginationActivities'))
-const BranchOperationsLayout = React.lazy(() => import('./components/BranchOperationsLayout'))
-const BranchOperationsDashboard = React.lazy(() => import('./pages/BranchOperationsDashboard'))
-const BranchOperationsLeads = React.lazy(() => import('./pages/BranchOperationsLeads'))
-const BranchOperationsLoansApplicationsList = React.lazy(() => import('./pages/BranchOperationsLoansApplicationsList'))
-const BranchOperationsLoansViewApplication = React.lazy(() => import('./pages/BranchOperationsLoansViewApplication'))
-const BranchOperationsLoansEditApplication = React.lazy(() => import('./pages/BranchOperationsLoansEditApplication'))
+const OriginationLoansLayout = React.lazy(routeLoaders.OriginationLoansLayout)
+const OriginationSalesLayout = React.lazy(routeLoaders.OriginationSalesLayout)
+const OriginationSaleDashboard = React.lazy(routeLoaders.OriginationSaleDashboard)
+const OriginationSaleLeadsList = React.lazy(routeLoaders.OriginationSaleLeadsList)
+const OriginationMobileSaleAddLead = React.lazy(routeLoaders.OriginationMobileSaleAddLead)
+const OriginationMobileSaleLeadDetails = React.lazy(routeLoaders.OriginationMobileSaleLeadDetails)
+const OriginationLoanDashboard = React.lazy(routeLoaders.OriginationLoanDashboard)
+const OriginationLoanLeadsList = React.lazy(routeLoaders.OriginationLoanLeadsList)
+const OriginationMobileLoanAddLead = React.lazy(routeLoaders.OriginationMobileLoanAddLead)
+const OriginationMobileLoanLeadDetails = React.lazy(routeLoaders.OriginationMobileLoanLeadDetails)
+const OriginationMobileLoanMemberDetails = React.lazy(routeLoaders.OriginationMobileLoanMemberDetails)
+const OriginationLoanMembersList = React.lazy(routeLoaders.OriginationLoanMembersList)
+const OriginationSaleMembersList = React.lazy(routeLoaders.OriginationSaleMembersList)
+const OriginationMobileSaleMemberDetails = React.lazy(routeLoaders.OriginationMobileSaleMemberDetails)
+const OriginationSaleForms = React.lazy(routeLoaders.OriginationSaleForms)
+const OriginationLoanApplicationsList = React.lazy(routeLoaders.OriginationLoanApplicationsList)
+const OriginationLoanForms = React.lazy(routeLoaders.OriginationLoanForms)
+const OriginationLoanViewApplication = React.lazy(routeLoaders.OriginationLoanViewApplication)
+const OriginationActivities = React.lazy(routeLoaders.OriginationActivities)
+const BranchOperationsLayout = React.lazy(routeLoaders.BranchOperationsLayout)
+const BranchOperationsDashboard = React.lazy(routeLoaders.BranchOperationsDashboard)
+const BranchOperationsLeads = React.lazy(routeLoaders.BranchOperationsLeads)
+const BranchOperationsLoansApplicationsList = React.lazy(routeLoaders.BranchOperationsLoansApplicationsList)
+const BranchOperationsLoansViewApplication = React.lazy(routeLoaders.BranchOperationsLoansViewApplication)
+const BranchOperationsLoansEditApplication = React.lazy(routeLoaders.BranchOperationsLoansEditApplication)
 const AssessmentManagement = React.lazy(routeLoaders.AssessmentManagement)
 const DepartmentQuestionBank = React.lazy(routeLoaders.DepartmentQuestionBank)
 const AssessmentCreate = React.lazy(routeLoaders.AssessmentCreate)
@@ -139,6 +140,7 @@ function App() {
 
         <AuthProvider>
           <ThemeProvider>
+            <NavigationPrefetch />
 
             <OrientationPageGate>
             <UpdateOverlay />
