@@ -55,6 +55,13 @@ export function sessionDeadline(profile, requestStartedAt) {
 
 export function retireSessionClient(client) {
   // Cancellation begins synchronously. Late mutation callbacks hold only the retired client.
-  void client.cancelQueries();
+  const pending = client.getQueryCache().getAll();
+  const cancellation = client.cancelQueries();
   client.clear();
+  // The canceled fetch can finish its internal teardown after clear().
+  void cancellation.then(() => {
+    for (const query of pending) {
+      if (client.getQueryCache().get(query.queryHash) !== query) query.destroy();
+    }
+  });
 }

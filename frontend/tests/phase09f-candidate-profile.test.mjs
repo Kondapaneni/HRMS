@@ -32,11 +32,14 @@ test('candidate profile: four consumers share request and fresh remount, stale r
     assert.equal(calls, 3);
     assert.equal(client.getQueryData(candidateProfileKey('candidate-b')), undefined);
     assert.equal(candidateProfileOptions(api, undefined).enabled, false);
+    // Unsubscribe before clearing so a detached observer cannot schedule a long GC timer.
+    stops.splice(0).forEach(stop => stop());
     await client.cancelQueries();
     client.clear();
     assert.equal(client.getQueryData(options.queryKey), undefined);
   } finally {
-    stops.forEach(stop => stop());
+    stops.splice(0).forEach(stop => stop());
+    await client.cancelQueries();
     client.clear();
   }
 });

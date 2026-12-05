@@ -39,15 +39,22 @@ test('stale request errors cannot invalidate a replacement session', () => {
 test('retired client cannot repopulate the next account through an old mutation callback', async () => {
   const old=createQueryClient(), next=createQueryClient();
   const key=['private-record'];
-  old.setQueryData(key,{name:'old'});
   let resolve;
-  const pending=old.fetchQuery({queryKey:['pending'],queryFn:()=>new Promise(r=>{resolve=r;})}).catch(()=>{});
-  retireSessionClient(old);
-  resolve({name:'late response'});
-  await pending;
-  assert.equal(old.getQueryData(key),undefined);
-  assert.equal(old.getQueryData(['pending']),undefined);
-  old.setQueryData(key,{name:'late mutation'});
-  assert.equal(next.getQueryData(key),undefined);
-  old.clear();next.clear();
+  let pending;
+  try {
+    old.setQueryData(key,{name:'old'});
+    pending=old.fetchQuery({queryKey:['pending'],queryFn:()=>new Promise(r=>{resolve=r;})}).catch(()=>{});
+    retireSessionClient(old);
+    resolve({name:'late response'});
+    await pending;
+    assert.equal(old.getQueryData(key),undefined);
+    assert.equal(old.getQueryData(['pending']),undefined);
+    old.setQueryData(key,{name:'late mutation'});
+    assert.equal(next.getQueryData(key),undefined);
+  } finally {
+    resolve?.(null);
+    await pending;
+    await Promise.all([old.cancelQueries(),next.cancelQueries()]);
+    old.clear();next.clear();
+  }
 });

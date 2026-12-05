@@ -545,7 +545,8 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
     $stmt = $conn->prepare((
         "\n        SELECT u.id, u.email, u.\"firstName\", u.\"lastName\", u.role, u.department, "
         . 'u.position, u."isActive", u."forcePasswordChange", u."themePreference", e.avatar, '
-        . "e.\"employeeId\", e.\"geoFenceEnabled\", e.\"webAttendanceEnabled\", e.branch AS cache_branch,\n               "
+        . 'e."employeeId", e."geoFenceEnabled", e."webAttendanceEnabled", '
+        . "e.branch AS cache_branch,\n               "
         . 'fa."canAttendance", fa."canLeave", fa."canPayroll", fa."canExpenses", fa."canEmployees", '
         . 'fa."canRecruitment", fa."canAssets", fa."canLoanOrigination", fa."canSalesOrigination", '
         . "fa.\"canBranchOperations\", fa.\"canAdminAssessments\"\n        FROM users u \n        LEFT "

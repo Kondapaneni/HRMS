@@ -18,7 +18,7 @@ test('long retention is opt-in and independent of freshness; critical queries re
   } finally { client.clear(); }
 });
 
-test('inactive budget evicts least recently used entries without removing observed queries', () => {
+test('inactive budget evicts least recently used entries without removing observed queries', async () => {
   const client = new QueryClient({defaultOptions:{queries:{gcTime:RETENTION.session}}});
   const stopBudget = installInactiveCacheBudget(client,{maxEntries:2,maxBytes:100000});
   const observer = new QueryObserver(client,{queryKey:['active'],queryFn:async()=>1,enabled:false});
@@ -28,20 +28,23 @@ test('inactive budget evicts least recently used entries without removing observ
     client.setQueryData(['old'],1);
     client.setQueryData(['recent'],2);
     client.setQueryData(['new'],3);
+    await Promise.resolve();
     assert.equal(client.getQueryData(['old']),undefined);
     assert.equal(client.getQueryData(['active']),1);
     assert.equal(client.getQueryData(['recent']),2);
     assert.equal(client.getQueryData(['new']),3);
     stop();
+    await Promise.resolve();
     assert.ok(client.getQueryCache().getAll().length<=2);
   } finally { stop(); stopBudget(); client.clear(); }
 });
 
-test('inactive byte budget evicts oversized payloads', () => {
+test('inactive byte budget evicts oversized payloads', async () => {
   const client = new QueryClient();
   const stop = installInactiveCacheBudget(client,{maxEntries:100,maxBytes:2048});
   try {
     client.setQueryData(['oversized'],'x'.repeat(5000));
+    await Promise.resolve();
     assert.equal(client.getQueryData(['oversized']),undefined);
   } finally { stop(); client.clear(); }
 });
@@ -61,4 +64,16 @@ test('employee dashboard and attendance page share the exact month query and can
 
 test('profile refresh updates untouched fields without erasing local edits',()=>{
   assert.deepEqual(mergeProfileDraft({phone:'edited',address:'old'},{phone:'old',address:'old'},{phone:'new',address:'new'}),{phone:'edited',address:'new'});
+});
+
+
+test('budget eviction after a fetch does not interrupt delivery of its successful result', async () => {
+  const client = new QueryClient({defaultOptions:{queries:{gcTime:RETENTION.session}}});
+  const stop = installInactiveCacheBudget(client,{maxEntries:100,maxBytes:2048});
+  try {
+    const value = 'x'.repeat(5000);
+    assert.equal(await client.fetchQuery({queryKey:['large-fetch'],queryFn:async()=>value}),value);
+    await Promise.resolve();
+    assert.equal(client.getQueryData(['large-fetch']),undefined);
+  } finally { stop(); await client.cancelQueries(); client.clear(); }
 });

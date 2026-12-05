@@ -16,6 +16,8 @@ export function installInactiveCacheBudget(client, limits = DEFAULT_INACTIVE_BUD
   const metadata = new WeakMap();
   let clock = 0;
   let pruning = false;
+  let scheduled = false;
+  let stopped = false;
 
   function info(query, touch = false) {
     let item = metadata.get(query);
@@ -64,8 +66,29 @@ export function installInactiveCacheBudget(client, limits = DEFAULT_INACTIVE_BUD
     }
   };
 
-  return cache.subscribe(event => {
+  // Do not remove a query inside its own success/unsubscribe notification.
+  // Its fetch or observer teardown may still schedule a garbage-collection
+  // timeout after that notification. Prune once the synchronous work settles.
+  const schedulePrune = () => {
+    if (scheduled || stopped) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      if (!stopped) prune();
+    });
+  };
+
+  const unsubscribe = cache.subscribe(event => {
     if (pruning || !event.query || event.type === 'removed') return;
+    if (event.type === 'observerRemoved' && cache.get(event.query.queryHash) !== event.query) {
+      // Retiring a session can detach a query before React unmounts its
+      // observers. Dispose its late teardown timer without touching a new query.
+      const detached = event.query;
+      queueMicrotask(() => {
+        if (cache.get(detached.queryHash) !== detached) detached.destroy();
+      });
+      return;
+    }
     if (['observerAdded', 'observerRemoved', 'added'].includes(event.type)) {
       info(event.query, true);
     } else if (event.type === 'updated' && event.action?.type === 'success') {
@@ -73,6 +96,10 @@ export function installInactiveCacheBudget(client, limits = DEFAULT_INACTIVE_BUD
     }
     // A new observer is attached synchronously after query creation; never
     // evict an empty, just-created query in the middle of that attachment.
-    if (event.type === 'observerRemoved' || event.type === 'updated') prune();
+    if (event.type === 'observerRemoved' || event.type === 'updated') schedulePrune();
   });
+  return () => {
+    stopped = true;
+    unsubscribe();
+  };
 }
