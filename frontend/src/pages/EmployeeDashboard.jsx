@@ -196,7 +196,7 @@ const EmployeeDashboard = () => {
   const availablePaidLeaves = leaves?.balance ? Math.max(0, leaves.balance.paidTotal - leaves.balance.paidUsed) : '--';
   const onTimeScore = performance?.onTimePct !== undefined ? `${performance.onTimePct}%` : '100%';
 
-  if (loading) return <PageLoader message="Loading workspace..." />;
+  if (loading) return <PageLoader message="Loading dashboard..." />;
 
   return (
     <>

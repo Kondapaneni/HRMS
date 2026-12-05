@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { useState, useMemo } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useQuery } from '@tanstack/react-query';
@@ -20,11 +21,7 @@ const EmployeeMobilePerformance = () => {
   const [peerTab, setPeerTab] = useState('peers'); // 'peers' | 'reports'
 
   const { data: perfData, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ['employee', 'performance'],
-    queryFn: async () => {
-      const res = await api.get('/employee/performance');
-      return res.data;
-    },
+    ...employeeResourceOptions(api, 'performance'),
     staleTime: 60 * 1000,
   });
 

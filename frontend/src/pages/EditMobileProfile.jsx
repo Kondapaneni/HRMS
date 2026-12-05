@@ -6,7 +6,7 @@ import { Loader2, Save, ChevronLeft, ChevronDown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
-import { mergeProfileDraft } from '../api/employeeResources.js';
+import { mergeProfileDraft, employeeResourceOptions } from '../api/employeeResources.js';
 import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -45,11 +45,7 @@ const EditMobileProfile = () => {
   });
 
   const { data: responseData, isLoading: loading } = useQuery({
-    queryKey: ['employee', 'profile'],
-    queryFn: async () => {
-      const res = await api.get('/employee/profile');
-      return res.data;
-    }
+    ...employeeResourceOptions(api, 'profile')
   });
 
   const profileData = responseData?.profile;

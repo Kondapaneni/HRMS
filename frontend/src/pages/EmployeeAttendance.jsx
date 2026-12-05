@@ -35,11 +35,7 @@ const EmployeeAttendance = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const { data: employeeProfileResponse } = useQuery({
-    queryKey: ['employee', 'profile'],
-    queryFn: async () => {
-      const res = await api.get('/employee/profile');
-      return res.data;
-    },
+    ...employeeResourceOptions(api, 'profile'),
     staleTime: 60_000,
     refetchOnWindowFocus: 'always',
   });

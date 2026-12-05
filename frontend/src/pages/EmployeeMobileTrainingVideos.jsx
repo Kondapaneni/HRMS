@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { formatBusinessDate } from '../utils/calendarDates.js';
 import { useState, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -19,11 +20,7 @@ const EmployeeMobileTrainingVideos = () => {
   const videoPlayerRef = useRef(null);
 
   const { data: videos = [], isLoading } = useQuery({
-    queryKey: ['employee', 'trainingVideos'],
-    queryFn: async () => {
-      const res = await api.get('/employee/training/videos');
-      return res.data;
-    }
+    ...employeeResourceOptions(api, 'trainingVideos')
   });
 
   const toggleProgressMutation = useMutation({

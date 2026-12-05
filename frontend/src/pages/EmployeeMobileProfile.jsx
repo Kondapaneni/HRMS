@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { formatBusinessDate, calendarDateKey, businessDateKey } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -43,11 +44,7 @@ const EmployeeMobileProfile = () => {
   }, [activeSection]);
 
   const { data: profileResponse, isLoading: loading } = useQuery({
-    queryKey: ['employee', 'profile'],
-    queryFn: async () => {
-      const res = await api.get('/employee/profile');
-      return res.data;
-    },
+    ...employeeResourceOptions(api, 'profile'),
     onError: () => toast.error('Failed to load profile data.'),
   });
 

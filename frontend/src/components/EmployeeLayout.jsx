@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { businessDateKey } from '../utils/calendarDates.js';
 import { useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
@@ -18,21 +19,13 @@ const EmployeeLayout = () => {
 
   // Check today's assessment
   const { data: employeeAssessments = [] } = useQuery({
-    queryKey: ['employeeAssessments'],
-    queryFn: async () => {
-      const res = await api.get('/employee/assessments');
-      return res.data || [];
-    },
+    ...employeeResourceOptions(api, 'assessments'),
     staleTime: 30_000,
   });
 
   // Check training videos
   const { data: employeeTrainingVideos = [] } = useQuery({
-    queryKey: ['employee', 'trainingVideos'],
-    queryFn: async () => {
-      const res = await api.get('/employee/training/videos');
-      return res.data || [];
-    },
+    ...employeeResourceOptions(api, 'trainingVideos'),
     staleTime: 60000,
   });
 
