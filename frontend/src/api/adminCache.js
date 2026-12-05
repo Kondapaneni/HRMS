@@ -80,3 +80,23 @@ export function mergeAdminEmployeeDraft(draft, previous, next, canViewSalary) {
   if (!canViewSalary) delete result.salary;
   return result;
 }
+
+// Forms contain scalars and arrays of primitive identifiers/headlines.
+// Compare by value so a structurally equal response does not mark a field dirty.
+export function sameDraftValue(a, b) {
+  return Object.is(a, b) || (Array.isArray(a) && Array.isArray(b) &&
+    a.length === b.length && a.every((value, index) => Object.is(value, b[index])));
+}
+
+export function reconcileAdminDraft(draft, previous, next) {
+  return Object.fromEntries(Object.entries(next).map(([key, value]) => [
+    key, previous && !sameDraftValue(draft[key], previous[key]) ? draft[key] : value,
+  ]));
+}
+
+export function matchingPagePlaceholder(previousData, previousQuery, nextKey, pageIndex) {
+  const prior = previousQuery?.queryKey;
+  return Array.isArray(prior) && prior.length === nextKey.length &&
+    prior.every((value, index) => index === pageIndex || Object.is(value, nextKey[index]))
+    ? previousData : undefined;
+}

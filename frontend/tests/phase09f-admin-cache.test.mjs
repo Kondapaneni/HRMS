@@ -5,6 +5,7 @@ import { RETENTION } from '../src/api/cacheBudget.js';
 import {
   invalidateAdminEmployee, invalidateAdminAttendance, invalidateAdminHolidays,
   invalidateAdminPayroll, adminShiftOptions, mergeAdminEmployeeDraft,
+  reconcileAdminDraft, matchingPagePlaceholder,
 } from '../src/api/adminCache.js';
 
 test('admin list retention stays separate from security and payroll retention', () => {
@@ -62,4 +63,22 @@ test('employee form refresh preserves edits but drops salary on lost access and 
   const next={id:'a',firstName:'New',phone:'222',salary:30};
   assert.deepEqual(mergeAdminEmployeeDraft(draft,previous,next,false),{id:'a',firstName:'Edited',phone:'222'});
   assert.deepEqual(mergeAdminEmployeeDraft(draft,previous,{...next,id:'b'},true),{...next,id:'b'});
+});
+
+
+test('settings refresh preserves dirty scalar and array fields but updates untouched values', () => {
+  assert.deepEqual(reconcileAdminDraft(
+    {timeout:'60',headlines:['edited'],roles:['unchanged']},
+    {timeout:'30',headlines:['old'],roles:['unchanged']},
+    {timeout:'90',headlines:['new'],roles:['updated']},
+  ),{timeout:'60',headlines:['edited'],roles:['updated']});
+});
+
+test('placeholder reuse is limited to another page in the exact same filter scope', () => {
+  const data={rows:[1]};
+  const previous={queryKey:['admin','attendance','2026-12-05','',1]};
+  assert.equal(matchingPagePlaceholder(data,previous,['admin','attendance','2026-12-05','',2],4),data);
+  assert.equal(matchingPagePlaceholder(data,previous,['admin','attendance','2026-12-06','',2],4),undefined);
+  assert.equal(matchingPagePlaceholder(data,previous,['admin','attendance','2026-12-05','other',2],4),undefined);
+  assert.equal(matchingPagePlaceholder(data,undefined,['admin','attendance','2026-12-05','',2],4),undefined);
 });

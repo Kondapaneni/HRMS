@@ -8,7 +8,7 @@ import { motion } from 'framer-motion';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
-import { invalidateResources } from '../api/adminCache.js';
+import { invalidateResources, matchingPagePlaceholder } from '../api/adminCache.js';
 import toast from 'react-hot-toast';
 import { StatCard, StatusBadge, Button, Avatar } from '../components/ui';
 
@@ -71,7 +71,7 @@ const AdminAssets = () => {
       const res = await api.get(`/admin/assets?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearchQuery)}&status=${filter}&category=${categoryFilter}`);
       return res.data;
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'assets', page, debouncedSearchQuery, filter, categoryFilter], 2),
     staleTime: 30 * 1000,
   });
 

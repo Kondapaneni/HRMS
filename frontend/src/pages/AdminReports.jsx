@@ -66,7 +66,6 @@ const AdminReports = () => {
       const res = await api.get(`/admin/reports/attendance?month=${attendanceMonth}&format=json`);
       return res.data?.data || (Array.isArray(res.data) ? res.data : []);
     },
-    placeholderData: (previousData) => previousData,
     staleTime: 60 * 1000,
   });
 
@@ -76,7 +75,6 @@ const AdminReports = () => {
       const res = await api.get(`/admin/reports/payroll?month=${payrollMonth}&format=json`);
       return res.data?.data || (Array.isArray(res.data) ? res.data : []);
     },
-    placeholderData: (previousData) => previousData,
     staleTime: 60 * 1000,
   });
 

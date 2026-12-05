@@ -26,8 +26,8 @@ const AdminDirectory = () => {
 
   const { data: employees = [], isLoading } = useQuery({
     queryKey: ['admin', 'employees', 'directory'],
-    queryFn: async () => {
-      const res = await api.get('/admin/employees?limit=1000');
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/admin/employees?limit=1000', { signal });
       return res.data.employees || [];
     },
   });

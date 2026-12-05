@@ -36,7 +36,6 @@ const AdminHolidays = () => {
       const response = await api.get(`/admin/holidays?month=${monthStr}`);
       return response.data;
     },
-    placeholderData: (previousData) => previousData,
     staleTime: 60 * 1000,
     onError: () => toast.error('Failed to load holidays'),
   });

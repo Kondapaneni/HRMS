@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../api/axios';
+import { reconcileAdminDraft, sameDraftValue } from '../api/adminCache.js';
 import { fetchCompleteList } from '../api/pagedLists';
 import toast from 'react-hot-toast';
 import SearchBar from '../components/ui/SearchBar';
@@ -89,25 +90,24 @@ const AssessmentCreate = () => {
   const [previousAssessment, setPreviousAssessment] = useState(null);
   if (existingAssessment && isEditing && existingAssessment !== previousAssessment) {
     setPreviousAssessment(existingAssessment);
-      setForm({
-        title: existingAssessment.title || '',
-        department: existingAssessment.department || 'IT',
-        duration_minutes: parseInt(existingAssessment.duration_minutes) || 30,
-        passing_percentage: parseInt(existingAssessment.passing_percentage) || 70,
-        max_attempts: parseInt(existingAssessment.max_attempts) || 1,
-        marks_per_question: parseInt(existingAssessment.marks_per_question) || 1,
-        randomize_questions: existingAssessment.randomize_questions === true || existingAssessment.randomize_questions === 'true' || existingAssessment.randomize_questions === 1,
-        randomize_options: existingAssessment.randomize_options === true || existingAssessment.randomize_options === 'true' || existingAssessment.randomize_options === 1,
-        result_visibility: existingAssessment.result_visibility || 'immediate',
-        assessment_date: existingAssessment.assessment_date || '',
-        status: existingAssessment.status || 'Active',
-        assigned_employee_ids: existingAssessment.assigned_employee_ids || []
-      });
-
-      // Restore selected question IDs
-      const sqs = existingAssessment.selected_questions || [];
-      const ids = sqs.map(q => typeof q === 'object' ? q.id : q).filter(Boolean);
-      setSelectedIds(ids);
+    const normalize = source => ({
+        title: source.title || '',
+        department: source.department || 'IT',
+        duration_minutes: parseInt(source.duration_minutes) || 30,
+        passing_percentage: parseInt(source.passing_percentage) || 70,
+        max_attempts: parseInt(source.max_attempts) || 1,
+        marks_per_question: parseInt(source.marks_per_question) || 1,
+        randomize_questions: source.randomize_questions === true || source.randomize_questions === 'true' || source.randomize_questions === 1,
+        randomize_options: source.randomize_options === true || source.randomize_options === 'true' || source.randomize_options === 1,
+        result_visibility: source.result_visibility || 'immediate',
+        assessment_date: source.assessment_date || '',
+        status: source.status || 'Active',
+        assigned_employee_ids: source.assigned_employee_ids || []
+    });
+    const questionIds = source => (source.selected_questions || []).map(q => typeof q === 'object' ? q.id : q).filter(Boolean);
+    const previous = previousAssessment && previousAssessment.id === existingAssessment.id ? previousAssessment : null;
+    setForm(draft => reconcileAdminDraft(draft, previous ? normalize(previous) : null, normalize(existingAssessment)));
+    setSelectedIds(draft => previous && !sameDraftValue(draft, questionIds(previous)) ? draft : questionIds(existingAssessment));
   }
 
   const saveMutation = useMutation({

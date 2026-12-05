@@ -8,6 +8,7 @@ import SearchBar from '../components/ui/SearchBar';
 import { CheckCircle2, XCircle, Clock, X, Eye, IndianRupee, ChevronLeft, ChevronRight, Receipt, Calendar, ExternalLink, Tag } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
+import { matchingPagePlaceholder } from '../api/adminCache.js';
 import toast from 'react-hot-toast';
 import { StatCard, StatusBadge, Button, Avatar } from '../components/ui';
 
@@ -67,8 +68,8 @@ const AdminExpenses = () => {
       const res = await api.get(`/admin/expenses?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearch)}&status=${filter}&category=${categoryFilter}`);
       return res.data;
     },
-    placeholderData: (previousData) => previousData,
-    staleTime: 5 * 60 * 1000,
+    placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'expenses', page, debouncedSearch, filter, categoryFilter], 2),
+    staleTime: 30_000,
   });
 
   const expenses = responseData?.expenses || [];

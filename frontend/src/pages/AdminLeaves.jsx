@@ -3,7 +3,7 @@ import PageLoader from '../components/PageLoader';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
-import { invalidateAdminAttendance, invalidateResources } from '../api/adminCache.js';
+import { invalidateAdminAttendance, invalidateResources, matchingPagePlaceholder } from '../api/adminCache.js';
 import { Calendar, Check, X, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { StatCard, StatusBadge, Button, Avatar, SearchBar } from '../components/ui';
@@ -34,7 +34,7 @@ const AdminLeaves = () => {
       const response = await api.get(`/admin/leaves?limit=${limit}&offset=${offset}&search=${encodeURIComponent(debouncedSearch)}`);
       return response.data;
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'leaves', page, debouncedSearch], 2),
     staleTime: 30 * 1000,
   });
 

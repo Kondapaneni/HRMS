@@ -109,7 +109,6 @@ const AdminPerformance = () => {
       const res = await api.get(`/admin/employees?search=${encodeURIComponent(debouncedSearch)}&limit=100`);
       return res.data.employees || [];
     },
-    placeholderData: (previousData) => previousData,
     staleTime: 30 * 1000,
   });
 
