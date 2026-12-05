@@ -81,12 +81,12 @@ const CandidateDashboard = () => {
   const { data: profileData, isLoading: profileLoading } = useQuery(candidateProfileOptions(api, profile?.id));
   const { data: dashboardData, isLoading } = useQuery({
     queryKey: ['candidate', 'dashboard', profile?.id],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!profile?.id) return null;
 
       const [appsRes, jobsRes] = await Promise.all([
-        api.get('/candidate/applications',{params:{limit:4}}).catch(() => ({ data: { applications: [],total:0,stats:{shortlisted:0} } })),
-        api.get('/candidate/jobs',{params:{limit:4}}).catch(() => ({ data: { jobs: [],total:0 } }))
+        api.get('/candidate/applications',{params:{limit:4},signal}),
+        api.get('/candidate/jobs',{params:{limit:4},signal})
       ]);
 
       return {
@@ -98,7 +98,7 @@ const CandidateDashboard = () => {
       };
     },
     enabled: !!profile?.id,
-    staleTime: 5 * 60 * 1000
+    staleTime: 30_000
   });
 
   const applications = dashboardData?.appsData || [];

@@ -43,7 +43,6 @@ const EmployeeDashboard = () => {
   const queryClient = useQueryClient();
   const [punchingAction, setPunchingAction] = useState(null);
   const [currentTime, setCurrentTime] = useState(() => new Date());
-  const [lockoutSeconds, setLockoutSeconds] = useState(null);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -59,7 +58,7 @@ const EmployeeDashboard = () => {
   const rateQuery = useQuery({
     ...employeeResourceOptions(api, 'mapsRateLimit'),
     staleTime: 4000,
-    refetchInterval: lockoutSeconds ? 5000 : 30000,
+    refetchInterval: query => query.state.data?.locked ? 5000 : 30000,
   });
   // Do not replace the entire workspace for a cold secondary widget or a rate-limit refresh.
   const loading = [attendanceQuery, leaveQuery, profileQuery].some(q => q.isLoading);
@@ -73,27 +72,10 @@ const EmployeeDashboard = () => {
   const checkOutTime = todayRecord && todayRecord.checkOut;
   const isOnLeaveToday = isEmployeeOnLeaveToday(leaves?.history || [], todayRecord);
 
-  const [previousRateLimit, setPreviousRateLimit] = useState(0);
-  if (rateQuery.data && previousRateLimit !== rateQuery.dataUpdatedAt) {
-    setPreviousRateLimit(rateQuery.dataUpdatedAt);
-    const remaining = Math.max(0, Number(rateQuery.data.secondsRemaining || 0) - Math.floor((currentTime.getTime() - rateQuery.dataUpdatedAt) / 1000));
-    setLockoutSeconds(rateQuery.data.locked && remaining > 0 ? remaining : null);
-  }
-
-  useEffect(() => {
-    if (lockoutSeconds !== null && lockoutSeconds > 0) {
-      const timer = setInterval(() => {
-        setLockoutSeconds(prev => {
-          if (prev && prev > 1) return prev - 1;
-          queryClient.invalidateQueries({ queryKey: ['employee', 'mapsRateLimit'] });
-          return null;
-        });
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  }, [lockoutSeconds, queryClient]);
-
-  const isLocked = lockoutSeconds !== null && lockoutSeconds > 0;
+  const remaining = Math.max(0, Number(rateQuery.data?.secondsRemaining || 0) -
+    Math.max(0, Math.floor((currentTime.getTime() - rateQuery.dataUpdatedAt) / 1000)));
+  const lockoutSeconds = rateQuery.data?.locked && remaining > 0 ? remaining : null;
+  const isLocked = lockoutSeconds !== null;
 
   const isWebAttendanceEnabled = fullProfile?.webAttendanceEnabled == 1 || fullProfile?.webAttendanceEnabled === true || fullProfile?.webAttendanceEnabled === '1' || fullProfile?.webAttendanceEnabled === 'true';
 

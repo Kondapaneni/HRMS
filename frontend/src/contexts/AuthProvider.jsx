@@ -137,7 +137,7 @@ export const AuthProvider = ({ children }) => {
       clearIdentity();
       const epoch = currentSessionEpoch();
       void fetchProfile().finally(() => {
-        if (isCurrentSessionEpoch(epoch)) setLoading(false);
+        if (isCurrentSessionEpoch(epoch) || identityRef.current === null && fetchInProgress.current === null) setLoading(false);
       });
     };
     const unsubscribe = subscribeSessionStatus(onStatus);
