@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Camera, RefreshCw, X, AlertCircle, Check } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import api from '../api/axios';
+import { invalidateEmployeeAttendance, updateCachedAttendance } from '../api/employeeResources.js';
 
 
 const EmployeeMobileCamera = () => {
@@ -218,39 +219,10 @@ const EmployeeMobileCamera = () => {
 
       const updatedAtt = punchRes.data?.attendance;
 
-      if (updatedAtt) {
-        // Optimistically update standalone attendance cache
-        queryClient.setQueryData(['employee', 'attendance'], (old = []) => {
-          const list = Array.isArray(old) ? [...old] : [];
-          const idx = list.findIndex(r => r.id === updatedAtt.id || r.date === updatedAtt.date);
-          if (idx >= 0) {
-            list[idx] = updatedAtt;
-          } else {
-            list.unshift(updatedAtt);
-          }
-          return list;
-        });
-
-        // Optimistically update composite dashboard cache
-        queryClient.setQueryData(['employee', 'dashboard'], (old) => {
-          if (!old) return old;
-          const oldAttendance = Array.isArray(old.attendance) ? [...old.attendance] : [];
-          const idx = oldAttendance.findIndex(r => r.id === updatedAtt.id || r.date === updatedAtt.date);
-          if (idx >= 0) {
-            oldAttendance[idx] = updatedAtt;
-          } else {
-            oldAttendance.unshift(updatedAtt);
-          }
-          return {
-            ...old,
-            attendance: oldAttendance
-          };
-        });
-      }
+      if (updatedAtt) updateCachedAttendance(queryClient, updatedAtt);
 
       toast.success(`Successfully ${action.replace('-', ' ')}ed!`);
-      queryClient.invalidateQueries({ queryKey: ['employee', 'attendance'] });
-      queryClient.invalidateQueries({ queryKey: ['employee', 'dashboard'] });
+      void invalidateEmployeeAttendance(queryClient);
       navigate('/employee', { replace: true });
 
     } catch (err) {

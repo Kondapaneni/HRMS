@@ -608,7 +608,7 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
         $user['sessionCacheScope'] = hash('sha256', json_encode([
             $decodedToken->jti, $user['id'], $user['email'], $user['role'], $user['department'],
             $user['position'], $user['employeeId'], $user['cache_branch'], $user['featureAccess'] ?? [],
-            $user['forcePasswordChange'],
+            $user['forcePasswordChange'], $user['geoFenceEnabled'], $user['webAttendanceEnabled'],
         ], JSON_THROW_ON_ERROR));
         $user['sessionRemainingSeconds'] = max(0, (int)$decodedToken->exp - time());
         unset($user['cache_branch']);

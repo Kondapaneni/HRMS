@@ -19,7 +19,7 @@ const EmployeeMobileBirthdays = () => {
       const res = await api.get('/employee/birthdays');
       return res.data?.birthdays || [];
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
   });
 
   const todayBirthdays = birthdays.filter(b => b.daysUntil === 0);

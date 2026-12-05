@@ -1,3 +1,5 @@
+import { calendarDateKey } from '../utils/calendarDates.js';
+
 // Keep response shapes and key contracts identical between all consumers.
 export function employeeResourceOptions(api, resource, month) {
   const queryKey = resource === 'attendance' ? ['employee', resource, month] : ['employee', resource];
@@ -25,4 +27,19 @@ export function invalidateEmployeeAttendance(client) {
 export function mergeProfileDraft(draft, previous, next) {
   return Object.fromEntries(Object.entries(next).map(([key, value]) =>
     [key, previous && draft[key] !== previous[key] ? draft[key] : value]));
+}
+
+export function updateCachedAttendance(client, record) {
+  const month = calendarDateKey(record?.date).slice(0, 7);
+  if (!month) return;
+  const key = ['employee', 'attendance', month];
+  // Do not create a partial month's list from a single punch response.
+  client.setQueryData(key, previous => {
+    if (!Array.isArray(previous)) return previous;
+    const next = [...previous];
+    const index = next.findIndex(item => item.id === record.id || item.date === record.date);
+    if (index >= 0) next[index] = record;
+    else next.unshift(record);
+    return next;
+  });
 }

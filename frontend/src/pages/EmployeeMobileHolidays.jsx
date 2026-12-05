@@ -19,7 +19,7 @@ const EmployeeMobileHolidays = () => {
       return response.data || [];
     },
     placeholderData: (previousData) => previousData,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60_000,
   });
 
 

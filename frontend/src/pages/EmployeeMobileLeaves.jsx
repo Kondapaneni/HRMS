@@ -15,7 +15,7 @@ const EmployeeMobileLeaves = () => {
       const res = await api.get('/employee/leaves');
       return res.data;
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30_000,
   });
 
   const queryClient = useQueryClient();

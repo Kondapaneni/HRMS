@@ -23,7 +23,7 @@ import {
   Building2
 } from 'lucide-react';
 import api from '../api/axios';
-import { employeeResourceOptions, invalidateEmployeeAttendance } from '../api/employeeResources.js';
+import { employeeResourceOptions, invalidateEmployeeAttendance, updateCachedAttendance } from '../api/employeeResources.js';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -42,7 +42,7 @@ const EmployeeDashboard = () => {
   const { profile } = useAuth();
   const queryClient = useQueryClient();
   const [punchingAction, setPunchingAction] = useState(null);
-  const [currentTime, setCurrentTime] = useState(new Date());
+  const [currentTime, setCurrentTime] = useState(() => new Date());
   const [lockoutSeconds, setLockoutSeconds] = useState(null);
 
   useEffect(() => {
@@ -75,7 +75,7 @@ const EmployeeDashboard = () => {
   const [previousRateLimit, setPreviousRateLimit] = useState(0);
   if (rateQuery.data && previousRateLimit !== rateQuery.dataUpdatedAt) {
     setPreviousRateLimit(rateQuery.dataUpdatedAt);
-    const remaining = Math.max(0, Number(rateQuery.data.secondsRemaining || 0) - Math.floor((Date.now() - rateQuery.dataUpdatedAt) / 1000));
+    const remaining = Math.max(0, Number(rateQuery.data.secondsRemaining || 0) - Math.floor((currentTime.getTime() - rateQuery.dataUpdatedAt) / 1000));
     setLockoutSeconds(rateQuery.data.locked && remaining > 0 ? remaining : null);
   }
 
@@ -165,14 +165,7 @@ const EmployeeDashboard = () => {
 
           const updatedAtt = punchRes.data?.attendance;
           if (updatedAtt) {
-            queryClient.setQueryData(['employee', 'attendance', month], (old) => {
-              if (!Array.isArray(old)) return old;
-              const next = [...old];
-              const idx = next.findIndex(r => r.id === updatedAtt.id || r.date === updatedAtt.date);
-              if (idx >= 0) next[idx] = updatedAtt;
-              else next.unshift(updatedAtt);
-              return next;
-            });
+            updateCachedAttendance(queryClient, updatedAtt);
           }
 
           toast.success(`Successfully ${action.replace('-', ' ')}ed!`);
@@ -209,7 +202,7 @@ const EmployeeDashboard = () => {
     <>
       {/* Mobile Experience Render */}
       <div className="md:hidden">
-        <EmployeeMobileDashboard attendance={attendance} leaves={leaves} fullProfile={fullProfile} rateLimitStatus={rateQuery.data} rateLimitUpdatedAt={rateQuery.dataUpdatedAt} />
+        <EmployeeMobileDashboard attendance={attendance} leaves={leaves} fullProfile={fullProfile} lockoutSeconds={lockoutSeconds} />
       </div>
 
       {/* Web Desktop Experience */}

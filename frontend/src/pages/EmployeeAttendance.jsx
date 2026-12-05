@@ -40,8 +40,8 @@ const EmployeeAttendance = () => {
       const res = await api.get('/employee/profile');
       return res.data;
     },
-    staleTime: 30 * 1000,
-    refetchOnWindowFocus: true,
+    staleTime: 60_000,
+    refetchOnWindowFocus: 'always',
   });
   const attendanceProfile = employeeProfileResponse?.profile || profile;
   const isWebAttendanceEnabled =

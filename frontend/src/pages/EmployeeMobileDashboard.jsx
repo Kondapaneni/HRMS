@@ -5,7 +5,7 @@ import PageLoader from '../components/PageLoader';
 import { LogIn, LogOut, Clock, Shield, ChevronRight, Briefcase, Building2, ShoppingBag, Cake } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { employeeResourceOptions } from '../api/employeeResources.js';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
@@ -18,12 +18,10 @@ import {
   isEmployeeOnLeaveToday,
 } from '../utils/attendanceUtils';
 
-const EmployeeMobileDashboard = ({ attendance, leaves, fullProfile, rateLimitStatus, rateLimitUpdatedAt }) => {
+const EmployeeMobileDashboard = ({ attendance, leaves, fullProfile, lockoutSeconds }) => {
   const { profile } = useAuth();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   
-  const [lockoutSeconds, setLockoutSeconds] = useState(null);
   const [clockNow, setClockNow] = useState(() => Date.now());
 
 
@@ -34,27 +32,6 @@ const EmployeeMobileDashboard = ({ attendance, leaves, fullProfile, rateLimitSta
   const { data: birthdays = [], isLoading: loading } = useQuery(employeeResourceOptions(api, 'birthdays'));
 
   const upcomingBirthdays = birthdays.slice(0, 3);
-
-  const [previousRateLimit, setPreviousRateLimit] = useState(0);
-  if (rateLimitStatus && previousRateLimit !== rateLimitUpdatedAt) {
-    setPreviousRateLimit(rateLimitUpdatedAt);
-    const remaining = Math.max(0, Number(rateLimitStatus.secondsRemaining || 0) - Math.floor((Date.now() - rateLimitUpdatedAt) / 1000));
-    setLockoutSeconds(rateLimitStatus.locked && remaining > 0 ? remaining : null);
-  }
-
-  useEffect(() => {
-    if (lockoutSeconds !== null && lockoutSeconds > 0) {
-      const timer = setInterval(() => {
-        setLockoutSeconds(prev => {
-          if (prev && prev > 1) return prev - 1;
-          // When timer expires, immediately invalidate queries to unblock buttons
-          queryClient.invalidateQueries({ queryKey: ['employee', 'mapsRateLimit'] });
-          return null;
-        });
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  }, [lockoutSeconds, queryClient]);
 
   const isLocked = lockoutSeconds !== null && lockoutSeconds > 0;
   const formatLockoutTimer = (seconds) => {

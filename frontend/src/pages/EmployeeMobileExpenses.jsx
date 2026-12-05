@@ -87,7 +87,6 @@ const EmployeeMobileExpenses = () => {
     onSuccess: () => {
       toast.success('Expense claim submitted successfully!');
       queryClient.invalidateQueries({ queryKey: ['employee', 'expenses'] });
-      queryClient.invalidateQueries({ queryKey: ['employee', 'dashboard'] });
       handleCloseForm();
     },
     onError: (err) => {
