@@ -71,8 +71,8 @@ const AdminRecruitment = () => {
 
   const { data: branches = [] } = useQuery({
     queryKey: ['admin', 'branches'],
-    queryFn: async () => {
-      const res = await api.get('/branches');
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/branches', { signal });
       return res.data.branches || [];
     }
   });

@@ -29,9 +29,9 @@ const AdminLeaves = () => {
 
   const { data: leavesResponse, isLoading: initialLoading, isFetching } = useQuery({
     queryKey: ['admin', 'leaves', page, debouncedSearch],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const offset = (page - 1) * limit;
-      const response = await api.get(`/admin/leaves?limit=${limit}&offset=${offset}&search=${encodeURIComponent(debouncedSearch)}`);
+      const response = await api.get(`/admin/leaves?limit=${limit}&offset=${offset}&search=${encodeURIComponent(debouncedSearch)}`, { signal });
       return response.data;
     },
     placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'leaves', page, debouncedSearch], 2),

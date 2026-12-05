@@ -71,9 +71,9 @@ const CandidateDocuments = () => {
 
   const { data: documents = [], isLoading } = useQuery({
     queryKey: ['candidate_documents', profile?.id],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!profile?.id) return [];
-      const res = await api.get('/candidate/documents');
+      const res = await api.get('/candidate/documents', { signal });
       return res.data.documents || [];
     },
     enabled: !!profile?.id,

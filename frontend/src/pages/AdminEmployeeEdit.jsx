@@ -19,8 +19,8 @@ const AdminEmployeeEdit = () => {
 
   const employeeQuery = useQuery({
     queryKey: ['admin', 'employee', id],
-    queryFn: async () => {
-      const res = await api.get(`/admin/employees/${id}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/employees/${id}`, { signal });
       return res.data;
     },
     enabled: !!id
@@ -28,8 +28,8 @@ const AdminEmployeeEdit = () => {
 
   const branchesQuery = useQuery({
     queryKey: ['admin', 'branches'],
-    queryFn: async () => {
-      const res = await api.get('/branches');
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/branches', { signal });
       return res.data.branches || [];
     }
   });

@@ -28,8 +28,8 @@ const EmployeeSelect = ({
   // Live server-side employee search: ONLY runs if initialEmployees is not provided AND user typed a query
   const { data: serverEmployees = [], isFetching } = useQuery({
     queryKey: ['employee-select-search', debouncedQuery],
-    queryFn: async () => {
-      const res = await api.get(`/admin/employees?search=${encodeURIComponent(debouncedQuery)}&limit=50`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/employees?search=${encodeURIComponent(debouncedQuery)}&limit=50`, { signal });
       return res.data.employees || [];
     },
     enabled: !hasProvidedEmployees && Boolean(debouncedQuery.trim()),

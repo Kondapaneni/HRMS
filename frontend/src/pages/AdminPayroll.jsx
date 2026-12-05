@@ -83,9 +83,9 @@ const AdminPayroll = () => {
   // Fetch payslips (paginated)
   const { data: payrollResponse, isLoading: loading } = useQuery({
     queryKey: ['admin', 'payroll', page, debouncedSearch],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const offset = (page - 1) * limit;
-      const response = await api.get(`/admin/payroll?limit=${limit}&offset=${offset}&search=${encodeURIComponent(debouncedSearch)}`);
+      const response = await api.get(`/admin/payroll?limit=${limit}&offset=${offset}&search=${encodeURIComponent(debouncedSearch)}`, { signal });
       return response.data;
     },
     staleTime: 0,

@@ -52,8 +52,8 @@ const AdminTrainingVideos = () => {
 
   const { data, isLoading: videosLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ['admin', 'trainingVideos', debouncedSearchQuery, filterTab, page],
-    queryFn: async () => {
-      const res = await api.get('/admin/training/videos',{params:{limit,offset:(page-1)*limit,search:debouncedSearchQuery,assignment:filterTab}});
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/admin/training/videos',{params:{limit,offset:(page-1)*limit,search:debouncedSearchQuery,assignment:filterTab},signal});
       return res.data;
     }
   });

@@ -100,3 +100,27 @@ test('low-memory hint reduces speculative work, not actual route fetching',()=>{
   assert.equal(canPrefetchIntent(low),false);
   assert.equal(canPrefetchIntent(deviceCachePolicy(4)),true);
 });
+
+
+test('abandoned reads cancel their signal without evicting unrelated cached workspace data', async()=>{
+  const client=createQueryClient(deviceCachePolicy(2));
+  const key=['admin','employees','old-search',1];
+  client.setQueryData(['employee','profile'],{name:'retained'});
+  let markStarted;
+  const started=new Promise(resolve=>{markStarted=resolve;});
+  let observedSignal;
+  const observer=new QueryObserver(client,{queryKey:key,queryFn:({signal})=>{
+    observedSignal=signal;
+    markStarted();
+    return new Promise((resolve,reject)=>{
+      signal.addEventListener('abort',()=>reject(new Error('abandoned read')),{once:true});
+    });
+  }});
+  const unsubscribe=observer.subscribe(()=>{});
+  try{
+    await started;
+    unsubscribe();
+    assert.equal(observedSignal.aborted,true);
+    assert.deepEqual(client.getQueryData(['employee','profile']),{name:'retained'});
+  }finally{unsubscribe();retireSessionClient(client);}
+});

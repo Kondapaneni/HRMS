@@ -5,7 +5,6 @@ import { format } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
-import PageLoader from '../components/PageLoader';
 import StatCard from '../components/ui/StatCard';
 import Button from '../components/ui/Button';
 import {
@@ -14,6 +13,41 @@ import {
 } from 'recharts';
 
 const CHART_PALETTE = ['#8AADDB', '#E3B9DF', '#A6C989', '#B9CDE8', '#C98BC2', '#5B86C2'];
+
+// Each report is independently ready, loading or unavailable. Never replace a
+// loaded chart with a page-wide loader because another report is fetching.
+function ReportContent({ query, label, children }) {
+  if (query.data === undefined) {
+    return (
+      <div className="min-h-[180px] flex flex-col items-center justify-center gap-3 text-sm text-[var(--muted)]">
+        {query.isError ? (
+          <div role="alert" className="flex flex-col items-center gap-3">
+            Unable to load {label}.
+            <Button variant="secondary" onClick={() => query.refetch()}>Retry {label}</Button>
+          </div>
+        ) : (
+          <div role="status" className="flex items-center gap-2">
+            <Loader2 size={16} className="animate-spin" />
+            {query.isPaused ? 'Waiting for connection' : 'Loading ' + label + '...'}
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <>
+      {query.isError && <div role="status" className="mb-3 text-xs text-[var(--muted)]">Refresh failed. Showing last loaded {label}. <button type="button" className="underline" onClick={() => query.refetch()}>Retry</button></div>}
+      {children}
+    </>
+  );
+}
+
+function reportCaption(query, caption) {
+  if (query.isError) return query.data === undefined ? 'Unavailable' : 'Refresh failed';
+  if (query.isPaused) return 'Waiting for connection';
+  if (query.isLoading) return 'Loading...';
+  return query.isFetching ? 'Updating...' : caption;
+}
 
 const AdminReports = () => {
 
@@ -51,7 +85,7 @@ const AdminReports = () => {
     }
   };
 
-  const { data: employeesData = [], isLoading: loadingEmployees } = useQuery({
+  const employeesQuery = useQuery({
     queryKey: ['admin_report_employees'],
     queryFn: async ({ signal }) => {
       const res = await api.get('/admin/reports/employees?format=json', { signal });
@@ -60,7 +94,7 @@ const AdminReports = () => {
     staleTime: 60 * 1000,
   });
 
-  const { data: attendanceData = [], isLoading: loadingAttendance, isFetching: isFetchingAttendance } = useQuery({
+  const attendanceQuery = useQuery({
     queryKey: ['admin_report_attendance', attendanceMonth],
     queryFn: async ({ signal }) => {
       const res = await api.get(`/admin/reports/attendance?month=${attendanceMonth}&format=json`, { signal });
@@ -69,7 +103,7 @@ const AdminReports = () => {
     staleTime: 60 * 1000,
   });
 
-  const { data: payrollData = [], isLoading: loadingPayroll, isFetching: isFetchingPayroll } = useQuery({
+  const payrollQuery = useQuery({
     queryKey: ['admin_report_payroll', payrollMonth],
     queryFn: async ({ signal }) => {
       const res = await api.get(`/admin/reports/payroll?month=${payrollMonth}&format=json`, { signal });
@@ -83,9 +117,9 @@ const AdminReports = () => {
 
 
 
-  const safeEmployees = Array.isArray(employeesData) ? employeesData : [];
-  const safeAttendance = Array.isArray(attendanceData) ? attendanceData : [];
-  const safePayroll = Array.isArray(payrollData) ? payrollData : [];
+  const safeEmployees = Array.isArray(employeesQuery.data) ? employeesQuery.data : [];
+  const safeAttendance = Array.isArray(attendanceQuery.data) ? attendanceQuery.data : [];
+  const safePayroll = Array.isArray(payrollQuery.data) ? payrollQuery.data : [];
 
   const departmentCounts = safeEmployees.reduce((acc, emp) => {
     const dept = emp.Department || 'Unassigned';
@@ -129,10 +163,6 @@ const AdminReports = () => {
   }, {});
   const payrollChartData = Object.values(departmentPayroll);
 
-  if (loadingEmployees || loadingAttendance || loadingPayroll) {
-    return <PageLoader message="Loading reports..." />;
-  }
-
   const customTooltipStyle = {
     backgroundColor: 'var(--ink, #131315)',
     color: '#FFFFFF',
@@ -159,26 +189,26 @@ const AdminReports = () => {
       <div className="grid gap-3.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total workforce"
-          value={safeEmployees.length}
-          caption="Active and registered staff"
+          value={employeesQuery.data === undefined ? null : safeEmployees.length}
+          caption={reportCaption(employeesQuery, "Active and registered staff")}
           icon={<Users size={18} />}
         />
         <StatCard
           title="Departments"
-          value={Object.keys(departmentCounts).length}
-          caption="Operational units"
+          value={employeesQuery.data === undefined ? null : Object.keys(departmentCounts).length}
+          caption={reportCaption(employeesQuery, "Operational units")}
           icon={<Building2 size={18} />}
         />
         <StatCard
           title="Attendance entries"
-          value={safeAttendance.length}
-          caption={isFetchingAttendance ? 'Updating...' : `Logged for ${attendanceMonth}`}
+          value={attendanceQuery.data === undefined ? null : safeAttendance.length}
+          caption={reportCaption(attendanceQuery, `Logged for ${attendanceMonth}`)}
           icon={<Calendar size={18} />}
         />
         <StatCard
           title="Payroll records"
-          value={safePayroll.length}
-          caption={isFetchingPayroll ? 'Updating...' : `Disbursements for ${payrollMonth}`}
+          value={payrollQuery.data === undefined ? null : safePayroll.length}
+          caption={reportCaption(payrollQuery, `Disbursements for ${payrollMonth}`)}
           icon={<IndianRupee size={18} />}
         />
       </div>
@@ -208,6 +238,7 @@ const AdminReports = () => {
           </Button>
         </div>
 
+        <ReportContent query={employeesQuery} label="employee report">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Dept Pie */}
           <div className="rounded-[16px] p-4 bg-[var(--surface-alt)] min-w-0">
@@ -258,6 +289,7 @@ const AdminReports = () => {
             </div>
           </div>
         </div>
+        </ReportContent>
       </div>
 
       {/* 2. Attendance Analytics */}
@@ -269,7 +301,7 @@ const AdminReports = () => {
           </div>
           <div className="mt-3 md:mt-0 flex items-center gap-2.5">
             <div className="flex items-center gap-2 rounded-full px-3 py-1.5 bg-[var(--surface-alt)] border border-[var(--line)]">
-              {isFetchingAttendance ? (
+              {attendanceQuery.isFetching ? (
                 <Loader2 size={13} className="text-[var(--brand-deep)] animate-spin shrink-0" />
               ) : (
                 <Filter size={13} className="text-[var(--muted)] shrink-0" />
@@ -301,6 +333,7 @@ const AdminReports = () => {
           </div>
         </div>
 
+        <ReportContent query={attendanceQuery} label="attendance report">
         <div className="rounded-[16px] p-4 bg-[var(--surface-alt)] min-w-0">
           <div className="w-full h-[300px] min-w-0">
             {attendanceChartData.length > 0 ? (
@@ -333,6 +366,7 @@ const AdminReports = () => {
             )}
           </div>
         </div>
+        </ReportContent>
       </div>
 
       {/* 3. Payroll Analytics */}
@@ -344,7 +378,7 @@ const AdminReports = () => {
           </div>
           <div className="mt-3 md:mt-0 flex items-center gap-2.5">
             <div className="flex items-center gap-2 rounded-full px-3 py-1.5 bg-[var(--surface-alt)] border border-[var(--line)]">
-              {isFetchingPayroll ? (
+              {payrollQuery.isFetching ? (
                 <Loader2 size={13} className="text-[var(--brand-deep)] animate-spin shrink-0" />
               ) : (
                 <Filter size={13} className="text-[var(--muted)]" />
@@ -376,6 +410,7 @@ const AdminReports = () => {
           </div>
         </div>
 
+        <ReportContent query={payrollQuery} label="payroll report">
         <div className="rounded-[16px] p-4 bg-[var(--surface-alt)] min-w-0">
           <div className="w-full h-[300px] min-w-0">
             {payrollChartData.length > 0 ? (
@@ -398,6 +433,7 @@ const AdminReports = () => {
             )}
           </div>
         </div>
+        </ReportContent>
       </div>
     </div>
   );

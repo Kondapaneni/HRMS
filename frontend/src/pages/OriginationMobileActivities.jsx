@@ -53,9 +53,9 @@ const OriginationMobileActivities = () => {
   // Fetch activities
   const { data = {} } = useQuery({
     queryKey: ['origination', 'activities', workspaceScope],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await api.get('/origination/activities', {
-        params: { scope: workspaceScope }
+        params: { scope: workspaceScope }, signal
       });
       return response.data || {};
     }

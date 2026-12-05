@@ -80,8 +80,8 @@ const AssessmentCreate = () => {
   // Fetch existing assessment if editing
   const { data: existingAssessment, isLoading: loadingAssessment,isError:assessmentError,refetch:retryAssessment } = useQuery({
     queryKey: ['adminAssessment', id],
-    queryFn: async () => {
-      const res = await api.get(`/admin/assessments/${id}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/assessments/${id}`, { signal });
       return res.data?.data || res.data;
     },
     enabled: isEditing

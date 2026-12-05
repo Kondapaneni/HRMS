@@ -108,8 +108,8 @@ const AdminFeatureAccess = () => {
     isLoading: loading
   } = useQuery({
     queryKey: ['admin', 'feature-access'],
-    queryFn: async () => {
-      const response = await api.get('/admin/feature-access');
+    queryFn: async ({ signal }) => {
+      const response = await api.get('/admin/feature-access', { signal });
       return response.data?.users || response.data?.data || (Array.isArray(response.data) ? response.data : []);
     }
   });
