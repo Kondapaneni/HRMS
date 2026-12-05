@@ -5,6 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Shield, Clock, Power, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '../api/axios';
+import { invalidateAdminEmployee } from '../api/adminCache.js';
 import toast from 'react-hot-toast';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '../components/ui/Button';
@@ -82,9 +83,7 @@ const AdminEmployeeSettings = () => {
     },
     onSuccess: () => {
       toast.success('Setting updated successfully');
-      queryClient.invalidateQueries({
-        queryKey: ['admin', 'employee-settings', id]
-      });
+      void invalidateAdminEmployee(queryClient, id);
     }
   });
 

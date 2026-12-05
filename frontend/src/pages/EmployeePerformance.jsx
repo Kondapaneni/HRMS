@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { useMemo } from 'react';
 import PageLoader from '../components/PageLoader';
 import { useQuery } from '@tanstack/react-query';
@@ -105,11 +106,7 @@ const EmployeeRow = ({ item, isSelf = false }) => {
 
 const EmployeePerformance = () => {
   const { data: perfData, isLoading } = useQuery({
-    queryKey: ['employee', 'performance'],
-    queryFn: async () => {
-      const res = await api.get('/employee/performance');
-      return res.data;
-    }
+    ...employeeResourceOptions(api, 'performance')
   });
 
   const currentWeek = useMemo(() => {

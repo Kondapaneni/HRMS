@@ -6,18 +6,13 @@ import { format } from 'date-fns';
 
 import { useQuery } from '@tanstack/react-query';
 import api from '../api/axios';
+import { employeeResourceOptions } from '../api/employeeResources.js';
 
 const EmployeeMobileAttendance = () => {
   const [selectedMonth, setSelectedMonth] = useState(businessMonthKey);
 
   const { data: history = [], isLoading: loading, isFetching, error: queryError } = useQuery({
-    queryKey: ['employee', 'attendance', selectedMonth],
-    queryFn: async () => {
-      const res = await api.get(`/employee/attendance?month=${selectedMonth}`);
-      return res.data;
-    },
-    placeholderData: (previousData) => previousData,
-    staleTime: 5 * 60 * 1000,
+    ...employeeResourceOptions(api, 'attendance', selectedMonth),
   });
 
 

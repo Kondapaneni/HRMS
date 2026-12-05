@@ -1,3 +1,4 @@
+import { invalidateLoanApplicationViews } from '../../api/originationCache.js';
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -305,8 +306,8 @@ export function PersonalLoanForm({ isEditMode: propEditMode, application: propAp
   const shouldLoadSaved = !directData && !isEditMode && Boolean(passingLeadId);
   const { data: savedApplication, isFetching: isLoadingData } = useQuery({
     queryKey: ['origination', 'applications', 'draft-source', 'Personal Loan', passingLeadId],
-    queryFn: async () => {
-      const res = await getLoanApplications();
+    queryFn: async ({ signal }) => {
+      const res = await getLoanApplications({ signal });
       return (res?.applications || []).find(app =>
         app.loan_type === 'Personal Loan' &&
         String(app.lead_id) === String(passingLeadId) &&
@@ -322,10 +323,10 @@ export function PersonalLoanForm({ isEditMode: propEditMode, application: propAp
   });
   const savedSource = shouldLoadSaved ? savedApplication : null;
   const [previousSource, setPreviousSource] = useState(null);
-  if (previousSource?.profile !== profile || previousSource?.route !== location.state ||
+  if (previousSource?.profileId !== profile?.id || previousSource?.route !== location.state ||
       previousSource?.application !== propApplication || previousSource?.isEditMode !== isEditMode ||
       previousSource?.saved !== savedSource) {
-    setPreviousSource({ profile, route: location.state, application: propApplication, isEditMode, saved: savedSource });
+    setPreviousSource({ profileId: profile?.id, route: location.state, application: propApplication, isEditMode, saved: savedSource });
     const sourceData = directData || savedSource?.form_data;
     if (sourceData) populateFromData(sourceData);
 
@@ -375,7 +376,7 @@ export function PersonalLoanForm({ isEditMode: propEditMode, application: propAp
       // Save draft directly to DB table public.loan_applications in JSON format
       await submitLoanApplication('Personal Loan', cleanData, 'Draft');
       toast.success('Personal Loan draft saved to database!');
-      queryClient.invalidateQueries({ queryKey: ['origination', 'applications', 'list'] });
+      void invalidateLoanApplicationViews(queryClient);
     } catch (err) {
       console.error('Error saving draft to database:', err);
       toast.error(err.response?.data?.error || 'Failed to save draft to database.');
@@ -395,8 +396,7 @@ export function PersonalLoanForm({ isEditMode: propEditMode, application: propAp
       setIsDeleting(true);
       await deleteLoanApplication(loadedAppId || targetAppId);
       toast.success('Draft deleted successfully!');
-      queryClient.invalidateQueries({ queryKey: ['origination', 'applications', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['leadsDashboard'] });
+      void invalidateLoanApplicationViews(queryClient);
       navigate('/employee/loans/origination/applications');
     } catch (err) {
       console.error('Error deleting draft:', err);
@@ -429,8 +429,7 @@ export function PersonalLoanForm({ isEditMode: propEditMode, application: propAp
         const res = await updateLoanApplicationDetails(targetAppId, cleanData, 'Personal Loan');
         toast.success('Application updated successfully with audit trail!');
         
-        await queryClient.invalidateQueries({ queryKey: ['branchOperations'] });
-        await queryClient.refetchQueries({ queryKey: ['branchOperations', 'applications', 'list'] });
+        await invalidateLoanApplicationViews(queryClient);
 
         const updatedApp = res?.application ? {
           ...res.application,
@@ -473,8 +472,7 @@ export function PersonalLoanForm({ isEditMode: propEditMode, application: propAp
       // Submit full form data to public.loan_applications in JSON format as Created
       await submitLoanApplication('Personal Loan', cleanData, 'Created');
       toast.success('Personal Loan Application Created Successfully!');
-      queryClient.invalidateQueries({ queryKey: ['origination', 'applications', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['leadsDashboard'] });
+      void invalidateLoanApplicationViews(queryClient);
       setTimeout(() => {
         navigate('/employee/loans/origination/applications');
       }, 1000);

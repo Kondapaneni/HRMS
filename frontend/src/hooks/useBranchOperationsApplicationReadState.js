@@ -1,3 +1,4 @@
+import { getBranchOperationsReceivedAt } from '../utils/branchOperationsApplicationReadState.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { markBranchOperationsApplicationAsSeen } from '../services/loanServices';
@@ -16,7 +17,8 @@ export const useBranchOperationsApplicationReadState = () => {
         return {
           ...data,
           applications: data.applications.map((item) => (
-            item.id === application.id ? { ...item, is_new: false } : item
+            item.id === application.id && getBranchOperationsReceivedAt(item) === getBranchOperationsReceivedAt(application)
+              ? { ...item, is_new: false } : item
           )),
         };
       });

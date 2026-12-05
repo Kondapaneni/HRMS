@@ -3,6 +3,7 @@ import PageLoader from '../components/PageLoader';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, User, Briefcase, Clock } from 'lucide-react';
 import api from '../api/axios';
+import { adminShiftOptions, invalidateAdminEmployee, mergeAdminEmployeeDraft } from '../api/adminCache.js';
 import toast from 'react-hot-toast';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '../components/ui/Button';
@@ -33,27 +34,16 @@ const AdminEmployeeEdit = () => {
     }
   });
 
-  const shiftsQuery = useQuery({
-    queryKey: ['admin', 'shifttimes'],
-    queryFn: async () => {
-      const res = await api.get('/admin/shifttimes');
-      return res.data || [];
-    }
-  });
+  const shiftsQuery = useQuery(adminShiftOptions(api));
 
   const [previousEmployeeData, setPreviousEmployeeData] = useState(null);
   if (employeeQuery.data?.employee && employeeQuery.data !== previousEmployeeData) {
     setPreviousEmployeeData(employeeQuery.data);
 
-    const emp = employeeQuery.data.employee;
-
-    const cleanData = {};
-    Object.keys(emp).forEach((k) => (cleanData[k] = emp[k] ?? ''));
-    if (cleanData.dateOfBirth) cleanData.dateOfBirth = cleanData.dateOfBirth.split('T')[0];
-    if (cleanData.joinDate) cleanData.joinDate = cleanData.joinDate.split('T')[0];
-    for (const key of ['gender','maritalStatus','weekOff']) if (cleanData[key]) cleanData[key] = cleanData[key].charAt(0).toUpperCase() + cleanData[key].slice(1).toLowerCase();
-
-    setFormData(cleanData);
+    setFormData(previous => mergeAdminEmployeeDraft(
+      previous, previousEmployeeData?.employee, employeeQuery.data.employee,
+      employeeQuery.data.canViewSalary === true,
+    ));
   }
 
   const canViewSalary = employeeQuery.data?.canViewSalary === true;
@@ -64,9 +54,7 @@ const AdminEmployeeEdit = () => {
       return api.put(`/admin/employees/${id}`, payload);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin', 'employee', id] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'employees'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'performance'] });
+      void invalidateAdminEmployee(queryClient, id);
     }
   });
 

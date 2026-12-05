@@ -1,91 +1,188 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import api from '../api/axios';
 import { SERVICE_MESSAGE, validateAuthResponse } from '../api/authResponse';
+import { createQueryClient } from '../api/queryClient';
+import {
+  advanceSessionEpoch, currentSessionEpoch, isCurrentSessionEpoch, retireSessionClient,
+  sessionScope, sessionDeadline, subscribeSessionStatus, SESSION_CHANGE_KEY, SESSION_RECHECK_MS,
+} from '../api/sessionCache.js';
 import SplashScreen from '../components/SplashScreen';
 import { warmAuthenticatedRoute } from '../api/routeModules';
-
 import { AuthContext } from './authContextValue.js';
 
+function clearLegacyStorage() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE');
+  for (const key of ['current_loan_lead','current_sale_lead','current_loan_member','current_sale_member']) {
+    sessionStorage.removeItem(key);
+  }
+}
+
 export const AuthProvider = ({ children }) => {
-  const queryClient = useQueryClient();
-  const location = useLocation();
+  const [session, setSession] = useState(() => ({ client: createQueryClient(), epoch: currentSessionEpoch() }));
+  const clientRef = useRef(session.client);
+  const identityRef = useRef(null);
+  const fetchInProgress = useRef(null);
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
-  const fetchInProgress = useRef(null);
-  const clearLegacyStorage = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE');
-    for (const key of ['current_loan_lead','current_sale_lead','current_loan_member','current_sale_member']) sessionStorage.removeItem(key);
-  };
+  const [expiresAt, setExpiresAt] = useState(0);
+
+  const rotateCache = useCallback(() => {
+    const epoch = advanceSessionEpoch();
+    fetchInProgress.current = null;
+    retireSessionClient(clientRef.current);
+    const client = createQueryClient();
+    clientRef.current = client;
+    setSession({ client, epoch });
+    setProfileLoading(false);
+  }, []);
+
+  const clearIdentity = useCallback(() => {
+    identityRef.current = null;
+    rotateCache();
+    clearLegacyStorage();
+    setProfile(null);
+    setUser(null);
+    setExpiresAt(0);
+  }, [rotateCache]);
 
   const fetchProfile = useCallback(() => {
-    if (fetchInProgress.current) return fetchInProgress.current;
-    const task = async () => {
-    setProfileLoading(true);
-    try {
-      const response = await api.get('/me');
-      const profileData = validateAuthResponse('/me', response.data);
-      void warmAuthenticatedRoute(profileData, window.location.pathname);
-      setProfile(profileData);
-      setUser({ email: profileData.email, id: profileData.id });
-      return true;
-    } catch (error) {
-      if ((error.response && (error.response.status === 401 || error.response.status === 403))) {
-        // User is simply not logged in or session expired
-        await queryClient.cancelQueries();
-        queryClient.clear();
-        setProfile(null);
-        setUser(null);
-      } else {
-        console.error('Failed to fetch profile');
+    if (fetchInProgress.current) return fetchInProgress.current.promise;
+    const epoch = currentSessionEpoch();
+    const startedAt = Date.now();
+    const request = { promise: null };
+    fetchInProgress.current = request;
+    request.promise = (async () => {
+      setProfileLoading(true);
+      try {
+        const response = await api.get('/me', { timeout: 15000 });
+        if (!isCurrentSessionEpoch(epoch)) return false;
+        const next = validateAuthResponse('/me', response.data);
+        const deadline = sessionDeadline(next, startedAt);
+        if (deadline <= Date.now()) {
+          clearIdentity();
+          return false;
+        }
+        const scope = sessionScope(next);
+        if (identityRef.current !== null && identityRef.current !== scope) {
+          rotateCache();
+        }
+        identityRef.current = scope;
+        setExpiresAt(deadline);
+        void warmAuthenticatedRoute(next, window.location.pathname);
+        // Periodic /me checks must not reset form state on unchanged identity.
+        // Expiry metadata is tracked independently in expiresAt.
+        const { sessionRemainingSeconds: remaining, ...displayProfile } = next;
+        void remaining;
+        setProfile(previous => JSON.stringify(previous) === JSON.stringify(displayProfile) ? previous : displayProfile);
+        setUser(previous => previous?.id === next.id && previous?.email === next.email
+          ? previous : { email: next.email, id: next.id });
+        return true;
+      } catch (error) {
+        if (!isCurrentSessionEpoch(epoch)) return false;
+        if ([401, 403, 404].includes(error.response?.status)) {
+          if (identityRef.current !== null) clearIdentity();
+          else {
+            setProfile(null);
+            setUser(null);
+          }
+        } else {
+          console.error('Failed to fetch profile');
+        }
+        return false;
+      } finally {
+        if (fetchInProgress.current === request) {
+          setProfileLoading(false);
+          fetchInProgress.current = null;
+        }
       }
-      return false;
-    } finally {
-      setProfileLoading(false);
-      fetchInProgress.current = null;
-    }
-    };
-    fetchInProgress.current = task();
-    return fetchInProgress.current;
-  }, [queryClient]);
+    })();
+    return request.promise;
+  }, [clearIdentity, rotateCache]);
 
   useEffect(() => {
-    if (isInitialized) return;
-
-    // Remove legacy browser-stored credentials and recover the HttpOnly session via /me.
+    let active = true;
     clearLegacyStorage();
     const initializeAuth = async () => {
       const startTime = Date.now();
-      
       await fetchProfile();
-      
-      const elapsed = Date.now() - startTime;
-      const minDelay = 1200;
-      
-      if (elapsed < minDelay) {
-        await new Promise(resolve => setTimeout(resolve, minDelay - elapsed));
+      const delay = 1200 - (Date.now() - startTime);
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+      if (active) {
+        setLoading(false);
+        setIsInitialized(true);
       }
-      
-      setLoading(false);
-      setIsInitialized(true);
     };
+    void initializeAuth();
+    return () => { active = false; };
+  }, [fetchProfile]);
 
-    initializeAuth();
-  }, [fetchProfile, isInitialized, location.pathname]);
+  useEffect(() => {
+    const refresh = () => {
+      if (identityRef.current !== null && document.visibilityState !== 'hidden') void fetchProfile();
+    };
+    const onStatus = kind => {
+      if (identityRef.current === null) return;
+      if (kind === 'invalid') clearIdentity();
+      else void fetchProfile();
+    };
+    const onStorage = event => {
+      if (event.key !== SESSION_CHANGE_KEY) return;
+      // Never retain data from a previous cookie, even if the new account has the same role.
+      setLoading(true);
+      clearIdentity();
+      const epoch = currentSessionEpoch();
+      void fetchProfile().finally(() => {
+        if (isCurrentSessionEpoch(epoch) || identityRef.current === null && fetchInProgress.current === null) setLoading(false);
+      });
+    };
+    const unsubscribe = subscribeSessionStatus(onStatus);
+    const timer = setInterval(refresh, SESSION_RECHECK_MS);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      unsubscribe();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [clearIdentity, fetchProfile]);
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    const expire = () => {
+      if (Date.now() < expiresAt || identityRef.current === null) return;
+      clearIdentity();
+    };
+    const timer = setTimeout(expire, Math.max(0, expiresAt - Date.now()));
+    // Timers in a background PWA/tab may be throttled.
+    document.addEventListener('visibilitychange', expire);
+    window.addEventListener('focus', expire);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', expire);
+      window.removeEventListener('focus', expire);
+    };
+  }, [clearIdentity, expiresAt]);
 
   const completeSignIn = async (data, endpoint) => {
     const { user: userData } = validateAuthResponse(endpoint, data);
-    await queryClient.cancelQueries();
-    queryClient.clear();
+    clearIdentity();
+    const epoch = currentSessionEpoch();
     if (!(await fetchProfile())) {
-      try { await api.post('/logout'); } catch { /* no usable session */ }
-      setUser(null);
-      setProfile(null);
+      // A delayed sign-in completion must not revoke a replacement session.
+      if (isCurrentSessionEpoch(epoch)) {
+        try { await api.post('/logout'); } catch { /* no usable session */ }
+        if (isCurrentSessionEpoch(epoch)) clearIdentity();
+      }
       throw new Error(SERVICE_MESSAGE);
     }
     return userData;
@@ -122,38 +219,28 @@ export const AuthProvider = ({ children }) => {
   };
 
   const signOut = async () => {
+    const epoch = currentSessionEpoch();
     try {
       await api.post('/logout');
     } catch (err) {
       // Do not claim sign-out if the server could not revoke the HttpOnly session.
       if (err.response?.status !== 401) throw err;
     }
-    clearLegacyStorage();
-    setProfile(null);
-    setUser(null);
-    await queryClient.cancelQueries();
-    queryClient.clear();
+    if (!isCurrentSessionEpoch(epoch)) return;
+    clearIdentity();
     try { if ('caches' in window) await Promise.all((await caches.keys()).map(key=>caches.delete(key))); } catch { /* Browser cache unavailable */ }
   };
 
   const value = {
-    user,
-    profile,
-    loading,
-    profileLoading,
-    isInitialized,
-    signIn,
-    verifyMfa,
-    sendLoginOtp,
-    signInWithOtp,
-    signOut,
-    fetchProfile,
+    user, profile, loading, profileLoading, isInitialized,
+    signIn, verifyMfa, sendLoginOtp, signInWithOtp, signOut, fetchProfile,
   };
 
   return (
     <AuthContext.Provider value={value}>
-      {loading ? <SplashScreen /> : children}
+      <QueryClientProvider key={session.epoch} client={session.client}>
+        {loading ? <SplashScreen /> : children}
+      </QueryClientProvider>
     </AuthContext.Provider>
   );
 };
-

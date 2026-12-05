@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
 import SearchBar from '../components/ui/SearchBar';
 import api from '../api/axios';
+import { matchingPagePlaceholder } from '../api/adminCache.js';
 import toast from 'react-hot-toast';
 import Button from '../components/ui/Button';
 import StatusBadge from '../components/ui/StatusBadge';
@@ -42,7 +43,7 @@ const AdminAttendance = () => {
       );
       return res.data;
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'attendance', date, debouncedSearch, page], 4),
     staleTime: 30 * 1000,
     onError: () => toast.error('Failed to load attendance'),
   });

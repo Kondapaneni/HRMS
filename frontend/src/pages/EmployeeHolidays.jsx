@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { localCalendarDate, businessMonthKey, businessDateKey, getBusinessCalendarDate } from '../utils/calendarDates.js';
 import PrivateImage from '../components/PrivateImage';
 import { useState } from 'react';
@@ -55,12 +56,7 @@ const EmployeeHolidays = () => {
   const monthStr = format(currentMonth, 'yyyy-MM');
 
   const { data: holidays = [], isLoading: loading, isFetching } = useQuery({
-    queryKey: ['employee', 'holidays', monthStr],
-    queryFn: async () => {
-      const response = await api.get(`/employee/holidays?month=${monthStr}`);
-      return response.data;
-    },
-    placeholderData: (previousData) => previousData,
+    ...employeeResourceOptions(api, 'holidays', monthStr),
     staleTime: 60 * 1000,
     onError: () => toast.error('Failed to load holidays'),
   });

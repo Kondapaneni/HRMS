@@ -7,6 +7,9 @@ import Avatar from './ui/Avatar';
 import ThemeToggle from './ui/ThemeToggle';
 import LogoutModal from './LogoutModal';
 import BottomNav from './ui/BottomNav';
+import { warmAuthenticatedRoute } from '../api/routeModules';
+import { canWarmNavigation } from '../api/navigationPrefetch.js';
+import { currentSessionEpoch, isCurrentSessionEpoch } from '../api/sessionCache.js';
 
 /**
  * AppShell - The single source of truth for all layout components.
@@ -49,6 +52,24 @@ export const AppShell = ({
   const [forceHideMobileNav, setForceHideMobileNav] = useState(false);
 
   const scrollContainerRef = useRef(null);
+
+  // Warm at most two primary destinations during idle time. No API calls.
+  const warmPaths = [...new Set((bottomNavItems.length ? bottomNavItems.map(item => item.to) : railGroups.map(group => group.path))
+    .filter(path => path && path !== location.pathname))].slice(0, 2).join('|');
+  useEffect(() => {
+    if (!profile || profile.forcePasswordChange || !warmPaths) return;
+    const epoch = currentSessionEpoch();
+    const warm = () => {
+      if (!isCurrentSessionEpoch(epoch) || !canWarmNavigation(navigator.connection, document.visibilityState, navigator.onLine)) return;
+      for (const path of warmPaths.split('|')) void warmAuthenticatedRoute(profile, path);
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warm);
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(warm, 1000);
+    return () => clearTimeout(id);
+  }, [profile, warmPaths]);
 
   // Reset the drawer before rendering a different route.
   const [menuPath, setMenuPath] = useState(location.pathname);

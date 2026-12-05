@@ -1,3 +1,4 @@
+import { employeeResourceOptions, invalidateEmployeeLeave } from '../api/employeeResources.js';
 import { localCalendarDate, businessMonthKey, calendarDateKey, formatCalendarMonthYear, formatCalendarDate } from '../utils/calendarDates.js';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -50,11 +51,7 @@ const EmployeeLeaves = () => {
   const [calendarDate, setCalendarDate] = useState(() => localCalendarDate(businessMonthKey() + '-01'));
 
   const { data: leavesData, isLoading: loading } = useQuery({
-    queryKey: ['employee', 'leaves'],
-    queryFn: async () => {
-      const res = await api.get('/employee/leaves');
-      return res.data;
-    },
+    ...employeeResourceOptions(api, 'leaves'),
     onError: () => toast.error('Failed to load leaves data.'),
   });
 
@@ -65,7 +62,7 @@ const EmployeeLeaves = () => {
     },
     onSuccess: () => {
       toast.success('Leave cancelled successfully');
-      queryClient.invalidateQueries({ queryKey: ['employee', 'leaves'] });
+      void invalidateEmployeeLeave(queryClient);
     },
     onError: (err) => {
       toast.error(err.response?.data?.error || 'Failed to cancel leave');
@@ -102,7 +99,7 @@ const EmployeeLeaves = () => {
       setStartDate('');
       setEndDate('');
       setReason('');
-      queryClient.invalidateQueries({ queryKey: ['employee', 'leaves'] });
+      void invalidateEmployeeLeave(queryClient);
     } catch (err) {
       const errMsg = err.response?.data?.error || 'Failed to submit leave request.';
       setError(errMsg);

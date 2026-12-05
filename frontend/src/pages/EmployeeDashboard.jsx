@@ -1,4 +1,4 @@
-import { formatBusinessTime, formatBusinessDate, formatCalendarMonthYear, parseAttendanceTimestamp } from '../utils/calendarDates.js';
+import { formatBusinessTime, formatBusinessDate, formatCalendarMonthYear, parseAttendanceTimestamp, businessMonthKey } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState, useEffect } from 'react';
 import PageLoader from '../components/PageLoader';
@@ -23,6 +23,7 @@ import {
   Building2
 } from 'lucide-react';
 import api from '../api/axios';
+import { employeeResourceOptions, invalidateEmployeeAttendance, updateCachedAttendance } from '../api/employeeResources.js';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -41,69 +42,40 @@ const EmployeeDashboard = () => {
   const { profile } = useAuth();
   const queryClient = useQueryClient();
   const [punchingAction, setPunchingAction] = useState(null);
-  const [currentTime, setCurrentTime] = useState(new Date());
-  const [lockoutSeconds, setLockoutSeconds] = useState(null);
+  const [currentTime, setCurrentTime] = useState(() => new Date());
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const { data: dashboardData, isLoading: loading } = useQuery({
-    queryKey: ['employee', 'dashboard'],
-    queryFn: async () => {
-      const [attRes, leavesRes, perfRes, profileRes, payslipsRes, mapsRateRes] = await Promise.all([
-        api.get('/employee/attendance').catch(() => ({ data: [] })),
-        api.get('/employee/leaves').catch(() => ({ data: null })),
-        api.get('/employee/performance').catch(() => ({ data: {} })),
-        api.get('/employee/profile').catch(() => ({ data: {} })),
-        api.get('/employee/payroll').catch(() => ({ data: { payslips: [] } })),
-        api.get('/employee/maps-rate-limit-status').catch(() => ({ data: { locked: false } }))
-      ]);
-      return {
-        attendance: attRes.data,
-        leaves: leavesRes.data,
-        performance: perfRes.data?.currentMonthSummary || null,
-        fullProfile: profileRes.data?.profile || null,
-        latestPayslip: payslipsRes.data?.payslips?.[0] || null,
-        mapsRateLimit: mapsRateRes.data
-      };
-    },
-    staleTime: 30 * 1000
+  const month = businessMonthKey(currentTime);
+  const attendanceQuery = useQuery(employeeResourceOptions(api, 'attendance', month));
+  const leaveQuery = useQuery(employeeResourceOptions(api, 'leaves'));
+  const performanceQuery = useQuery(employeeResourceOptions(api, 'performance'));
+  const profileQuery = useQuery(employeeResourceOptions(api, 'profile'));
+  const payrollQuery = useQuery(employeeResourceOptions(api, 'payroll'));
+  const rateQuery = useQuery({
+    ...employeeResourceOptions(api, 'mapsRateLimit'),
+    staleTime: 4000,
+    refetchInterval: query => query.state.data?.locked ? 5000 : 30000,
   });
-
-  const attendance = dashboardData?.attendance || [];
-  const leaves = dashboardData?.leaves || null;
-  const performance = dashboardData?.performance || null;
-  const fullProfile = dashboardData?.fullProfile || profile;
-  const latestPayslip = dashboardData?.latestPayslip || null;
+  // Do not replace the entire workspace for a cold secondary widget or a rate-limit refresh.
+  const loading = [attendanceQuery, leaveQuery, profileQuery].some(q => q.isLoading);
+  const attendance = attendanceQuery.data || [];
+  const leaves = leaveQuery.data || null;
+  const performance = performanceQuery.data?.currentMonthSummary || null;
+  const fullProfile = profileQuery.data?.profile || profile;
+  const latestPayslip = payrollQuery.data?.[0] || null;
   const todayRecord = findTodayAttendanceRecord(attendance);
   const checkedIn = todayRecord && todayRecord.checkIn && !todayRecord.checkOut;
   const checkOutTime = todayRecord && todayRecord.checkOut;
   const isOnLeaveToday = isEmployeeOnLeaveToday(leaves?.history || [], todayRecord);
 
-  const [previousRateLimit, setPreviousRateLimit] = useState(null);
-  if (dashboardData && previousRateLimit !== dashboardData) {
-    setPreviousRateLimit(dashboardData);
-    const status = dashboardData.mapsRateLimit;
-    if (status?.locked && status.secondsRemaining > 0) setLockoutSeconds(status.secondsRemaining);
-    else if (status && !status.locked) setLockoutSeconds(null);
-  }
-
-  useEffect(() => {
-    if (lockoutSeconds !== null && lockoutSeconds > 0) {
-      const timer = setInterval(() => {
-        setLockoutSeconds(prev => {
-          if (prev && prev > 1) return prev - 1;
-          queryClient.invalidateQueries({ queryKey: ['employee', 'dashboard'] });
-          return null;
-        });
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  }, [lockoutSeconds, queryClient]);
-
-  const isLocked = lockoutSeconds !== null && lockoutSeconds > 0;
+  const remaining = Math.max(0, Number(rateQuery.data?.secondsRemaining || 0) -
+    Math.max(0, Math.floor((currentTime.getTime() - rateQuery.dataUpdatedAt) / 1000)));
+  const lockoutSeconds = rateQuery.data?.locked && remaining > 0 ? remaining : null;
+  const isLocked = lockoutSeconds !== null;
 
   const isWebAttendanceEnabled = fullProfile?.webAttendanceEnabled == 1 || fullProfile?.webAttendanceEnabled === true || fullProfile?.webAttendanceEnabled === '1' || fullProfile?.webAttendanceEnabled === 'true';
 
@@ -176,24 +148,11 @@ const EmployeeDashboard = () => {
 
           const updatedAtt = punchRes.data?.attendance;
           if (updatedAtt) {
-            queryClient.setQueryData(['employee', 'dashboard'], (old) => {
-              if (!old) return old;
-              const oldAttendance = Array.isArray(old.attendance) ? [...old.attendance] : [];
-              const idx = oldAttendance.findIndex(r => r.id === updatedAtt.id || r.date === updatedAtt.date);
-              if (idx >= 0) {
-                oldAttendance[idx] = updatedAtt;
-              } else {
-                oldAttendance.unshift(updatedAtt);
-              }
-              return {
-                ...old,
-                attendance: oldAttendance
-              };
-            });
+            updateCachedAttendance(queryClient, updatedAtt);
           }
 
           toast.success(`Successfully ${action.replace('-', ' ')}ed!`);
-          queryClient.invalidateQueries({ queryKey: ['employee', 'dashboard'] });
+          void invalidateEmployeeAttendance(queryClient);
         } catch (error) {
           console.error(error);
           toast.error(error.response?.data?.error || `Failed to ${action}.`);
@@ -218,15 +177,15 @@ const EmployeeDashboard = () => {
 
   // Stats calculation
   const availablePaidLeaves = leaves?.balance ? Math.max(0, leaves.balance.paidTotal - leaves.balance.paidUsed) : '--';
-  const onTimeScore = performance?.onTimePct !== undefined ? `${performance.onTimePct}%` : '100%';
+  const onTimeScore = performance?.onTimePct !== undefined ? `${performance.onTimePct}%` : '—';
 
-  if (loading) return <PageLoader message="Loading workspace..." />;
+  if (loading) return <PageLoader message="Loading dashboard..." />;
 
   return (
     <>
       {/* Mobile Experience Render */}
       <div className="md:hidden">
-        <EmployeeMobileDashboard />
+        <EmployeeMobileDashboard attendance={attendance} leaves={leaves} fullProfile={fullProfile} lockoutSeconds={lockoutSeconds} />
       </div>
 
       {/* Web Desktop Experience */}
@@ -454,7 +413,7 @@ const EmployeeDashboard = () => {
                 <div className="grid grid-cols-2 gap-3 text-[13px]">
                   <div className="p-3.5 rounded-[16px] bg-[var(--surface-alt)] space-y-1">
                     <p className="text-[11px] font-medium text-[var(--muted)] uppercase tracking-wider">Attendance rate</p>
-                    <p className="text-[20px] font-medium text-[var(--text)]">{performance?.attendancePct !== undefined ? `${performance.attendancePct}%` : '100%'}</p>
+                    <p className="text-[20px] font-medium text-[var(--text)]">{performance?.attendancePct !== undefined ? `${performance.attendancePct}%` : '—'}</p>
                   </div>
 
                   <div className="p-3.5 rounded-[16px] bg-[var(--surface-alt)] space-y-1">

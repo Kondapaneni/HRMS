@@ -18,6 +18,7 @@ import {
 import toast from 'react-hot-toast';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import api from '../api/axios';
+import { candidateProfileOptions, candidateProfileKey, reconcileCandidateDraft } from '../api/candidateProfile.js';
 import { downloadResume } from '../utils/resumeFiles';
 import CandidateMobileProfile from './CandidateMobileProfile';
 
@@ -44,28 +45,12 @@ const CandidateProfile = () => {
 
   const queryClient = useQueryClient();
 
-  const { data: profileData, isLoading: isLoadingProfile } = useQuery({
-    queryKey: ['candidate', 'profile', profile?.id],
-    queryFn: async () => {
-      const res = await api.get('/candidate/profile');
-      return res.data.profile || null;
-    },
-    enabled: !!profile?.id,
-    staleTime: 5 * 60 * 1000
-  });
+  const { data: profileData, isLoading: isLoadingProfile } = useQuery(candidateProfileOptions(api, profile?.id));
 
   const [previousProfile, setPreviousProfile] = useState(null);
   if (profileData && previousProfile !== profileData) {
     setPreviousProfile(profileData);
-      setFormData(prev => ({
-        ...prev,
-        phone: profileData.phone || '',
-        address: profileData.address || '',
-        currentTitle: profileData.current_title || '',
-        experience: profileData.experience || '',
-        resumes: Array.isArray(profileData.resume_url) ? profileData.resume_url : [],
-        avatarUrl: profileData.avatar_url || prev.avatarUrl
-      }));
+    setFormData(prev => reconcileCandidateDraft(prev, previousProfile, profileData));
   }
 
   const saveMutation = useMutation({
@@ -79,8 +64,7 @@ const CandidateProfile = () => {
     },
     onSuccess: () => {
       toast.success('Candidate profile updated successfully!');
-      queryClient.invalidateQueries(['candidate', 'profile']);
-      queryClient.invalidateQueries(['candidate', 'dashboard']);
+      queryClient.invalidateQueries({ queryKey: candidateProfileKey(profile?.id), exact: true });
     },
     onError: (error) => {
       console.error('Error saving profile:', error);
@@ -97,11 +81,12 @@ const CandidateProfile = () => {
     saveMutation.mutate(formData);
   };
 
-  const updateResumes = (resumes) => {
+  const updateResumes = async (resumes) => {
+    const key = candidateProfileKey(profile?.id);
+    await queryClient.cancelQueries({ queryKey: key, exact: true });
     setFormData(prev => ({ ...prev, resumes }));
-    queryClient.invalidateQueries({ queryKey: ['candidate', 'profile'], refetchType: 'none' });
-    queryClient.invalidateQueries({ queryKey: ['candidate', 'jobs_page'] });
-    queryClient.invalidateQueries({ queryKey: ['candidate', 'dashboard'] });
+    queryClient.setQueryData(key, prev => prev ? { ...prev, resume_url: resumes } : prev);
+    await queryClient.invalidateQueries({ queryKey: key, exact: true });
   };
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -116,7 +101,7 @@ const CandidateProfile = () => {
       const form = new FormData();
       form.append('file',file);
       const {data} = await api.post('/candidate/resumes',form,{headers:{'Content-Type':'multipart/form-data'}});
-      updateResumes(data.resumes);
+      await updateResumes(data.resumes);
       toast.success('Resume uploaded.');
     } catch {
       toast.error('Unable to upload resume. Use a valid PDF, DOC or DOCX.');
@@ -127,7 +112,7 @@ const CandidateProfile = () => {
     if (!id) return;
     try {
       const {data} = await api.put('/candidate/resumes/'+encodeURIComponent(id)+'/primary');
-      updateResumes(data.resumes);
+      await updateResumes(data.resumes);
     } catch { toast.error('Unable to update primary resume.'); }
   };
   const handleDeleteResume = async (index) => {
@@ -135,7 +120,7 @@ const CandidateProfile = () => {
     if (!id) return;
     try {
       const {data} = await api.delete('/candidate/resumes/'+encodeURIComponent(id));
-      updateResumes(data.resumes);
+      await updateResumes(data.resumes);
     } catch { toast.error('Unable to remove resume.'); }
   };
 
@@ -147,8 +132,10 @@ const CandidateProfile = () => {
       const form=new FormData();form.append('avatar_file',file);
       const {data}=await api.post('/candidate/profile/avatar',form,{headers:{'Content-Type':'multipart/form-data'}});
       setFormData(prev=>({...prev,avatarUrl:data.avatar}));
-      queryClient.setQueryData(['candidate','profile',profile?.id],prev=>prev?{...prev,avatar_url:data.avatar}:prev);
-      queryClient.invalidateQueries({queryKey:['candidate','dashboard']});
+      const key = candidateProfileKey(profile?.id);
+      await queryClient.cancelQueries({ queryKey: key, exact: true });
+      queryClient.setQueryData(key, prev => prev ? { ...prev, avatar_url: data.avatar } : prev);
+      await queryClient.invalidateQueries({ queryKey: key, exact: true });
       await fetchProfile();
       toast.success('Profile picture updated successfully!');
     }catch(error){toast.error(error.response?.data?.error||'Unable to upload profile photo.');}

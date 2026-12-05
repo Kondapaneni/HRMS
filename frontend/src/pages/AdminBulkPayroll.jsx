@@ -4,6 +4,7 @@ import PageLoader from '../components/PageLoader';
 import SearchBar from '../components/ui/SearchBar';
 import { useNavigate } from 'react-router-dom';
 import axios from '../api/axios';
+import { invalidateAdminPayroll } from '../api/adminCache.js';
 import { Users, ArrowLeft, Loader2, AlertCircle, Sparkles, Building2, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Button, Avatar } from '../components/ui';
@@ -90,7 +91,7 @@ const AdminBulkPayroll = () => {
       setMessage({ type: 'success', text: res.data.message || 'Bulk payslips generated successfully!' });
       // Refresh the list
       setSelectedIds([]);
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'payroll', 'pending-employees'] });
+      await invalidateAdminPayroll(queryClient);
     } catch (error) {
       console.error("Error generating bulk payslips:", error);
       const errorMsg = error.response?.data?.error || 'Failed to generate bulk payslips';

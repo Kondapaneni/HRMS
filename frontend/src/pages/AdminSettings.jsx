@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { reconcileAdminDraft } from '../api/adminCache.js';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import StatCard from '../components/ui/StatCard';
 import StatusBadge from '../components/ui/StatusBadge';
@@ -51,18 +52,19 @@ const AdminSettings = () => {
   const [previousSettings, setPreviousSettings] = useState(null);
   if (fetchedSettings !== previousSettings && fetchedSettings?.session_timeout) {
     setPreviousSettings(fetchedSettings);
-      setSettings({
-        sessionTimeout: fetchedSettings.session_timeout === 'never' ? '1440' : (fetchedSettings.session_timeout || '30'),
-        loginRateLimitAttempts: fetchedSettings.login_rate_limit_attempts || 5,
-        loginRateLimitWindow: fetchedSettings.login_rate_limit_window || 15,
-        forgotPasswordRateLimitAttempts: fetchedSettings.forgot_password_rate_limit_attempts || 3,
-        forgotPasswordRateLimitWindow: fetchedSettings.forgot_password_rate_limit_window || 60,
-        mapsRateLimitAttempts: fetchedSettings.maps_rate_limit_attempts || 5,
-        mapsRateLimitWindow: fetchedSettings.maps_rate_limit_window || 10,
-        newsHeadlines: typeof fetchedSettings.news_headlines === 'string' ? JSON.parse(fetchedSettings.news_headlines) : (fetchedSettings.news_headlines || []),
-        maintenanceMode: fetchedSettings.maintenance_mode === true || fetchedSettings.maintenance_mode === 'true',
-        maintenanceMessage: fetchedSettings.maintenance_message || 'The application is currently undergoing maintenance. Please check back later.',
-      });
+    const normalize = source => ({
+        sessionTimeout: source.session_timeout === 'never' ? '1440' : (source.session_timeout || '30'),
+        loginRateLimitAttempts: source.login_rate_limit_attempts || 5,
+        loginRateLimitWindow: source.login_rate_limit_window || 15,
+        forgotPasswordRateLimitAttempts: source.forgot_password_rate_limit_attempts || 3,
+        forgotPasswordRateLimitWindow: source.forgot_password_rate_limit_window || 60,
+        mapsRateLimitAttempts: source.maps_rate_limit_attempts || 5,
+        mapsRateLimitWindow: source.maps_rate_limit_window || 10,
+        newsHeadlines: typeof source.news_headlines === 'string' ? JSON.parse(source.news_headlines) : (source.news_headlines || []),
+        maintenanceMode: source.maintenance_mode === true || source.maintenance_mode === 'true',
+        maintenanceMessage: source.maintenance_message || 'The application is currently undergoing maintenance. Please check back later.',
+    });
+    setSettings(prev => reconcileAdminDraft(prev, previousSettings ? normalize(previousSettings) : null, normalize(fetchedSettings)));
   }
 
   const handleChange = (e) => {

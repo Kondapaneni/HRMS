@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { businessDateKey } from '../utils/calendarDates.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -187,15 +188,9 @@ const EmployeeAssessments = () => {
 
   // Optimized React Query config (Requirement 7)
   const { data: assessments = [], isLoading, isError } = useQuery({
-    queryKey: ['employeeAssessments'],
-    queryFn: async () => {
-      const res = await api.get('/employee/assessments');
-      return res.data || [];
-    },
+    ...employeeResourceOptions(api, 'assessments'),
     staleTime: 30_000, // Short reuse window; attempts invalidate on start/submit
-    gcTime: 10 * 60 * 1000, // 10 minutes
     refetchOnWindowFocus: 'always',
-    retry: 1,
     placeholderData: keepPreviousData
   });
 

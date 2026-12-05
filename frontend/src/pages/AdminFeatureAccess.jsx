@@ -151,6 +151,9 @@ const AdminFeatureAccess = () => {
     },
     onSuccess: () => {
       toast.success('Feature manager roles updated successfully!');
+    },
+    onSettled: () => {
+      // A batch can partially succeed; always recover server-authoritative roles.
       queryClient.invalidateQueries({ queryKey: ['admin', 'feature-access'] });
     }
   });

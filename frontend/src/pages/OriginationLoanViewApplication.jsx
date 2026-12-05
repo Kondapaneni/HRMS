@@ -1,3 +1,4 @@
+import { invalidateLoanApplicationViews } from '../api/originationCache.js';
 import { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,7 +37,7 @@ export default function OriginationLoanViewApplication() {
   const { data: response, isLoading } = useQuery({
     queryKey: ['origination', 'applications', 'list'],
     queryFn: getLoanApplications,
-    enabled: !stateApplication,
+    enabled: !stateApplication && !!paramAppId,
   });
 
   let application = stateApplication;
@@ -47,8 +48,6 @@ export default function OriginationLoanViewApplication() {
       application = response.applications.find(
         (a) => String(a.id) === String(paramAppId) || String(a.application_id) === String(paramAppId)
       );
-    } else if (response.applications.length > 0) {
-      application = response.applications[0];
     }
     if (application) {
       formData = application.form_data;
@@ -178,7 +177,7 @@ export default function OriginationLoanViewApplication() {
 
       setLocalTimeline((prev) => [...prev, timelineEvent]);
       setLocalStatus('Under Review');
-      queryClient.invalidateQueries({ queryKey: ['origination', 'applications', 'list'] });
+      void invalidateLoanApplicationViews(queryClient);
       toast.success('Application transferred to Branch Operations successfully.');
     } catch (err) {
       console.error(err);
@@ -192,7 +191,7 @@ export default function OriginationLoanViewApplication() {
   const { data: branches = [] } = useQuery({
     queryKey: ['branches', 'list'],
     queryFn: getBranches,
-    staleTime: 1000 * 60 * 30,
+    staleTime: 60_000,
   });
 
   const branchMap = useMemo(() => {

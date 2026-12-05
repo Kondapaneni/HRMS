@@ -14,6 +14,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pdf } from '@react-pdf/renderer';
 import PayslipPDF from '../components/PayslipPDF';
 import api from '../api/axios';
+import { invalidateAdminEmployee } from '../api/adminCache.js';
 import toast from 'react-hot-toast';
 import Button from '../components/ui/Button';
 import StatusBadge from '../components/ui/StatusBadge';
@@ -128,8 +129,7 @@ const AdminEmployeeView = () => {
 
       toast.success(res.data?.message || 'Employee promoted successfully!');
       setIsPromoteModalOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['admin', 'employee', id] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'employees'] });
+      void invalidateAdminEmployee(queryClient, id);
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.error || 'Failed to promote employee');
@@ -173,8 +173,7 @@ const AdminEmployeeView = () => {
     try{
       const form=new FormData();form.append('avatar_file',file);
       await api.post(`/admin/employees/${id}/avatar`,form,{headers:{'Content-Type':'multipart/form-data'}});
-      queryClient.invalidateQueries({queryKey:['admin','employee',id]});
-      queryClient.invalidateQueries({queryKey:['admin','employees']});
+      void invalidateAdminEmployee(queryClient, id);
       toast.success('Profile picture updated successfully!');
     }catch(error){toast.error(error.response?.data?.error||'Unable to upload profile photo.');}
     finally{setIsUploading(false);}

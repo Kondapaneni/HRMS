@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { formatCalendarMonthYear } from '../utils/calendarDates.js';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,12 +14,8 @@ import PayslipPDF from '../components/PayslipPDF';
 const EmployeeMobilePayroll = ({ profile }) => {
   const controls = useDragControls();
   const { data: payslips = [], isLoading: loading } = useQuery({
-    queryKey: ['employee', 'payroll'],
-    queryFn: async () => {
-      const res = await api.get('/employee/payroll');
-      return res.data?.payslips || [];
-    },
-    staleTime: 5 * 60 * 1000,
+    ...employeeResourceOptions(api, 'payroll'),
+    staleTime: 60_000,
   });
   const [selectedPayslip, setSelectedPayslip] = useState(null);
 

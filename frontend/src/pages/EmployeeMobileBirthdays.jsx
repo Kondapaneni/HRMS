@@ -1,3 +1,4 @@
+import { employeeResourceOptions } from '../api/employeeResources.js';
 import { formatBusinessDate } from '../utils/calendarDates.js';
 import PrivateAvatarImage from '../components/PrivateAvatarImage';
 import { useState } from 'react';
@@ -14,12 +15,8 @@ const EmployeeMobileBirthdays = () => {
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'week' | 'today'
 
   const { data: birthdays = [], isLoading: loading } = useQuery({
-    queryKey: ['employee', 'birthdays'],
-    queryFn: async () => {
-      const res = await api.get('/employee/birthdays');
-      return res.data?.birthdays || [];
-    },
-    staleTime: 5 * 60 * 1000,
+    ...employeeResourceOptions(api, 'birthdays'),
+    staleTime: 60_000,
   });
 
   const todayBirthdays = birthdays.filter(b => b.daysUntil === 0);

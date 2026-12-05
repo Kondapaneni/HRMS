@@ -8,6 +8,7 @@ import { motion } from 'framer-motion';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
+import { invalidateResources, matchingPagePlaceholder } from '../api/adminCache.js';
 import toast from 'react-hot-toast';
 import { StatCard, StatusBadge, Button, Avatar } from '../components/ui';
 
@@ -70,7 +71,7 @@ const AdminAssets = () => {
       const res = await api.get(`/admin/assets?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearchQuery)}&status=${filter}&category=${categoryFilter}`);
       return res.data;
     },
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'assets', page, debouncedSearchQuery, filter, categoryFilter], 2),
     staleTime: 30 * 1000,
   });
 
@@ -87,7 +88,7 @@ const AdminAssets = () => {
 
   // Fetch Employees for assignment dropdown
   const { data: users = [] } = useQuery({
-    queryKey: ['admin', 'employees'],
+    queryKey: ['admin', 'employees', 'asset-options'],
     queryFn: async () => {
       const res = await api.get('/admin/employees?limit=200');
       return res.data.employees || [];
@@ -151,7 +152,7 @@ const AdminAssets = () => {
         toast.success('Asset updated successfully.');
       }
       closeModal();
-      queryClient.invalidateQueries({ queryKey: ['admin', 'assets'] });
+      void invalidateResources(queryClient, [['admin', 'assets'], ['employee', 'profile']]);
     } catch (error) {
       toast.error(error.response?.data?.error || 'Failed to save asset.');
     } finally {
@@ -164,7 +165,7 @@ const AdminAssets = () => {
     try {
       await api.delete(`/admin/assets/${id}`);
       toast.success('Asset deleted successfully.');
-      queryClient.invalidateQueries({ queryKey: ['admin', 'assets'] });
+      void invalidateResources(queryClient, [['admin', 'assets'], ['employee', 'profile']]);
     } catch {
       toast.error('Failed to delete asset.');
     }
@@ -176,7 +177,7 @@ const AdminAssets = () => {
       await api.put(`/admin/assets/${selectedAsset.id}`, { assigned_to: userId });
       toast.success(userId ? 'Asset assigned successfully.' : 'Asset unassigned.');
       closeModal();
-      queryClient.invalidateQueries({ queryKey: ['admin', 'assets'] });
+      void invalidateResources(queryClient, [['admin', 'assets'], ['employee', 'profile']]);
     } catch {
       toast.error('Failed to update assignment.');
     } finally {

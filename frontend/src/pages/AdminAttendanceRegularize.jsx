@@ -5,6 +5,7 @@ import { ArrowLeft, Search, Calendar, MapPin, AlertCircle, X, ChevronLeft, Chevr
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from '../api/axios';
+import { invalidateAdminAttendance } from '../api/adminCache.js';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { format, addMonths, subMonths } from 'date-fns';
@@ -363,7 +364,7 @@ const AdminAttendanceRegularize = () => {
 
       await axios.post('/admin/attendance/regularize', payload);
       setIsModalOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['admin', 'attendance-regularize'] });
+      void invalidateAdminAttendance(queryClient);
     } catch (err) {
       setModalError(err.response?.data?.error || 'Failed to regularize attendance');
     } finally {

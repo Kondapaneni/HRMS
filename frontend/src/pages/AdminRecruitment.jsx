@@ -9,6 +9,7 @@ import { downloadOfferLetter } from '../utils/offerLetterFiles';
 import { downloadResume } from '../utils/resumeFiles';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
+import { invalidateAdminEmployee, invalidateResources } from '../api/adminCache.js';
 import { downloadJobDescription } from '../utils/jobDescriptionFiles';
 
 import { Briefcase, Users, Plus, FileText, CheckCircle2, XCircle, Clock, Calendar, BadgeCheck, Building2, MapPin, IndianRupee, Sparkles, ExternalLink, UserCheck, Award, ArrowLeft, X, CalendarDays } from 'lucide-react';
@@ -158,8 +159,9 @@ const AdminRecruitment = () => {
     },
     onSuccess: (newStatus) => {
       toast.success(`Application updated to ${newStatus}`);
-      queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
-      queryClient.invalidateQueries({ queryKey: ['admin_pending_docs'] });
+      void invalidateResources(queryClient, [
+        ['admin', 'applications'], ['admin_pending_docs'], ['application'],
+      ]);
     },
     onError: (error) => {
       console.error(error);
@@ -210,6 +212,7 @@ const AdminRecruitment = () => {
       await api.post('/admin/convert-candidate', payload);
     },
     onSuccess: () => {
+      void invalidateAdminEmployee(queryClient);
       const userInfo = selectedApp.candidate;
       updateStatusMutation.mutate({ 
         app: selectedApp, 
@@ -304,8 +307,9 @@ const AdminRecruitment = () => {
       const form = new FormData();
       form.append('file', blob, 'offer-letter.pdf');
       await api.post('/admin/applications/' + encodeURIComponent(selectedApp.id) + '/offer-letter', form, { headers: { 'Content-Type': 'multipart/form-data' } });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'applications'] });
-      queryClient.invalidateQueries({ queryKey: ['admin_pending_docs'] });
+      void invalidateResources(queryClient, [
+        ['admin', 'applications'], ['admin_pending_docs'], ['application'],
+      ]);
       setIsOfferModalOpen(false);
       toast.success('Offer letter saved and notification queued.');
     } catch (error) {

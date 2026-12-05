@@ -1,3 +1,4 @@
+import { invalidateLeadViews, salesLeadCollectionKey } from '../api/originationCache.js';
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
@@ -36,7 +37,7 @@ const OriginationMobileSaleLeadDetails = () => {
   const queryClient = useQueryClient();
   const leadId = new URLSearchParams(location.search).get('id') || location.state?.lead?.id;
   const { data: leadResponse, isLoading: leadLoading } = useQuery({
-    queryKey: ['sales', 'leads', 'detail', leadId], queryFn: getSalesLeads, enabled: !!leadId
+    queryKey: salesLeadCollectionKey, queryFn: ({ signal }) => getSalesLeads({ signal }), enabled: !!leadId
   });
   const lead = (leadResponse?.leads || leadResponse?.data || []).find(l => String(l.id) === String(leadId));
 
@@ -63,12 +64,8 @@ const OriginationMobileSaleLeadDetails = () => {
       setCurrentStatus(variables.status);
       if (variables.product_type) {
         setCurrentProductType(variables.product_type);
-        if (lead) lead.product_type = variables.product_type;
       }
-      if (lead) lead.status = variables.status;
-      queryClient.invalidateQueries({ queryKey: ['sales', 'leads'] });
-      queryClient.invalidateQueries({ queryKey: ['sales', 'leads', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['salesDashboard'] });
+      void invalidateLeadViews(queryClient, 'sale');
       setShowConvertModal(false);
     },
     onError: (error) => {

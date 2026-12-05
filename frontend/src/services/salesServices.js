@@ -4,8 +4,8 @@ import api from '../api/axios';
  * Fetches real sales dashboard metrics, trends, and recent leads.
  * @returns {Promise<Object>}
  */
-export const getSalesDashboardData = async () => {
-  const response = await api.get('/sales/dashboard');
+export const getSalesDashboardData = async ({ signal } = {}) => {
+  const response = await api.get('/sales/dashboard', { signal });
   return response.data;
 };
 

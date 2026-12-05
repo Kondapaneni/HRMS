@@ -26,8 +26,8 @@ const AdminEmployees = () => {
 
   const { data, isLoading: initialLoading, isFetching, isPlaceholderData, isError, refetch } = useQuery({
     queryKey: ['admin', 'employees', debouncedSearch, page],
-    queryFn: async () => {
-      const res = await api.get('/admin/employees', { params: { search: debouncedSearch, limit, offset: (page - 1) * limit } });
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/admin/employees', { params: { search: debouncedSearch, limit, offset: (page - 1) * limit }, signal });
       return res.data;
     },
     placeholderData: (previousData, previousQuery) => previousQuery?.queryKey?.[2] === debouncedSearch ? previousData : undefined,

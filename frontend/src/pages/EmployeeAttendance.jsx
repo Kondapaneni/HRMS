@@ -12,6 +12,7 @@ import {
   Loader2
 } from 'lucide-react';
 import api from '../api/axios';
+import { employeeResourceOptions, invalidateEmployeeAttendance } from '../api/employeeResources.js';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
 import toast from 'react-hot-toast';
@@ -34,13 +35,9 @@ const EmployeeAttendance = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const { data: employeeProfileResponse } = useQuery({
-    queryKey: ['employee', 'profile'],
-    queryFn: async () => {
-      const res = await api.get('/employee/profile');
-      return res.data;
-    },
-    staleTime: 30 * 1000,
-    refetchOnWindowFocus: true,
+    ...employeeResourceOptions(api, 'profile'),
+    staleTime: 60_000,
+    refetchOnWindowFocus: 'always',
   });
   const attendanceProfile = employeeProfileResponse?.profile || profile;
   const isWebAttendanceEnabled =
@@ -65,13 +62,7 @@ const EmployeeAttendance = () => {
     isFetching,
     error: queryError
   } = useQuery({
-    queryKey: ['employee', 'attendance', selectedMonth],
-    queryFn: async () => {
-      const res = await api.get(`/employee/attendance?month=${selectedMonth}`);
-      return res.data;
-    },
-    placeholderData: (previousData) => previousData,
-    staleTime: 30 * 1000
+    ...employeeResourceOptions(api, 'attendance', selectedMonth),
   });
 
 
@@ -80,12 +71,8 @@ const EmployeeAttendance = () => {
 
 
   const { data: leavesData } = useQuery({
-    queryKey: ['employee', 'leaves'],
-    queryFn: async () => {
-      const res = await api.get('/employee/leaves');
-      return res.data;
-    },
-    staleTime: 5 * 60 * 1000
+    ...employeeResourceOptions(api, 'leaves'),
+    staleTime: 30_000
   });
 
   const leavesHistory = leavesData?.history || [];
@@ -98,9 +85,7 @@ const EmployeeAttendance = () => {
     },
     onSuccess: (data, variables) => {
       toast.success(`Successfully ${variables.action.replace('-', ' ')}ed!`);
-      queryClient.invalidateQueries({
-        queryKey: ['employee', 'attendance']
-      });
+      void invalidateEmployeeAttendance(queryClient);
       const currentMonthStr = businessMonthKey();
       if (selectedMonth !== currentMonthStr) {
         setSelectedMonth(currentMonthStr);

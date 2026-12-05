@@ -1,3 +1,4 @@
+import { invalidateLeadViews } from '../api/originationCache.js';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
@@ -51,9 +52,7 @@ const LeadDetailsSidebar = ({ isOpen, onClose, lead, type = 'loan' }) => {
     mutationFn: ({ id, status, loan_type }) => updateLeadStatus(id, status, loan_type),
     onSuccess: (data, variables) => {
       toast.success(variables.status === 'Converted' ? 'Lead converted to Member successfully!' : 'Lead status updated!');
-      queryClient.invalidateQueries({ queryKey: ['origination', 'leads'] });
-      queryClient.invalidateQueries({ queryKey: ['origination', 'leads', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['leadsDashboard'] });
+      void invalidateLeadViews(queryClient, 'loan');
       setViewMode('details');
       onClose();
     },
@@ -66,9 +65,7 @@ const LeadDetailsSidebar = ({ isOpen, onClose, lead, type = 'loan' }) => {
     mutationFn: ({ id, status, product_type }) => updateSalesLeadStatus(id, status, product_type),
     onSuccess: (data, variables) => {
       toast.success(variables.status === 'Converted' ? 'Lead converted successfully!' : 'Sales lead status updated!');
-      queryClient.invalidateQueries({ queryKey: ['sales', 'leads'] });
-      queryClient.invalidateQueries({ queryKey: ['sales', 'leads', 'list'] });
-      queryClient.invalidateQueries({ queryKey: ['salesDashboard'] });
+      void invalidateLeadViews(queryClient, 'sale');
       setViewMode('details');
       onClose();
     },

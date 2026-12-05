@@ -1,9 +1,9 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { SERVICE_MESSAGE, isAuthEndpoint, validateAuthResponse } from './authResponse';
+import { currentSessionEpoch, isCurrentSessionEpoch, publishSessionChange, reportSessionStatus } from './sessionCache.js';
 
 const DEACTIVATED_ACCOUNT_MESSAGE = 'Your account has been deactivated. Please contact your administrator.';
-let deactivationRedirectScheduled = false;
 
 export const isNativeApp = false;
 export const isIOS = (() => {
@@ -35,8 +35,9 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   config.headers['X-KaryaHR-Request'] = '1';
+  config.karyaSessionEpoch = currentSessionEpoch();
   return config;
-});
+}, undefined, { synchronous: true });
 
 // Helper to recursively convert Postgres timestamps to ISO UTC format
 const isPostgresTimestamp = (value) => {
@@ -71,11 +72,32 @@ const convertDates = (obj) => {
 
 api.interceptors.response.use(
   (response) => {
+    if (!isCurrentSessionEpoch(response.config.karyaSessionEpoch)) {
+      return Promise.reject(new axios.CanceledError('Session changed'));
+    }
     validateAuthResponse(response.config?.url, response.data);
     convertDates(response.data);
+    if (response.data?.sessionEstablished === true && isAuthEndpoint(response.config?.url)) {
+      publishSessionChange();
+    } else if (response.config?.url === '/logout') {
+      publishSessionChange();
+    }
     return response;
   },
   (error) => {
+    const config = error.config;
+    if (config && !isCurrentSessionEpoch(config.karyaSessionEpoch)) {
+      return Promise.reject(new axios.CanceledError('Session changed'));
+    }
+    const headers = error.response?.headers;
+    if (config?.url === '/logout' && error.response?.status === 401) publishSessionChange();
+    if (config && config.url !== '/me' && config.url !== '/logout') {
+      if (headers?.['x-karyahr-session-invalid'] === '1') {
+        reportSessionStatus(config.karyaSessionEpoch, 'invalid');
+      } else if (headers?.['x-karyahr-access-changed'] === '1') {
+        reportSessionStatus(config.karyaSessionEpoch, 'access');
+      }
+    }
     if (isAuthEndpoint(error.config?.url) && (!error.response || error.response.status >= 500 ||
         typeof error.response.data?.error !== 'string')) {
       return Promise.reject(new Error(SERVICE_MESSAGE));
@@ -86,16 +108,10 @@ api.interceptors.response.use(
       return Promise.reject(error);
     } else if (error.response && error.response.status === 403) {
       if (error.response.data?.error === DEACTIVATED_ACCOUNT_MESSAGE) {
-        if (window.location.pathname !== '/' && !deactivationRedirectScheduled) {
-          deactivationRedirectScheduled = true;
-          toast.error(DEACTIVATED_ACCOUNT_MESSAGE, {
-            id: 'account-deactivated',
-            duration: 5000,
-          });
-          setTimeout(() => {
-            window.location.href = '/';
-          }, 1500);
-        }
+        toast.error(DEACTIVATED_ACCOUNT_MESSAGE, {
+          id: 'account-deactivated',
+          duration: 5000,
+        });
       }
     } else if (error.response && error.response.status === 429) {
       // 429 errors are now handled directly by the components to show inline countdowns

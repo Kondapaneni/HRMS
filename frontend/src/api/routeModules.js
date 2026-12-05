@@ -57,6 +57,31 @@ const imports = {
   AdminLayout: () => import('../components/AdminLayout'),
   EmployeeLayout: () => import('../components/EmployeeLayout'),
   CandidateLayout: () => import('../components/CandidateLayout'),
+  OriginationLoansLayout: () => import('../components/OriginationLoansLayout'),
+  OriginationSalesLayout: () => import('../components/OriginationSalesLayout'),
+  OriginationSaleDashboard: () => import('../pages/OriginationSaleDashboard'),
+  OriginationSaleLeadsList: () => import('../pages/OriginationSaleLeadsList'),
+  OriginationMobileSaleAddLead: () => import('../pages/OriginationMobileSaleAddLead'),
+  OriginationMobileSaleLeadDetails: () => import('../pages/OriginationMobileSaleLeadDetails'),
+  OriginationLoanDashboard: () => import('../pages/OriginationLoanDashboard'),
+  OriginationLoanLeadsList: () => import('../pages/OriginationLoanLeadsList'),
+  OriginationMobileLoanAddLead: () => import('../pages/OriginationMobileLoanAddLead'),
+  OriginationMobileLoanLeadDetails: () => import('../pages/OriginationMobileLoanLeadDetails'),
+  OriginationMobileLoanMemberDetails: () => import('../pages/OriginationMobileLoanMemberDetails'),
+  OriginationLoanMembersList: () => import('../pages/OriginationLoanMembersList'),
+  OriginationSaleMembersList: () => import('../pages/OriginationSaleMembersList'),
+  OriginationMobileSaleMemberDetails: () => import('../pages/OriginationMobileSaleMemberDetails'),
+  OriginationSaleForms: () => import('../pages/OriginationSaleForms'),
+  OriginationLoanApplicationsList: () => import('../pages/OriginationLoanApplicationsList'),
+  OriginationLoanForms: () => import('../pages/OriginationLoanForms'),
+  OriginationLoanViewApplication: () => import('../pages/OriginationLoanViewApplication'),
+  OriginationActivities: () => import('../pages/OriginationActivities'),
+  BranchOperationsLayout: () => import('../components/BranchOperationsLayout'),
+  BranchOperationsDashboard: () => import('../pages/BranchOperationsDashboard'),
+  BranchOperationsLeads: () => import('../pages/BranchOperationsLeads'),
+  BranchOperationsLoansApplicationsList: () => import('../pages/BranchOperationsLoansApplicationsList'),
+  BranchOperationsLoansViewApplication: () => import('../pages/BranchOperationsLoansViewApplication'),
+  BranchOperationsLoansEditApplication: () => import('../pages/BranchOperationsLoansEditApplication'),
   ChangePassword: () => import('../pages/ChangePassword')
 }
 /**
@@ -147,6 +172,49 @@ const routes = {
 }
 const layouts = { admin: 'AdminLayout', employee: 'EmployeeLayout', candidate: 'CandidateLayout' }
 const publicPaths = new Set(['/', '/login', '/candidate/login'])
+const specializedRoutes = [
+  { prefix: '/employee/loans', permission: 'canLoanOrigination', layout: 'OriginationLoansLayout', pages: {
+    'origination': 'OriginationLoanDashboard',
+    'origination/leads': 'OriginationLoanLeadsList',
+    'origination/leads/add': 'OriginationMobileLoanAddLead',
+    'origination/leads/details': 'OriginationMobileLoanLeadDetails',
+    'origination/members': 'OriginationLoanMembersList',
+    'origination/members/details': 'OriginationMobileLoanMemberDetails',
+    'origination/applications': 'OriginationLoanApplicationsList',
+    'origination/activities': 'OriginationActivities',
+    'form': 'OriginationLoanForms',
+    'view-application': 'OriginationLoanViewApplication',
+  }},
+  { prefix: '/employee/sales', permission: 'canSalesOrigination', layout: 'OriginationSalesLayout', pages: {
+    'origination': 'OriginationSaleDashboard',
+    'origination/leads': 'OriginationSaleLeadsList',
+    'origination/leads/add': 'OriginationMobileSaleAddLead',
+    'origination/leads/details': 'OriginationMobileSaleLeadDetails',
+    'origination/members': 'OriginationSaleMembersList',
+    'origination/members/details': 'OriginationMobileSaleMemberDetails',
+    'origination/activities': 'OriginationActivities',
+    'form': 'OriginationSaleForms',
+  }},
+  { prefix: '/employee/branch-operations', permission: 'canBranchOperations', layout: 'BranchOperationsLayout', pages: {
+    '': 'BranchOperationsDashboard', 'dashboard': 'BranchOperationsDashboard',
+    'leads': 'BranchOperationsLeads', 'activities': 'OriginationActivities',
+    'loans-applications': 'BranchOperationsLoansApplicationsList',
+    'loans-view-applications': 'BranchOperationsLoansViewApplication',
+    'loans-edit-application': 'BranchOperationsLoansEditApplication',
+  }},
+]
+
+function delegatedAdminAllowed(profile, target) {
+  const fa = profile.featureAccess || {};
+  const matches = prefix => target === prefix || target.startsWith(prefix + '/');
+  return [
+    ['/admin/attendance', 'canAttendance'], ['/admin/holidays', 'canAttendance'],
+    ['/admin/employees', 'canEmployees'], ['/admin/directory', 'canEmployees'],
+    ['/admin/leaves', 'canLeave'], ['/admin/payroll', 'canPayroll'],
+    ['/admin/expenses', 'canExpenses'], ['/admin/assets', 'canAssets'],
+    ['/admin/recruitment', 'canRecruitment'], ['/admin/assessments', 'canAdminAssessments'],
+  ].some(([prefix, flag]) => matches(prefix) && fa[flag] === true);
+}
 
 export function getWarmRouteNames(profile, pathname) {
   if (!profile || typeof pathname !== 'string') return []
@@ -155,11 +223,23 @@ export function getWarmRouteNames(profile, pathname) {
   if (profile.forcePasswordChange && group !== 'candidate') return ['ChangePassword']
   const target = publicPaths.has(pathname) ? '/' + group + (group === 'candidate' ? '/dashboard' : '') : pathname
   if (target === '/change-password' && group !== 'candidate') return ['ChangePassword']
-  const config = Object.entries(routes[group]).map(([path,name]) => ({ path: '/' + group + (path ? '/' + path : ''), name }))
+  if (group === 'employee') {
+    for (const workspace of specializedRoutes) {
+      if (target !== workspace.prefix && !target.startsWith(workspace.prefix + '/')) continue;
+      if (profile.featureAccess?.[workspace.permission] !== true) return [];
+      const config = Object.entries(workspace.pages).map(([path, name]) => ({
+        path: workspace.prefix + (path ? '/' + path : ''), name,
+      }));
+      const match = matchRoutes(config, target)?.[0]?.route;
+      return match ? [workspace.layout, match.name] : [];
+    }
+  }
+  const routeGroup = group === 'employee' && delegatedAdminAllowed(profile, target) ? 'admin' : group;
+  const config = Object.entries(routes[routeGroup]).map(([path,name]) => ({ path: '/' + routeGroup + (path ? '/' + path : ''), name }))
   const match = matchRoutes(config,target)?.[0]?.route
   if (!match) return []
   if (match.name === 'EmployeeAssessmentEngine' || match.name === 'EmployeeAssessmentResult') return [match.name]
-  return [layouts[group], match.name]
+  return [layouts[routeGroup], match.name]
 }
 
 export function warmAuthenticatedRoute(profile, pathname) {

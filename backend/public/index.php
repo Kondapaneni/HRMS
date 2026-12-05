@@ -545,7 +545,8 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
     $stmt = $conn->prepare((
         "\n        SELECT u.id, u.email, u.\"firstName\", u.\"lastName\", u.role, u.department, "
         . 'u.position, u."isActive", u."forcePasswordChange", u."themePreference", e.avatar, '
-        . "e.\"employeeId\", e.\"geoFenceEnabled\", e.\"webAttendanceEnabled\",\n               "
+        . 'e."employeeId", e."geoFenceEnabled", e."webAttendanceEnabled", '
+        . "e.branch AS cache_branch,\n               "
         . 'fa."canAttendance", fa."canLeave", fa."canPayroll", fa."canExpenses", fa."canEmployees", '
         . 'fa."canRecruitment", fa."canAssets", fa."canLoanOrigination", fa."canSalesOrigination", '
         . "fa.\"canBranchOperations\", fa.\"canAdminAssessments\"\n        FROM users u \n        LEFT "
@@ -603,6 +604,15 @@ $app->get('/api/me', function (Request $request, Response $response, $args) {
             $user['canBranchOperations'],
             $user['canAdminAssessments']
         );
+
+        // Non-credential cache scope: changes when the session or access scope changes.
+        $user['sessionCacheScope'] = hash('sha256', json_encode([
+            $decodedToken->jti, $user['id'], $user['email'], $user['role'], $user['department'],
+            $user['position'], $user['employeeId'], $user['cache_branch'], $user['featureAccess'] ?? [],
+            $user['forcePasswordChange'], $user['geoFenceEnabled'], $user['webAttendanceEnabled'],
+        ], JSON_THROW_ON_ERROR));
+        $user['sessionRemainingSeconds'] = max(0, (int)$decodedToken->exp - time());
+        unset($user['cache_branch']);
 
         $response->getBody()->write(json_encode($user));
         return $response->withHeader('Content-Type', 'application/json')->withStatus(200);

@@ -36,7 +36,7 @@ export default function BranchOperationsLoansViewApplication() {
   const { data: response, isLoading } = useQuery({
     queryKey: ['branchOperations', 'applications', 'list'],
     queryFn: getBranchLoanApplications,
-    enabled: !stateApplication,
+    enabled: !stateApplication && !!paramAppId,
   });
 
   let application = stateApplication;
@@ -47,8 +47,6 @@ export default function BranchOperationsLoansViewApplication() {
       application = response.applications.find(
         (a) => String(a.id) === String(paramAppId) || String(a.application_id) === String(paramAppId)
       );
-    } else if (response.applications.length > 0) {
-      application = response.applications[0];
     }
     if (application) {
       formData = application.form_data;
@@ -143,7 +141,7 @@ export default function BranchOperationsLoansViewApplication() {
   const { data: branches = [] } = useQuery({
     queryKey: ['branches', 'list'],
     queryFn: getBranches,
-    staleTime: 1000 * 60 * 30,
+    staleTime: 60_000,
   });
 
   const branchMap = useMemo(() => {
