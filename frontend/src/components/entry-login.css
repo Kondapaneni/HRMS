@@ -1,0 +1,118 @@
+/* Figma entry screens 3:2 / 4:2. Scoped to the workspace login only. */
+.auth-screen.auth-screen--login {
+  --auth-ink:#243d34; --auth-muted:#466054; --auth-green:#406554;
+  --auth-line:#809588; --auth-control-height:54px; --auth-gap:18px;
+  --kh-hero:#e9f0e8; --kh-surface:#f7faf6; --kh-mint:#d8e6db;
+  background:var(--kh-surface); padding:0; color:var(--auth-ink);
+}
+.auth-screen.auth-screen--login .auth-card {
+  display:grid; grid-template-areas:'panel form'; grid-template-columns:minmax(0,46fr) minmax(0,54fr);
+  align-items:stretch; width:100%; max-width:none; min-height:100%; height:auto; flex:1 0 auto; margin:0;
+  gap:0; padding:0; border-radius:0; background:var(--kh-surface);
+}
+.kh-entry-hero {
+  grid-area:panel; position:relative; min-width:0; min-height:0; overflow:hidden;
+  background:var(--kh-hero); padding:clamp(26px,5.625vh,45px) clamp(24px,4vw,48px) clamp(24px,6vh,48px);
+  display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:clamp(18px,4vh,42px); 
+}
+.kh-login-brand { display:flex; align-items:center; gap:10px; font-size:25px; line-height:1.2; font-weight:700; letter-spacing:-.9px; color:var(--auth-ink); }
+.kh-login-mark { position:relative; width:28px; height:28px; border-radius:16.67%; display:block; flex:none; overflow:hidden; background:#265e52; }
+.kh-login-mark .k-stem { position:absolute; inset:22.22% 59.72% 22.22% 22.22%; background:white; }
+.kh-login-mark .k-upper-arm { position:absolute; inset:22.22% 18.06% 50% 43.06%; }
+.kh-login-mark .k-lower-arm { position:absolute; inset:52.78% 20.83% 22.22% 43.06%; }
+.kh-login-mark .k-arm-img { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; }
+.kh-people-message { display:grid; gap:clamp(8px,2vh,16px); align-content:start; }
+.kh-people-message h2 { margin:0; font-size:clamp(24px,min(4.84vw,7.25vh),58px); font-weight:600; line-height:1.052; letter-spacing:-.053em; }
+.kh-people-message p { margin:0; color:var(--auth-muted); font-size:clamp(12px,2.125vh,17px); line-height:1.5; }
+.kh-art-slot { min-width:0; min-height:0; container-type:size; display:grid; align-items:end; justify-items:start; }
+.kh-artwork { position:relative; width:min(100cqw,calc(100cqh * 456 / 382),456px); aspect-ratio:456/382; border-radius:24px; overflow:hidden; background:var(--kh-mint); }
+.kh-art-canvas { position:absolute; inset:0; }
+.kh-art-layer { position:absolute; }
+.kh-art-layer img { display:block; width:100%; height:auto; }
+.auth-screen.auth-screen--login .auth-form-region {
+  width:100%; min-width:0; max-width:none; align-self:stretch; justify-self:stretch;
+  display:grid; grid-template-rows:minmax(min-content,1fr) auto; align-items:center;
+  gap:16px; padding:clamp(24px,5vh,48px) clamp(24px,4vw,48px);
+  padding-bottom:max(clamp(20px,6.375vh,51px),env(safe-area-inset-bottom));
+}
+.auth-screen--login .auth-form-stack { width:min(100%,392px); margin-inline:auto; gap:clamp(14px,2.6vh,24px); }
+.auth-screen--login .auth-welcome { gap:9px; }
+.auth-screen--login .auth-welcome h1 { font-size:clamp(28px,5.75vh,46px); font-weight:600; line-height:1.196; letter-spacing:-.056em; }
+.auth-screen--login .auth-welcome p { font-size:16px; line-height:1.5; }
+.auth-screen--login .auth-field { gap:8px; }
+.auth-screen--login .auth-field label { font-size:13px; font-weight:600; line-height:20px; }
+.kh-password-label { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.kh-password-label a { font-size:13px; font-weight:600; color:var(--auth-green); text-decoration:none; }
+.kh-password-label a:hover { text-decoration:underline; }
+.auth-screen.auth-screen--login .auth-form-region input:not([maxlength='1']) { border-radius:10px; border-color:var(--auth-line); box-shadow:none; }
+.auth-screen.auth-screen--login .auth-form-region button[type='submit'] { background:var(--auth-green); border-radius:10px; font-weight:600; }
+.auth-screen.auth-screen--login .auth-form-region button[type='submit']:not(:disabled):hover { background:#315342; }
+.auth-screen--login .auth-password-toggle img { display:block; }
+.auth-screen--login .auth-support { text-align:left; }
+.auth-screen--login .auth-form-region > .auth-support { width:100%; border-top:1px solid var(--kh-mint); padding-top:14px; }
+.auth-screen--login .auth-support a { color:var(--auth-green); }
+@media (min-width:1201px) and (min-height:801px) {
+  .kh-artwork { width:min(100cqw,calc(100cqh * 456 / 382),640px); }
+}
+@media (max-width:760px) and (orientation:portrait), (max-width:1024px) and (orientation:portrait) {
+  .auth-screen.auth-screen--login .auth-card { grid-template-areas:'panel' 'form'; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(min-content,1fr); }
+  .kh-entry-hero { padding:24px clamp(16px,6vw,48px); grid-template-columns:minmax(0,1fr) minmax(0,.75fr); grid-template-rows:auto auto; align-items:center; gap:20px 12px; }
+  .kh-login-brand { grid-column:1 / -1; font-size:22px; }
+  .kh-people-message h2 { font-size:clamp(26px,5.5vw,46px); }
+  .kh-people-message p { font-size:14px; }
+  .kh-art-slot { container-type:normal; align-items:center; justify-items:end; }
+  .kh-artwork { width:min(100%,340px); border-radius:14px; }
+  .auth-screen.auth-screen--login .auth-form-region { padding:24px clamp(16px,6vw,48px); padding-bottom:max(16px,env(safe-area-inset-bottom)); gap:14px; }
+  .auth-screen--login .auth-form-stack { width:min(100%,440px); }
+  .auth-screen--login .auth-welcome h1 { font-size:34px; }
+}
+@media (max-width:599px) and (orientation:portrait) {
+  .auth-screen.auth-screen--login { --auth-control-height:48px; --auth-gap:12px; }
+  .kh-entry-hero { gap:16px 10px; padding-top:max(18px,env(safe-area-inset-top)); padding-bottom:18px; }
+  .kh-people-message h2 { font-size:clamp(23px,6.5vw,30px); }
+  .kh-people-message p { font-size:12px; }
+  .kh-artwork { width:min(100%,144px); }
+  .auth-screen--login .auth-welcome p { font-size:14px; }
+  .auth-screen--login .auth-field { gap:5px; }
+  .auth-screen--login .auth-form-stack { gap:14px; }
+}
+@media (max-width:599px) and (max-height:660px) and (orientation:portrait) {
+  .auth-screen.auth-screen--login { --auth-control-height:44px; --auth-gap:8px; }
+  .kh-entry-hero { gap:8px 10px; padding-block:12px; }
+  .kh-login-brand { font-size:19px; }
+  .kh-login-mark { width:24px; height:24px; }
+  .kh-people-message h2 { font-size:22px; }
+  .kh-people-message p { font-size:11px; }
+  .kh-artwork { width:min(100%,105px); }
+  .auth-screen.auth-screen--login .auth-form-region { padding-block:14px; gap:8px; }
+  .auth-screen--login .auth-welcome h1 { font-size:28px; }
+  .auth-screen--login .auth-welcome { gap:4px; }
+  .auth-screen--login .auth-form-stack { gap:8px; }
+  .auth-screen--login .auth-form-region > .auth-support { padding-top:8px; }
+}
+@media (orientation:landscape) and (max-height:550px) {
+  .auth-screen.auth-screen--login { --auth-control-height:44px; --auth-gap:6px; }
+  .kh-entry-hero { padding:14px 18px; gap:10px; }
+  .kh-login-brand { font-size:20px; }
+  .kh-people-message h2 { font-size:clamp(22px,4vw,34px); }
+  .kh-people-message p { font-size:12px; }
+  .kh-artwork { border-radius:14px; }
+  .auth-screen.auth-screen--login .auth-form-region { padding:12px 18px; gap:8px; }
+  .auth-screen--login .auth-form-stack { gap:8px; }
+  .auth-screen--login .auth-welcome h1 { font-size:28px; }
+  .auth-screen--login .auth-welcome { gap:4px; }
+  .auth-screen--login .auth-welcome p { font-size:13px; }
+  .auth-screen--login .auth-field { gap:4px; }
+  .auth-screen--login .auth-form-region > .auth-support { padding-top:6px; }
+}
+@media (orientation:landscape) and (max-width:559px) {
+  .auth-screen.auth-screen--login .auth-card { grid-template-areas:'panel' 'form'; grid-template-columns:1fr; }
+  .kh-entry-hero { grid-template-columns:1fr 100px; grid-template-rows:auto auto; }
+  .kh-login-brand { grid-column:1/-1; }
+  .kh-art-slot { container-type:normal; }
+  .kh-artwork { width:100%; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .auth-screen--login .auth-form-stack { animation:kh-entry-form 450ms cubic-bezier(.22,.72,.25,1) 350ms both; }
+  @keyframes kh-entry-form { from {opacity:0; transform:translateX(18px)} to {opacity:1; transform:none} }
+}

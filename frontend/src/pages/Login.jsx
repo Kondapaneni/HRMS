@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Eye, 
   EyeOff, 
   AlertCircle, 
   CheckCircle2, 
@@ -10,6 +9,8 @@ import {
 } from 'lucide-react';
 import { Navigate, Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
+import loginArrow from '../assets/entry/login/arrow.svg';
+import loginEye from '../assets/entry/login/eye.svg';
 import { useAuth } from '../contexts/AuthContext';
 
 const Login = () => {
@@ -309,24 +310,13 @@ const Login = () => {
   return (
     <AuthLayout login>
           <div className="auth-form-stack">
-            {/* KaryaHR Brand Badge */}
-            <div className="auth-brand-label">
-              <img
-                src="/logo.png"
-                alt=""
-              />
-              <span className="auth-brand-wordmark">
-                KaryaHR
-              </span>
-            </div>
-
             {/* Header Titles */}
             <div className="auth-welcome">
               <h1 className="auth-title">
                 Welcome back
               </h1>
               <p className="auth-description">
-                Sign in to your workspace.
+                Log in with your work email.
               </p>
             </div>
 
@@ -457,11 +447,11 @@ const Login = () => {
                   <form onSubmit={handlePasswordLogin} className="auth-login-fields">
                     {/* Username / Email Pill Input */}
                     <div className="auth-field">
-                      <label htmlFor="login-email">Email address</label>
+                      <label htmlFor="login-email">Work email</label>
                       <input
                         id="login-email"
                         type="email"
-                        placeholder="Enter email address"
+                        placeholder="you@company.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         required
@@ -472,12 +462,17 @@ const Login = () => {
 
                     {/* Password Pill Input with Eye toggle */}
                     <div className="auth-field">
-                      <label htmlFor="login-password">Password</label>
+                      <div className="kh-password-label"><label htmlFor="login-password">Password</label><Link
+                        to="/forgot-password"
+                        className="text-xs font-medium text-neutral-500 hover:text-black transition-colors"
+                      >
+                        Forgot password?
+                      </Link></div>
                       <div className="auth-input-wrap">
                       <input
                         id="login-password"
                         type={showPassword ? 'text' : 'password'}
-                        placeholder="Enter password"
+                        placeholder="Enter your password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
@@ -490,20 +485,10 @@ const Login = () => {
                         className="auth-password-toggle"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                        {showPassword ? <EyeOff size={18} /> : <img src={loginEye} alt="" width={20} height={20} />}
                       </button>
                     </div>
 
-                    </div>
-
-                    {/* Forgot Password link */}
-                    <div className="auth-forgot">
-                      <Link
-                        to="/forgot-password"
-                        className="text-xs font-medium text-neutral-500 hover:text-black transition-colors"
-                      >
-                        Forgot password?
-                      </Link>
                     </div>
 
                     {/* Full-width Black Pill Login Button */}
@@ -517,7 +502,7 @@ const Login = () => {
                       ) : lockoutSeconds > 0 ? (
                         `Locked (${Math.floor(lockoutSeconds / 60)}:${(lockoutSeconds % 60).toString().padStart(2, '0')})`
                       ) : (
-                        'Sign in'
+                        <><span>Sign in</span><img src={loginArrow} alt="" width={18} height={18} /></>
                       )}
                     </button>
                   </form>
@@ -528,11 +513,11 @@ const Login = () => {
                   <form onSubmit={otpSent ? handleVerifyOtp : handleSendOtp} className="auth-login-fields">
                     {/* Email Pill Input */}
                     <div className="auth-field">
-                      <label htmlFor="otp-email">Email address</label>
+                      <label htmlFor="otp-email">Work email</label>
                       <input
                         id="otp-email"
                         type="email"
-                        placeholder="Enter email address"
+                        placeholder="you@company.com"
                         value={email}
                         disabled={otpSent}
                         onChange={(e) => setEmail(e.target.value)}

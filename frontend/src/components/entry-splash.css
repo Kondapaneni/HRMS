@@ -1,0 +1,241 @@
+.splash-viewport {
+  --kh-color-brand-logo-tile: #265e52;
+  --kh-color-text-on-action: #fff;
+  --kh-bg-splash: #e9f0e8;
+  z-index: 9999;
+  box-sizing: border-box;
+  font-family: Inter, system-ui, sans-serif;
+  color: #243d34;
+  user-select: none;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--kh-bg-splash);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splash-viewport .splash-stage {
+  position: relative;
+  width: 1200px;
+  height: 800px;
+  flex-shrink: 0;
+  background-color: var(--kh-bg-splash);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 38px;
+  transform-origin: center center;
+}
+
+/* 6:75 Employee ID badge */
+.splash-viewport .employee-badge {
+  position: absolute;
+  left: 84px;
+  top: 329px;
+  width: 246px;
+  height: 142px;
+  background-color: var(--kh-color-brand-logo-tile, #265e52);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+/* 6:76 Badge details */
+.splash-viewport .badge-details {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 246px;
+  height: 142px;
+}
+
+/* 6:77 ID tile */
+.splash-viewport .badge-id-tile {
+  position: absolute;
+  left: 18px;
+  top: 37px;
+  width: 58px;
+  height: 68px;
+  background-color: #d8e7db;
+  border-radius: 12px;
+}
+
+/* 6:78 ID */
+.splash-viewport .badge-id-text {
+  position: absolute;
+  left: 35.5px;
+  top: 57.5px;
+  font-family: "Inter", sans-serif;
+  font-weight: 700;
+  font-style: normal;
+  font-size: 22px;
+  line-height: normal;
+  color: #265e52;
+  white-space: nowrap;
+  word-break: break-word;
+}
+
+/* 6:79 KARYAHR */
+.splash-viewport .badge-eyebrow {
+  position: absolute;
+  left: 94px;
+  top: 35px;
+  font-family: "Inter", sans-serif;
+  font-weight: 700;
+  font-style: normal;
+  font-size: 11px;
+  line-height: normal;
+  letter-spacing: 1.3px;
+  color: #d8e7db;
+  white-space: nowrap;
+  word-break: break-word;
+}
+
+/* 6:80 Employee ID */
+.splash-viewport .badge-title {
+  position: absolute;
+  left: 94px;
+  top: 58px;
+  font-family: "Inter", sans-serif;
+  font-weight: 700;
+  font-style: normal;
+  font-size: 20px;
+  line-height: normal;
+  color: #ffffff;
+  white-space: nowrap;
+  word-break: break-word;
+}
+
+/* 6:81 Detail divider */
+.splash-viewport .badge-divider {
+  position: absolute;
+  left: 94px;
+  top: 90px;
+  width: 132px;
+  height: 1px;
+  background-color: #80a999;
+}
+
+/* 6:82 STAFF BADGE */
+.splash-viewport .badge-subtitle {
+  position: absolute;
+  left: 94px;
+  top: 99px;
+  font-family: "Inter", sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-size: 9px;
+  line-height: normal;
+  letter-spacing: 1.15px;
+  color: #d8e7db;
+  white-space: nowrap;
+  word-break: break-word;
+}
+
+/* 4:3 KaryaHR brand lockup */
+.splash-viewport .brand-lockup {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* 4:91 KaryaHR logo mark */
+.splash-viewport .logo-mark {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 18.667px;
+  background-color: var(--kh-color-brand-logo-tile, #265e52);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* 4:92 K stem */
+.splash-viewport .k-stem {
+  position: absolute;
+  inset: 22.22% 59.72% 22.22% 22.22%;
+  background-color: var(--kh-color-text-on-action, #ffffff);
+}
+
+/* 4:93 K upper arm */
+.splash-viewport .k-upper-arm {
+  position: absolute;
+  top: 22.22%;
+  right: 18.06%;
+  bottom: 50%;
+  left: 43.06%;
+}
+
+/* 4:95 K lower arm */
+.splash-viewport .k-lower-arm {
+  position: absolute;
+  inset: 52.78% 20.83% 22.22% 43.06%;
+}
+
+.splash-viewport .k-arm-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+/* 4:17 KaryaHR wordmark and subtitle */
+.splash-viewport .wordmark-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* 4:18 KaryaHR */
+.splash-viewport .wordmark-text {
+  position: relative;
+  flex-shrink: 0;
+  font-family: "Inter", sans-serif;
+  font-weight: 700;
+  font-style: normal;
+  font-size: 64px;
+  line-height: 70px;
+  letter-spacing: -3px;
+  color: #243d34;
+  white-space: nowrap;
+  word-break: break-word;
+}
+
+/* 4:4 Loading indicator */
+.splash-viewport .loading-indicator {
+  position: absolute;
+  left: 544px;
+  top: 708px;
+  width: 112px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #d8e6db;
+  overflow: hidden;
+}
+
+/* 4:20 Progress fill */
+.splash-viewport .progress-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 57px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #406554;
+}
+
+.splash-viewport *, .splash-viewport *::before, .splash-viewport *::after { box-sizing: border-box; }
+.splash-viewport p { margin: 0; }
