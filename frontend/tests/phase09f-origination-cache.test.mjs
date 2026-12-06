@@ -4,14 +4,13 @@ import { createQueryClient } from '../src/api/queryClient.js';
 import { RETENTION } from '../src/api/cacheBudget.js';
 import { invalidateLeadViews, invalidateLoanApplicationViews, invalidateLoanDocumentViews, loanLeadCollectionKey, salesLeadCollectionKey } from '../src/api/originationCache.js';
 
-test('pipeline retention keeps sensitive applications and drafts short', () => {
+test('pipeline collection reads inherit global retention; new draft-source reads can opt out', () => {
   const client=createQueryClient();
   try {
-    assert.equal(client.getQueryDefaults(['branchOperationsLeads','all','all','All','',1]).gcTime,RETENTION.medium);
-    assert.equal(client.getQueryDefaults(['branchOperations','applications','list']).gcTime,RETENTION.short);
-    assert.equal(client.getQueryDefaults(['origination','applications','draft-source','Personal Loan','1']).gcTime,0);
-    assert.equal(client.getQueryDefaults(loanLeadCollectionKey).gcTime,RETENTION.short);
-    assert.equal(client.getQueryDefaults(salesLeadCollectionKey).gcTime,RETENTION.short);
+    for (const key of [['branchOperationsLeads','all','all','All','',1],['branchOperations','applications','list'],loanLeadCollectionKey,salesLeadCollectionKey]) {
+      assert.equal(client.defaultQueryOptions({queryKey:key}).gcTime,RETENTION.session);
+    }
+    assert.equal(client.defaultQueryOptions({queryKey:['origination','applications','draft-source'],gcTime:0}).gcTime,0);
   } finally {client.clear();}
 });
 

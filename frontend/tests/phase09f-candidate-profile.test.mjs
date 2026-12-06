@@ -4,7 +4,7 @@ import { QueryObserver } from '@tanstack/react-query';
 import { createQueryClient } from '../src/api/queryClient.js';
 import { candidateProfileKey, candidateProfileOptions, reconcileCandidateDraft } from '../src/api/candidateProfile.js';
 
-test('candidate profile: four consumers share request and fresh remount, stale refresh keeps data, invalidation refetches once', async () => {
+test('candidate profile: shared initial request, fresh remount revalidates, cached data remains visible', async () => {
   const client = createQueryClient();
   let calls = 0;
   const api = { get: async (url, { signal }) => {
@@ -20,16 +20,17 @@ test('candidate profile: four consumers share request and fresh remount, stale r
     assert.equal(calls, 1);
     stops[3]();
     stops[3] = observers[3].subscribe(() => {});
-    await Promise.resolve();
-    assert.equal(calls, 1);
-    await client.invalidateQueries({ queryKey: candidateProfileKey('candidate-a'), exact: true });
-    assert.equal(calls, 2);
-    stops[3]();
-    client.setQueryData(options.queryKey, { phone: '2' }, { updatedAt: Date.now() - 61_000 });
-    stops[3] = observers[3].subscribe(() => {});
-    assert.equal(observers[3].getCurrentResult().data.phone, '2');
+    assert.equal(observers[3].getCurrentResult().data.phone, '1');
     await observers[3].refetch({ cancelRefetch: false });
+    assert.equal(calls, 2);
+    await client.invalidateQueries({ queryKey: candidateProfileKey('candidate-a'), exact: true });
     assert.equal(calls, 3);
+    stops[3]();
+    client.setQueryData(options.queryKey, { phone: '3' }, { updatedAt: Date.now() - 301_000 });
+    stops[3] = observers[3].subscribe(() => {});
+    assert.equal(observers[3].getCurrentResult().data.phone, '3');
+    await observers[3].refetch({ cancelRefetch: false });
+    assert.equal(calls, 4);
     assert.equal(client.getQueryData(candidateProfileKey('candidate-b')), undefined);
     assert.equal(candidateProfileOptions(api, undefined).enabled, false);
     // Unsubscribe before clearing so a detached observer cannot schedule a long GC timer.

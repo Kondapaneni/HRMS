@@ -8,14 +8,13 @@ import {
   reconcileAdminDraft, matchingPagePlaceholder,
 } from '../src/api/adminCache.js';
 
-test('admin list retention stays separate from security and payroll retention', () => {
+test('admin query families inherit the audit-era global retention', () => {
   const client = createQueryClient();
   try {
-    assert.equal(client.getQueryDefaults(['admin','employees','',1]).gcTime,RETENTION.medium);
-    assert.equal(client.getQueryDefaults(['admin','employees','',1]).refetchOnMount,'always');
-    assert.equal(client.getQueryDefaults(['admin','employee','a']).gcTime,RETENTION.short);
-    assert.equal(client.getQueryDefaults(['admin','payroll','pending-employees']).staleTime,0);
-    assert.equal(client.getQueryDefaults(['admin','employee-settings','a']).staleTime,0);
+    for (const key of [['admin','employees','',1],['admin','employee','a'],['admin','payroll','pending-employees'],['admin','employee-settings','a']]) {
+      assert.equal(client.defaultQueryOptions({queryKey:key}).gcTime,RETENTION.session);
+      assert.equal(client.defaultQueryOptions({queryKey:key}).refetchOnMount,'always');
+    }
   } finally { client.clear(); }
 });
 

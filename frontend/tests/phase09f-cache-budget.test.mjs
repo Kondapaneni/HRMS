@@ -5,16 +5,16 @@ import { installInactiveCacheBudget, RETENTION } from '../src/api/cacheBudget.js
 import { createQueryClient } from '../src/api/queryClient.js';
 import { employeeResourceOptions, mergeProfileDraft } from '../src/api/employeeResources.js';
 
-test('long retention is opt-in and independent of freshness; critical queries remain short', () => {
+test('audit-era global query policy is restored', () => {
   const client = createQueryClient();
   try {
-    assert.equal(client.getQueryDefaults(['employee','profile']).gcTime, RETENTION.session);
-    assert.equal(client.getQueryDefaults(['employee','profile']).staleTime, 60000);
-    assert.equal(client.getQueryDefaults(['employee','payroll']).gcTime, RETENTION.medium);
-    assert.equal(client.getQueryDefaults(['mfa','status']).gcTime, RETENTION.short);
-    assert.equal(client.getDefaultOptions().queries.gcTime, RETENTION.short);
-    assert.equal(client.getDefaultOptions().queries.retry(0,{response:{status:401}}),false);
-    assert.equal(client.getDefaultOptions().queries.retry(0,{response:{status:403}}),false);
+    assert.deepEqual(client.getDefaultOptions().queries, {
+      staleTime: 5 * 60_000, gcTime: RETENTION.session,
+      refetchOnWindowFocus: true, refetchOnReconnect: true,
+      refetchOnMount: 'always', retry: 1,
+    });
+    assert.deepEqual(client.getQueryDefaults(['employee','profile']), {});
+    assert.deepEqual(client.getQueryDefaults(['admin','payroll']), {});
   } finally { client.clear(); }
 });
 
