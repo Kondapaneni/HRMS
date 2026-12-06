@@ -7,7 +7,6 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 DEVICES = [(320,568),(360,800),(390,844),(430,932),(844,390),(768,1024),(1024,768),(1024,1366),(1366,1024),(1280,720),(1366,768),(1920,1080),(2560,1440)]
-SLIDES = ['Workforce Hub','Smart Attendance','Payroll Engine']
 BASE = 'http://127.0.0.1:4173'
 OUT = Path('responsive-results')
 OUT.mkdir(exist_ok=True)
@@ -39,21 +38,25 @@ def open_login(page):
     page.goto(BASE+'/login',wait_until='domcontentloaded')
     page.locator('#login-email').wait_for(timeout=20000)
     page.evaluate('document.fonts.ready')
-    page.locator('.auth-brand-label img').evaluate('(img)=>img.decode()')
+    page.locator('.kh-entry-hero img').evaluate_all('(imgs)=>Promise.all(imgs.map(img=>img.decode()))')
 
 def geometry(page):
     return page.evaluate("""() => {
       const e=document.querySelector('.auth-screen');
       const b=s=>document.querySelector(s).getBoundingClientRect();
-      const f=b('.auth-form-region'),p=b('.auth-brand-panel'),a=b('.auth-character'),c=b('.auth-floating-card'),d=b('.auth-carousel-pagination');
+      const f=b('.auth-form-region'),p=b('.kh-entry-hero'),a=b('.kh-artwork'),stack=b('.auth-form-stack');
+      const inside=(child,parent)=>child.left>=parent.left-1&&child.top>=parent.top-1&&child.right<=parent.right+1&&child.bottom<=parent.bottom+1;
+      const inputs=['#login-email','#login-password','button[type="submit"]'].map(b);
       return {width:innerWidth,height:innerHeight,x:e.scrollWidth-e.clientWidth,y:e.scrollHeight-e.clientHeight,
-        formVisible:f.left>=-1&&f.top>=-1&&f.right<=innerWidth+1&&f.bottom<=innerHeight+1,
+        formVisible:inside(stack,{left:0,top:0,right:innerWidth,bottom:innerHeight}),
         separated:f.right<=p.left+1||p.right<=f.left+1||f.bottom<=p.top+1||p.bottom<=f.top+1,
-        overlap:c.right>a.left&&c.left<a.right&&c.bottom>a.top&&c.top<a.bottom,
-        cardInside:c.left>=p.left-1&&c.right<=p.right+1&&c.top>=p.top-1&&c.bottom<=p.bottom+1,
-        smaller:c.width<a.width, centered:Math.abs((d.left+d.right-p.left-p.right)/2)<2,
+        artInside:inside(a,p)&&a.width>0&&a.height>0,
+        artRatio:Math.abs(a.width/a.height-456/382)<.03,
+        controls:inputs.every(r=>r.height>=43&&inside(r,f)),
+        assets:Array.from(document.querySelectorAll('.kh-entry-hero img')).every(img=>img.complete&&img.naturalWidth>0&&img.getBoundingClientRect().width>0),
         panel:[p.width,p.height], form:[f.width,f.height]};
     }""")
+
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True)
@@ -63,15 +66,13 @@ with sync_playwright() as pw:
         page.on('pageerror',lambda error:errors.append(str(error)))
         try:
             open_login(page)
-            sizes=[]
-            for n,name in enumerate(SLIDES,1):
-                page.get_by_role('button',name='Go to '+name,exact=True).click()
-                expect(page.locator('.auth-floating-heading h3')).to_have_text(name)
-                m=geometry(page)
-                assert m['width']==w and m['height']==h and m['x']<=1 and m['y']<=1 and all(m[k] for k in ('formVisible','separated','overlap','cardInside','smaller','centered')),m
-                sizes.append(m['panel'])
-                page.screenshot(path=str(OUT/f'{w}x{h}-slide-{n}.png'))
-            assert all(all(abs(a-b)<1 for a,b in zip(sizes[0],size)) for size in sizes[1:]),sizes
+            expect(page.locator('.kh-login-brand')).to_contain_text('KaryaHR')
+            expect(page.locator('.kh-people-message h2')).to_contain_text('Work is about')
+            expect(page.get_by_role('link',name='Forgot password?')).to_have_attribute('href','/forgot-password')
+            expect(page.locator('.kh-art-layer img')).to_have_count(10)
+            m=geometry(page)
+            assert m['width']==w and m['height']==h and m['x']<=1 and m['y']<=1 and all(m[k] for k in ('formVisible','separated','artInside','artRatio','controls','assets')),m
+            page.screenshot(path=str(OUT/f'{w}x{h}-login.png'))
             password=page.locator('#login-password')
             expect(password).to_have_attribute('type','password')
             page.get_by_role('button',name='Show password').click()
@@ -109,18 +110,63 @@ with sync_playwright() as pw:
             assert box and box['y']>=-1 and box['y']+box['height']<=page.viewport_size['height']+1,box
             page.set_viewport_size({'width':w,'height':h})
             assert not errors,errors
-            results.append({'viewport':f'{w}x{h}','result':'passed','scope':'three slides, geometry, password toggle, validation, fixture OTP/MFA/backup/error, short viewport, page errors'})
+            results.append({'viewport':f'{w}x{h}','result':'passed','scope':'reference artwork, geometry, password toggle, validation, fixture OTP/MFA/backup/error, short viewport, page errors'})
         except Exception as e:
             page.screenshot(path=str(OUT/f'{w}x{h}-failure.png'))
             results.append({'viewport':f'{w}x{h}','result':'failed','error':str(e),'pageErrors':errors})
         finally:
             page.close()
 
-    # Autoplay in normal motion, pause while hovered/focused, reduced-motion manual navigation.
-    page=new_page(browser,1280,720,'no-preference')
+    # Check real startup and source animation without imposing a new auth delay.
+    for w,h,motion in [(1200,800,'no-preference'),(390,844,'reduce'),(834,1194,'reduce')]:
+        page=new_page(browser,w,h,motion)
+        try:
+            page.goto(BASE+'/login',wait_until='domcontentloaded')
+            splash=page.locator('.splash-viewport')
+            expect(splash).to_be_visible(timeout=15000)
+            expect(splash.locator('.logo-mark')).to_have_count(1)
+            if motion=='reduce':
+                expect(splash.locator('.employee-badge')).to_have_count(0)
+                expect(splash.locator('.wordmark-text')).to_be_visible()
+                page.screenshot(path=str(OUT/f'{w}x{h}-splash.png'))
+            else:
+                expect(splash.locator('.employee-badge')).to_have_count(1)
+                page.screenshot(path=str(OUT/f'{w}x{h}-splash.png'))
+            expect(page.locator('#login-email')).to_be_visible(timeout=20000)
+            page.locator('.kh-entry-hero img').evaluate_all('(imgs)=>Promise.all(imgs.map(img=>img.decode()))')
+            if motion=='no-preference':
+                expect(page.locator('.kh-people-message h2')).to_have_css('opacity','1',timeout=5000)
+                expect(page.locator('.auth-form-stack')).to_have_css('opacity','1',timeout=5000)
+            else:
+                assert page.locator('.auth-form-stack').evaluate("(el)=>getComputedStyle(el).animationName")=='none'
+            results.append({'viewport':f'{w}x{h} {motion} splash','result':'passed'})
+        except Exception as e:
+            results.append({'viewport':f'{w}x{h} {motion} splash','result':'failed','error':str(e)})
+        finally:
+            page.close()
+
+    page=new_page(browser,390,844)
     try:
         open_login(page)
-        expect(page.locator('.auth-floating-heading h3')).to_have_text('Smart Attendance',timeout=7500)
+        page.locator('#login-email').fill('rotation@example.invalid')
+        page.set_viewport_size({'width':844,'height':390})
+        expect(page.locator('.auth-screen')).to_be_visible()
+        expect(page.locator('#login-email')).to_have_value('rotation@example.invalid')
+        assert page.locator('.orientation-warning').count()==0
+        assert page.locator('.rotate-device-page').count()==0
+        m=geometry(page)
+        assert m['x']<=1 and m['y']<=1 and m['formVisible'] and m['separated'],m
+        results.append({'viewport':'reduced motion / rotation','result':'passed'})
+    except Exception as e:
+        results.append({'viewport':'reduced motion / rotation','result':'failed','error':str(e)})
+    finally:
+        page.close()
+
+    # The former carousel is intentionally retained on secondary auth pages.
+    page=new_page(browser,1280,720,'no-preference')
+    try:
+        page.goto(BASE+'/forgot-password',wait_until='domcontentloaded')
+        expect(page.locator('.auth-floating-heading h3')).to_have_text('Smart Attendance',timeout=10000)
         page.locator('.auth-brand-panel').hover()
         current=page.locator('.auth-floating-heading h3').inner_text()
         page.wait_for_timeout(5300)
@@ -130,27 +176,9 @@ with sync_playwright() as pw:
         page.mouse.move(0,0)
         page.wait_for_timeout(5300)
         expect(page.locator('.auth-floating-heading h3')).to_have_text('Payroll Engine')
-        results.append({'viewport':'autoplay/hover/focus','result':'passed'})
+        results.append({'viewport':'secondary carousel autoplay/hover/focus','result':'passed'})
     except Exception as e:
-        results.append({'viewport':'autoplay/hover/focus','result':'failed','error':str(e)})
-    finally:
-        page.close()
-    page=new_page(browser,390,844)
-    try:
-        open_login(page)
-        page.wait_for_timeout(5300)
-        expect(page.locator('.auth-floating-heading h3')).to_have_text('Workforce Hub')
-        page.get_by_role('button',name='Go to Smart Attendance').click()
-        expect(page.locator('.auth-floating-heading h3')).to_have_text('Smart Attendance')
-        # Rotation without leaving route.
-        page.set_viewport_size({'width':844,'height':390})
-        expect(page.locator('.auth-screen')).to_be_visible()
-        assert page.locator('.orientation-warning').count()==0
-        assert page.locator('.rotate-device-page').count()==0
-        assert geometry(page)['y']<=1,geometry(page)
-        results.append({'viewport':'reduced motion / rotation','result':'passed'})
-    except Exception as e:
-        results.append({'viewport':'reduced motion / rotation','result':'failed','error':str(e)})
+        results.append({'viewport':'secondary carousel autoplay/hover/focus','result':'failed','error':str(e)})
     finally:
         page.close()
 

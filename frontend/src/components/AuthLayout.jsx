@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import AuthSideCarousel from './AuthSideCarousel';
+import EntryPeoplePanel from './EntryPeoplePanel';
+import './entry-login.css';
 import './auth-responsive.css';
 
 /** Shared, scroll-safe authentication shell. No authentication or route logic. */
@@ -30,7 +32,7 @@ export default function AuthLayout({ children, login = false, centered = false, 
         <div className={`auth-form-region${centered ? ' auth-form-region--centered' : ''}`}>
           {children}
         </div>
-        <AuthSideCarousel system={system} />
+        {login ? <EntryPeoplePanel /> : <AuthSideCarousel system={system} />}
       </div>
     </main>
   );
