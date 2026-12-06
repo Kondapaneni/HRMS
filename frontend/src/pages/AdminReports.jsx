@@ -22,7 +22,7 @@ function ReportContent({ query, label, children }) {
       <div className="min-h-[180px] flex flex-col items-center justify-center gap-3 text-sm text-[var(--muted)]">
         {query.isError ? (
           <div role="alert" className="flex flex-col items-center gap-3">
-            Unable to load {label}.
+            <span>{`Unable to load ${label}.`}</span>
             <Button variant="secondary" onClick={() => query.refetch()}>Retry {label}</Button>
           </div>
         ) : (
