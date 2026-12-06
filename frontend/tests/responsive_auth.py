@@ -72,6 +72,13 @@ with sync_playwright() as pw:
             expect(page.locator('.kh-art-layer img')).to_have_count(10)
             m=geometry(page)
             assert m['width']==w and m['height']==h and m['x']<=1 and m['y']<=1 and all(m[k] for k in ('formVisible','separated','artInside','artRatio','controls','assets')),m
+            # Larger desktop controls, but no overflow at any normal test size.
+            if w>=761 and h>=680:
+                assert page.locator('#login-email').bounding_box()['height']>=57
+                expected_width=464 if 761<=w<=1024 and h>w and h>=900 else 432
+                assert abs(page.locator('.auth-form-stack').bounding_box()['width']-expected_width)<=1
+            elif w<=760 and h>w and h>=740:
+                assert page.locator('#login-email').bounding_box()['height']>=49
             page.screenshot(path=str(OUT/f'{w}x{h}-login.png'))
             password=page.locator('#login-password')
             expect(password).to_have_attribute('type','password')
