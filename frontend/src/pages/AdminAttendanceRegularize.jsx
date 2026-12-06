@@ -1,6 +1,7 @@
 import { businessMonthKey, businessDateKey, calendarDateKey, businessClockKey, parseAttendanceTimestamp, formatBusinessTime, formatCalendarDate } from '../utils/calendarDates.js';
 import { useState } from 'react';
 import PageLoader from '../components/PageLoader';
+import PrivateImage from '../components/PrivateImage';
 import { ArrowLeft, Search, Calendar, MapPin, AlertCircle, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -407,7 +408,7 @@ const AdminAttendanceRegularize = () => {
 
             {rec.status === 'holiday' && (
               <div className="mt-1 text-center text-xs font-semibold text-[var(--brand-deep)]">
-                {rec.holidayImage && <img src={rec.holidayImage} alt={rec.holidayName} className="w-8 h-8 object-contain mx-auto mb-0.5 rounded-[8px] bg-[var(--surface)]" />}
+                {rec.holidayImage && rec.holidayId && <PrivateImage revision={rec.holidayImage} src={'/holiday-files/'+encodeURIComponent(rec.holidayId)} alt={rec.holidayName} className="w-8 h-8 object-contain mx-auto mb-0.5 rounded-[8px] bg-[var(--surface)]" />}
                 {rec.holidayName}
               </div>
             )}

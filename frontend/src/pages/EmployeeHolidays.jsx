@@ -249,7 +249,7 @@ const EmployeeHolidays = () => {
                         </p>
                         {holiday.holidayImage && (
                           <div className="mt-1.5 w-full h-8 rounded-[10px] overflow-hidden border border-[#E6F6EC]">
-                            <PrivateImage src={'/holiday-files/'+encodeURIComponent(holiday.id)} alt={holiday.holidayName} className="w-full h-full object-cover" />
+                            <PrivateImage revision={holiday.holidayImage} src={'/holiday-files/'+encodeURIComponent(holiday.id)} alt={holiday.holidayName} className="w-full h-full object-cover" />
                           </div>
                         )}
                       </div>
@@ -282,7 +282,7 @@ const EmployeeHolidays = () => {
                     className="flex items-center gap-4 rounded-[18px] border border-[var(--line)] bg-[var(--surface-alt)] p-4 hover:border-[var(--brand)] transition-all"
                   >
                     {h.holidayImage ? (
-                      <PrivateImage src={'/holiday-files/'+encodeURIComponent(h.id)} alt={h.holidayName} className="h-14 w-14 rounded-[14px] border border-[var(--line)] object-cover shrink-0" />
+                      <PrivateImage revision={h.holidayImage} src={'/holiday-files/'+encodeURIComponent(h.id)} alt={h.holidayName} className="h-14 w-14 rounded-[14px] border border-[var(--line)] object-cover shrink-0" />
                     ) : (
                       <div className="h-14 w-14 rounded-[14px] border border-[var(--brand)]/20 bg-[var(--brand-tint)] text-[var(--brand-deep)] flex items-center justify-center shrink-0">
                         <Palmtree className="w-6 h-6" />

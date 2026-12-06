@@ -1,4 +1,5 @@
 import api from '../api/axios';
+import { invalidatePrivateImages } from '../api/privateImageCache.js';
 import { getBranchOperationsReceivedAt } from '../utils/branchOperationsApplicationReadState';
 
 /**
@@ -83,6 +84,7 @@ export const getLoanApplications = async ({ signal } = {}) => {
  */
 export const deleteLoanApplication = async (appId) => {
   const response = await api.delete(`/loans/applications/${encodeURIComponent(appId)}`);
+  invalidatePrivateImages('/media/loan-applications/'+encodeURIComponent(appId)+'/');
   return response.data;
 };
 
@@ -96,6 +98,7 @@ export const saveLoanDocuments = async (appId, slotKey, file) => {
   form.append('slot_key', slotKey);
   form.append('file', file);
   const response = await api.post(`/loans/applications/${encodeURIComponent(appId)}/documents`, form, {headers:{'Content-Type':'multipart/form-data'}});
+  invalidatePrivateImages('/media/loan-applications/'+encodeURIComponent(appId)+'/documents/');
   return response.data;
 };
 
@@ -106,6 +109,7 @@ export const saveLoanDocuments = async (appId, slotKey, file) => {
  */
 export const deleteLoanDocument = async (appId, docKey) => {
   const response = await api.delete(`/loans/applications/${encodeURIComponent(appId)}/documents/${encodeURIComponent(docKey)}`);
+  invalidatePrivateImages('/media/loan-applications/'+encodeURIComponent(appId)+'/documents/');
   return response.data;
 };
 
@@ -123,6 +127,7 @@ export const transferLoanApplication = async (appId, signatureDataUrl) => {
   const form=new FormData();
   form.append('signature_file',blob,'signature.png');
   const response=await api.post(`/loans/applications/${encodeURIComponent(appId)}/transfer`,form,{headers:{'Content-Type':'multipart/form-data'}});
+  invalidatePrivateImages('/media/loan-applications/'+encodeURIComponent(appId)+'/');
   return response.data;
 };
 

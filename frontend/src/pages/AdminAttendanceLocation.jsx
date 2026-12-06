@@ -4,6 +4,7 @@ import PageLoader from '../components/PageLoader';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import axios from '../api/axios';
+import { fetchPrivateMediaBlob } from '../api/privateImageCache.js';
 import { toast } from 'react-hot-toast';
 import { MapPin, ArrowRightToLine, ArrowLeftFromLine, MapPinOff, ArrowLeft } from 'lucide-react';
 import { Button } from '../components/ui';
@@ -69,7 +70,7 @@ const AdminAttendanceLocation = () => {
       try{
         const id=key==='punch'?punch?.id:record.id;
         const kind=key==='checkIn'?'check-in':key==='checkOut'?'check-out':'punch';
-        const {data:blob}=await axios.get('/attendance-files/'+encodeURIComponent(id)+'/'+kind,{responseType:'blob'});
+        const blob=await fetchPrivateMediaBlob(axios,'/attendance-files/'+encodeURIComponent(id)+'/'+kind);
         if(request!==photoRequest.current)return;
         if(!(blob instanceof Blob)||!['image/jpeg','image/png','image/webp'].includes(blob.type)||blob.size>5*1024*1024)throw Error('Invalid image');
         const url=URL.createObjectURL(blob);photoObjectUrl.current=url;
