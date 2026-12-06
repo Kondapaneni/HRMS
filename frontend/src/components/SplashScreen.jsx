@@ -4,6 +4,7 @@ import kUpperArmSvg from "../assets/entry/k-upper-arm.svg";
 import kLowerArmSvg from "../assets/entry/k-lower-arm.svg";
 import "./entry-splash.css";
 
+// The reference motion is compressed to 1.05 seconds to fit the existing 1.2-second bootstrap minimum.
 const DESIGN_WIDTH = 1200;
 const DESIGN_HEIGHT = 800;
 

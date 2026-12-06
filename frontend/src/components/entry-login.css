@@ -13,7 +13,7 @@
 .kh-entry-hero {
   grid-area:panel; position:relative; min-width:0; min-height:0; overflow:hidden;
   background:var(--kh-hero); padding:clamp(26px,5.625vh,45px) clamp(24px,4vw,48px) clamp(24px,6vh,48px);
-  display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:clamp(18px,4vh,42px); 
+  display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:clamp(18px,5vh,40px); 
 }
 .kh-login-brand { display:flex; align-items:center; gap:10px; font-size:25px; line-height:1.2; font-weight:700; letter-spacing:-.9px; color:var(--auth-ink); }
 .kh-login-mark { position:relative; width:28px; height:28px; border-radius:16.67%; display:block; flex:none; overflow:hidden; background:#265e52; }
