@@ -291,6 +291,7 @@ const EmployeeMobileHolidays = () => {
                   <div className="flex items-center gap-2 shrink-0">
                     {holiday.holidayImage ? (
                       <PrivateImage 
+                        revision={holiday.holidayImage}
                         src={'/holiday-files/'+encodeURIComponent(holiday.id)} 
                         alt={holiday.holidayName} 
                         className="w-10 h-10 rounded-[10px] object-cover border border-[var(--line)] shadow-2xs" 

@@ -1,3 +1,5 @@
+import { invalidatePrivateImages } from './privateImageCache.js';
+
 // Mutation-to-resource dependencies, not blanket cache resets.
 const directoryKeys = [
   ['admin', 'employees'], ['admin', 'employees-dropdown'],
@@ -20,6 +22,7 @@ export function invalidateAdminEmployee(client, id) {
 }
 
 export function invalidateAdminAttendance(client) {
+  invalidatePrivateImages('/attendance-files/');
   return invalidateResources(client, [
     ['admin', 'attendance'], ['admin', 'attendance-regularize'],
     ['admin', 'performance'], ['admin', 'dashboard'], ['admin_report_attendance'],
@@ -29,6 +32,7 @@ export function invalidateAdminAttendance(client) {
 }
 
 export function invalidateAdminHolidays(client) {
+  invalidatePrivateImages('/holiday-files/');
   return invalidateResources(client, [
     ['admin', 'holidays'], ['admin', 'holidays-archive'],
     ['employee', 'holidays'], ['admin', 'attendance'],

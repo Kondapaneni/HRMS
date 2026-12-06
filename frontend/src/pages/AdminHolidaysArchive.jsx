@@ -93,7 +93,7 @@ const AdminHolidaysArchive = () => {
               <div key={i} className="flex flex-col sm:flex-row sm:items-center justify-between rounded-[16px] border border-[var(--line)] bg-[var(--surface-alt)] p-4 transition-all gap-4">
                 <div className="flex items-center gap-3.5">
                   {h.holidayImage ? (
-                    <PrivateImage src={'/holiday-files/'+encodeURIComponent(h.id)} alt={h.holidayName} className="h-12 w-12 rounded-[12px] border border-[var(--line)] object-cover shadow-2xs grayscale" />
+                    <PrivateImage revision={h.holidayImage} src={'/holiday-files/'+encodeURIComponent(h.id)} alt={h.holidayName} className="h-12 w-12 rounded-[12px] border border-[var(--line)] object-cover shadow-2xs grayscale" />
                   ) : (
                     <div className="h-12 w-12 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] flex items-center justify-center text-[var(--muted)]">
                       <CalendarIcon className="w-5 h-5 text-[var(--icon-muted)]" />

@@ -250,7 +250,7 @@ const AdminHolidays = () => {
 
                   {holiday && holiday.holidayImage && (
                     <div className="mt-1.5 w-full h-10 rounded-[10px] overflow-hidden border border-[var(--line)] shadow-2xs bg-[var(--surface)]">
-                      <PrivateImage src={'/holiday-files/'+encodeURIComponent(holiday.id)} alt={holiday.holidayName} className="w-full h-full object-cover" />
+                      <PrivateImage revision={holiday.holidayImage} src={'/holiday-files/'+encodeURIComponent(holiday.id)} alt={holiday.holidayName} className="w-full h-full object-cover" />
                     </div>
                   )}
                 </button>
@@ -287,7 +287,7 @@ const AdminHolidays = () => {
                 <div key={i} className="flex items-center justify-between rounded-[16px] border border-[var(--line)] bg-[var(--surface-alt)] p-3.5 gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     {h.holidayImage ? (
-                      <PrivateImage src={'/holiday-files/'+encodeURIComponent(h.id)} alt={h.holidayName} className="h-12 w-12 rounded-[12px] border border-[var(--line)] object-cover shadow-2xs shrink-0" />
+                      <PrivateImage revision={h.holidayImage} src={'/holiday-files/'+encodeURIComponent(h.id)} alt={h.holidayName} className="h-12 w-12 rounded-[12px] border border-[var(--line)] object-cover shadow-2xs shrink-0" />
                     ) : (
                       <div className="h-12 w-12 rounded-[12px] border border-[var(--line)] bg-[var(--surface)] flex items-center justify-center shrink-0 text-[var(--brand-deep)]">
                         <CalendarIcon size={20} />
@@ -380,7 +380,7 @@ const AdminHolidays = () => {
                   <div className="mt-2">
                     <p className="text-xs font-medium text-[var(--muted)] mb-1.5">Banner Preview:</p>
                     <div className="w-full h-36 rounded-[14px] overflow-hidden border border-[var(--line)] shadow-xs bg-[var(--surface-alt)]">
-                      <PrivateImage src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
+                      <PrivateImage revision={existingImage} src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                   </div>
                 )}

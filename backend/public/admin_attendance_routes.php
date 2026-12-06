@@ -186,6 +186,7 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
                 ]);
 
                 if ($holiday) {
+                    $row['holidayId'] = $holiday['id'];
                     $row['holidayName'] = $holiday['holidayName'];
                     $row['holidayImage'] = $holiday['holidayImage'];
                 }
@@ -199,6 +200,7 @@ $app->get('/api/admin/attendance', function (Request $request, Response $respons
                     'checkOut' => null,
                     'hours' => null,
                     'status' => 'holiday',
+                    'holidayId' => $holiday['id'],
                     'holidayName' => $holiday['holidayName'],
                     'holidayImage' => $holiday['holidayImage']
                 ]);
@@ -901,6 +903,7 @@ $app->get('/api/admin/attendance/employee/{id}', function (Request $request, Res
                     'checkOut' => null,
                     'hours' => null,
                     'status' => 'holiday',
+                    'holidayId' => $holidayMap[$dateStr]['id'],
                     'holidayName' => $holidayMap[$dateStr]['holidayName'],
                     'holidayImage' => $holidayMap[$dateStr]['holidayImage']
                 ]);

@@ -132,7 +132,10 @@ export function createPrivateImageCache({ now = Date.now, limits = IMAGE_CACHE_L
     const cached = memory.get(key);
     if (cached && cached.expiresAt > now() && isValidBlob(cached.blob,policy)) {
       cached.touchedAt = now();
-      return Promise.resolve(cached.blob);
+      return Promise.resolve().then(() => {
+        if (generation !== epoch || scope !== owner || memory.get(key) !== cached) throw abortError();
+        return cached.blob;
+      });
     }
     memory.delete(key);
     const existing = pending.get(key);

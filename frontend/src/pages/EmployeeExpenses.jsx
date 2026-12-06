@@ -6,6 +6,7 @@ import PageLoader from '../components/PageLoader';
 import { Plus, Loader2, Upload, CheckCircle2, XCircle, Clock, Eye, Trash2, IndianRupee, Receipt, X } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api/axios';
+import { invalidatePrivateImages } from '../api/privateImageCache.js';
 import toast from 'react-hot-toast';
 import { downloadExpenseReceipt } from '../services/privateMedia';
 import EmployeeMobileExpenses from './EmployeeMobileExpenses';
@@ -102,6 +103,7 @@ const EmployeeExpenses = () => {
   const deleteExpenseMutation = useMutation({
     mutationFn: async (id) => {
       const res = await api.delete(`/employee/expenses/${id}`);
+      invalidatePrivateImages('/expense-files/'+encodeURIComponent(id));
       return res.data;
     },
     onSuccess: () => {
