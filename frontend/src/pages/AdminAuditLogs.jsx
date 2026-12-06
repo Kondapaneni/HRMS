@@ -47,7 +47,7 @@ const AdminAuditLogs = () => {
 
   const { data: logsResponse, isLoading: loading, isFetching } = useQuery({
     queryKey: ['admin', 'audit-logs', page, debouncedSearch, moduleFilter, actionFilter, dateFilter],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const params = new URLSearchParams({ page, limit });
       if (debouncedSearch) params.append('search', debouncedSearch);
       if (moduleFilter) params.append('module', moduleFilter);
@@ -56,7 +56,7 @@ const AdminAuditLogs = () => {
         params.append('startDate', dateFilter);
         params.append('endDate', dateFilter);
       }
-      const response = await api.get(`/admin/audit-logs?${params.toString()}`);
+      const response = await api.get(`/admin/audit-logs?${params.toString()}`, { signal });
       return response.data;
     },
     placeholderData: (previousData) => previousData,

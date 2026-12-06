@@ -12,9 +12,11 @@ try {
     let activeProfile = {...profile,sessionCacheScope:'a'.repeat(64),sessionRemainingSeconds:600};
     let activePhone = '9876543210';
     const context = await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:'reduce',isMobile:viewport.width<768,hasTouch:viewport.width<768});
+    const deviceMemory = viewport.width < 768 ? 2 : 8;
+    await context.addInitScript(memory => Object.defineProperty(navigator, 'deviceMemory', { configurable:true, get:()=>memory }), deviceMemory);
     const page = await context.newPage();
     const requests=[],errors=[];
-    const result={viewport,requests,errors,checks:[]};
+    const result={viewport,deviceMemory,requests,errors,checks:[]};
     results.push(result);
     page.on('pageerror',error=>errors.push(String(error)));
     await page.route('**/*',async route=>{

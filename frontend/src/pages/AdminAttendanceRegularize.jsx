@@ -62,8 +62,8 @@ const AdminAttendanceRegularize = () => {
   // Employees dropdown query
   const { data: employees = [] } = useQuery({
     queryKey: ['admin', 'employees-dropdown-regularize'],
-    queryFn: async () => {
-      const response = await axios.get('/admin/employees?limit=500');
+    queryFn: async ({ signal }) => {
+      const response = await axios.get('/admin/employees?limit=500', { signal });
       return response.data.employees || [];
     },
     staleTime: 5 * 60 * 1000,
@@ -73,8 +73,8 @@ const AdminAttendanceRegularize = () => {
   // Attendance calendar query
   const { data: attendanceResponse, isLoading: loading, error } = useQuery({
     queryKey: ['admin', 'attendance-regularize', selectedEmployeeId, selectedMonth],
-    queryFn: async () => {
-      const response = await axios.get(`/admin/attendance/employee/${selectedEmployeeId}?month=${selectedMonth}`);
+    queryFn: async ({ signal }) => {
+      const response = await axios.get(`/admin/attendance/employee/${selectedEmployeeId}?month=${selectedMonth}`, { signal });
       return response.data;
     },
     enabled: !!selectedEmployeeId && !!selectedMonth,

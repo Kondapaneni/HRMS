@@ -20,8 +20,8 @@ const EmployeeAssessmentInstructions = () => {
 
   const { data: assessment, isLoading: loading, error: queryError } = useQuery({
     queryKey: ['employeeAssessment', assessmentId],
-    queryFn: async () => {
-      const res = await api.get(`/employee/assessments/${assessmentId}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/employee/assessments/${assessmentId}`, { signal });
       return res.data;
     },
     enabled: !!assessmentId,

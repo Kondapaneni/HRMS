@@ -55,7 +55,7 @@ export default function AdminEmployeeCreate() {
   const [error, setError] = useState('');
   const { data: branches = [], isLoading, isError } = useQuery({
     queryKey: ['admin', 'branches'],
-    queryFn: async () => (await api.get('/branches')).data.branches || [],
+    queryFn: async ({ signal }) => (await api.get('/branches', { signal })).data.branches || [],
   });
   const shiftsQuery = useQuery({
     ...adminShiftOptions(api),

@@ -32,8 +32,8 @@ const AdminHolidays = () => {
 
   const { data: holidays = [], isLoading: loading, isFetching } = useQuery({
     queryKey: ['admin', 'holidays', monthStr],
-    queryFn: async () => {
-      const response = await api.get(`/admin/holidays?month=${monthStr}`);
+    queryFn: async ({ signal }) => {
+      const response = await api.get(`/admin/holidays?month=${monthStr}`, { signal });
       return response.data;
     },
     staleTime: 60 * 1000,

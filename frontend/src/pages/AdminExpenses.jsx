@@ -64,8 +64,8 @@ const AdminExpenses = () => {
   // Query Server for expenses
   const { data: responseData, isLoading, isFetching } = useQuery({
     queryKey: ['admin', 'expenses', page, debouncedSearch, filter, categoryFilter],
-    queryFn: async () => {
-      const res = await api.get(`/admin/expenses?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearch)}&status=${filter}&category=${categoryFilter}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/expenses?page=${page}&limit=${limit}&search=${encodeURIComponent(debouncedSearch)}&status=${filter}&category=${categoryFilter}`, { signal });
       return res.data;
     },
     placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'expenses', page, debouncedSearch, filter, categoryFilter], 2),

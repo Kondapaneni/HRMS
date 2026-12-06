@@ -9,6 +9,7 @@ import LogoutModal from './LogoutModal';
 import BottomNav from './ui/BottomNav';
 import { warmAuthenticatedRoute } from '../api/routeModules';
 import { canWarmNavigation } from '../api/navigationPrefetch.js';
+import { deviceCachePolicy } from '../api/deviceCachePolicy.js';
 import { currentSessionEpoch, isCurrentSessionEpoch } from '../api/sessionCache.js';
 
 /**
@@ -53,9 +54,9 @@ export const AppShell = ({
 
   const scrollContainerRef = useRef(null);
 
-  // Warm at most two primary destinations during idle time. No API calls.
+  // Device-tier budget for optional code warming. No API calls.
   const warmPaths = [...new Set((bottomNavItems.length ? bottomNavItems.map(item => item.to) : railGroups.map(group => group.path))
-    .filter(path => path && path !== location.pathname))].slice(0, 2).join('|');
+    .filter(path => path && path !== location.pathname))].slice(0, deviceCachePolicy().idleRoutes).join('|');
   useEffect(() => {
     if (!profile || profile.forcePasswordChange || !warmPaths) return;
     const epoch = currentSessionEpoch();

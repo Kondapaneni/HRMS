@@ -42,8 +42,8 @@ const EmployeeAssessmentResult = () => {
 
   const { data: result, isLoading: loading } = useQuery({
     queryKey: ['assessmentResult', attemptId],
-    queryFn: async () => {
-      const res = await api.get(`/employee/assessments/attempts/${attemptId}/result`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/employee/assessments/attempts/${attemptId}/result`, { signal });
       const d = res.data;
       return {
         ...d,

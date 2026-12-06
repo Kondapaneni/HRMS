@@ -19,8 +19,8 @@ const AdminHolidaysArchive = () => {
     isLoading: loading
   } = useQuery({
     queryKey: ['admin', 'holidays-archive'],
-    queryFn: async () => {
-      const response = await api.get('/admin/holidays/archived');
+    queryFn: async ({ signal }) => {
+      const response = await api.get('/admin/holidays/archived', { signal });
       return response.data;
     }
   });

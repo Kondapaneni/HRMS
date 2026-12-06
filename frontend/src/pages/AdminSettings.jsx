@@ -43,8 +43,8 @@ const AdminSettings = () => {
 
   const { isLoading: loading, data: fetchedSettings } = useQuery({
     queryKey: ['adminSettings'],
-    queryFn: async () => {
-      const response = await api.get('/admin/settings');
+    queryFn: async ({ signal }) => {
+      const response = await api.get('/admin/settings', { signal });
       return response.data;
     }
   });

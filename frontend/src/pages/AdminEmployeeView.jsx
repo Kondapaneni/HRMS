@@ -38,8 +38,8 @@ const AdminEmployeeView = () => {
 
   const { data, isLoading: loading, isFetching } = useQuery({
     queryKey: ['admin', 'employee', id],
-    queryFn: async () => {
-      const res = await api.get(`/admin/employees/${id}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/admin/employees/${id}`, { signal });
       return res.data;
     },
     onError: () => toast.error('Failed to load employee details.'),
