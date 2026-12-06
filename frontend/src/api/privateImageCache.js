@@ -81,6 +81,15 @@ function createImageDisk(limits, now) {
 
 const abortError = () => new Error('Private image request retired');
 
+// A blocked or slow IndexedDB database must never hold up an authenticated
+// network read. Keep the disk operation guarded and fall back promptly.
+async function readWithDeadline(read) {
+  let timer;
+  try {
+    return await Promise.race([read(),new Promise(resolve=>{timer=setTimeout(resolve,500);})]);
+  } finally { clearTimeout(timer); }
+}
+
 export function createPrivateImageCache({ now = Date.now, limits = IMAGE_CACHE_LIMITS, disk } = {}) {
   const memory = new Map();
   const pending = new Map();
@@ -149,7 +158,7 @@ export function createPrivateImageCache({ now = Date.now, limits = IMAGE_CACHE_L
       check();
       if (canPersist) {
         let stored;
-        try { await diskQueue; check(); stored = await disk.read(key); } catch { /* Fall back to the server. */ }
+        try { stored = await readWithDeadline(async () => { await diskQueue; check(); return disk.read(key); }); } catch { /* Fall back to the server. */ }
         check();
         if (stored?.scope === owner && stored.path === path && stored.expiresAt > now() && isValidBlob(stored.blob,policy)) {
           remember({...stored,touchedAt:now()});

@@ -9,7 +9,9 @@ const results = [];
 const profile = { id:'10000000-0000-4000-8000-000000000002', email:'candidate@example.invalid', role:'candidate', forcePasswordChange:false, firstName:'Cache', lastName:'Fixture', featureAccess:{}, isActive:true };
 try {
   for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
-    let activeProfile = {...profile,sessionCacheScope:'a'.repeat(64),sessionRemainingSeconds:600};
+    const avatarPath = id => '/api/media/avatars/candidate/'+id+'/'+ 'c'.repeat(48);
+    const avatarBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGO0aTrBwMDAxMDAwMDAAAAR5gGKpnyMsQAAAABJRU5ErkJggg==','base64');
+    let activeProfile = {...profile,avatar:avatarPath(profile.id),sessionCacheScope:'a'.repeat(64),sessionRemainingSeconds:600};
     let activePhone = '9876543210';
     let profileGate;
     const context = await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:'reduce',isMobile:viewport.width<768,hasTouch:viewport.width<768});
@@ -26,11 +28,12 @@ try {
       if(!url.pathname.startsWith('/api/'))return route.continue();
       const key=url.pathname.slice(5);
       requests.push(key);
+      if (url.pathname===activeProfile.avatar) return route.fulfill({contentType:'image/png',headers:{'Cache-Control':'private, no-store'},body:avatarBytes});
       if (key==='candidate/profile' && profileGate) await profileGate;
       const fixtures={
         me:activeProfile,
         news:{news_headlines:[],maintenance_mode:false},
-        'candidate/profile':{profile:{id:'ci-candidate',user_id:profile.id,phone:activePhone,address:'CI address',current_title:'Engineer',experience:'1-3 years',resume_url:[]}},
+        'candidate/profile':{profile:{id:'ci-candidate',user_id:profile.id,phone:activePhone,address:'CI address',current_title:'Engineer',experience:'1-3 years',resume_url:[],avatar_url:activeProfile.avatar}},
         'candidate/applications':{applications:[],total:0,stats:{shortlisted:0}},
         'candidate/jobs':{jobs:[],total:0,departments:[]},
         'mfa/status':{authorized:false},
@@ -40,6 +43,21 @@ try {
     });
     const visibleText=pattern=>page.getByText(pattern).and(page.locator(':visible')).first();
     const count=()=>requests.filter(key=>key==='candidate/profile').length;
+    const avatarCount=()=>requests.filter(key=>key.startsWith('media/avatars/')).length;
+    const waitForAvatar=()=>page.waitForFunction(()=>Array.from(document.querySelectorAll('img[alt="Candidate Profile"]')).some(img=>img.complete&&img.naturalWidth>0),{},{timeout:15000});
+    const waitForImageDisk=scope=>page.waitForFunction(async expected=>new Promise(resolve=>{
+      const request=indexedDB.open('karyahr-private-images-v1',1);
+      request.onupgradeneeded=()=>request.transaction.abort();
+      request.onerror=()=>resolve(false);
+      request.onsuccess=()=>{
+        const db=request.result;
+        const tx=db.transaction('images','readonly');
+        const read=tx.objectStore('images').getAll();
+        read.onsuccess=()=>resolve(read.result.length===1&&read.result[0].scope===expected&&read.result[0].blob.size>0);
+        read.onerror=()=>resolve(false);
+        tx.oncomplete=()=>db.close();
+      };
+    }),scope,{timeout:15000});
     const navigate=async path=>{
       await page.locator('a[href="'+path+'"]:visible').first().click();
       await page.waitForURL(url=>url.pathname===path);
@@ -56,7 +74,10 @@ try {
       const phone=page.locator('input[name="phone"]:visible').first();
       await phone.waitFor({timeout:15000});
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543210'));
-      result.checks.push('profile: shared data visible');
+      await waitForAvatar();
+      assert.equal(avatarCount(),1,'first avatar read is shared');
+      await waitForImageDisk('a'.repeat(64));
+      result.checks.push('profile: shared data and authenticated avatar cached');
       await navigate('/candidate/dashboard');
       await visibleText(/No (?:job )?applications submitted yet/).waitFor({timeout:15000});
       assert.deepEqual(errors,[]);
@@ -70,6 +91,8 @@ try {
         navigate('/candidate/profile'),
       ]);
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543210'));
+      await waitForAvatar();
+      assert.equal(avatarCount(),1,'returning to profile does not download avatar again');
       let releaseProfile;
       activePhone='9876543211';
       profileGate=new Promise(resolve=>{releaseProfile=resolve;});
@@ -83,7 +106,9 @@ try {
         ]);
         await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543210'),{},{timeout:20000});
         assert.equal(await page.locator('input[name="phone"]:visible').first().inputValue(),'9876543210');
-        result.checks.push('reload restores persistent profile while API refresh is blocked');
+        await waitForAvatar();
+        assert.equal(avatarCount(),1,'verified reload restores avatar bytes from IndexedDB');
+        result.checks.push('reload restores persistent profile and avatar while API refresh is blocked');
       } finally { releaseProfile(); profileGate=undefined; }
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543211'),{},{timeout:15000});
       result.checks.push('background refresh replaces restored data with updated profile');
@@ -92,6 +117,7 @@ try {
       try {
         await other.goto(base+'/version.json');
         activeProfile = {...activeProfile,id:'10000000-0000-4000-8000-000000000003',email:'second@example.invalid',firstName:'Second',sessionCacheScope:'b'.repeat(64)};
+        activeProfile.avatar=avatarPath(activeProfile.id);
         activePhone='9123456780';
         await other.evaluate(()=>localStorage.setItem('karyahr:session-change','ci-account-switch'));
         await page.waitForFunction(()=>document.body.innerText.includes('Second'),{},{timeout:20000});
@@ -101,7 +127,10 @@ try {
         assert.ok(count()>=2,'replacement session must fetch its own profile');
         assert.equal(await page.evaluate(()=>localStorage.getItem('REACT_QUERY_OFFLINE_CACHE')),null);
         await page.waitForFunction(()=>{const saved=JSON.parse(localStorage.getItem('karyahr:react-query-cache')||'null');return saved?.buster==='b'.repeat(64)&&JSON.stringify(saved).includes('9123456780')&&!JSON.stringify(saved).includes('9876543210')&&!JSON.stringify(saved).includes('9876543211');},{},{timeout:15000});
-        result.checks.push('cross-tab account replacement: only the verified new session snapshot remains');
+        await waitForAvatar();
+        assert.equal(avatarCount(),2,'replacement account downloads its own avatar');
+        await waitForImageDisk('b'.repeat(64));
+        result.checks.push('cross-tab account replacement: only the verified new session query and image snapshots remain');
       } finally { await other.close(); }
     } catch(error) {
       result.failure=String(error);
