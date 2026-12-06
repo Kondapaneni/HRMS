@@ -35,5 +35,7 @@ export function createScopedPersistence(scope, isCurrent, storage = browserStora
     persister: createSyncStoragePersister({ storage: guardedStorage, key: QUERY_CACHE_KEY }),
     buster: scope,
     maxAge: QUERY_CACHE_MAX_AGE,
+    // Query data only: do not persist queued business writes or their variables.
+    dehydrateOptions: { shouldDehydrateMutation: () => false },
   };
 }
