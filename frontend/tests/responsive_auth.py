@@ -127,7 +127,7 @@ with sync_playwright() as pw:
     # Check real startup and the original two-second source animation.
     for w,h,motion in [(1200,800,'no-preference'),(390,844,'reduce'),(834,1194,'reduce')]:
         page=new_page(browser,w,h,motion)
-        page.add_init_script("""() => {
+        page.add_init_script("""(() => {
           const timing = window.__splashTiming = {};
           const observer = new MutationObserver(() => {
             const splash = document.querySelector('.splash-viewport');
@@ -138,7 +138,7 @@ with sync_playwright() as pw:
             }
           });
           observer.observe(document, { childList:true, subtree:true });
-        }""")
+        })();""")
         try:
             page.goto(BASE+'/login',wait_until='domcontentloaded')
             splash=page.locator('.splash-viewport')
@@ -153,6 +153,7 @@ with sync_playwright() as pw:
                 page.screenshot(path=str(OUT/f'{w}x{h}-splash.png'))
             expect(page.locator('#login-email')).to_be_visible(timeout=20000)
             timing=page.evaluate('window.__splashTiming')
+            assert timing is not None and 'start' in timing and 'end' in timing, timing
             assert timing['end']-timing['start']>=1900,timing
             page.locator('.kh-entry-hero img').evaluate_all('(imgs)=>Promise.all(imgs.map(img=>img.decode()))')
             if motion=='no-preference':
