@@ -5,6 +5,7 @@ import { createScopedPersistence, clearPersistedQueryCache } from '../api/queryP
 import api from '../api/axios';
 import { SERVICE_MESSAGE, validateAuthResponse } from '../api/authResponse';
 import { createQueryClient } from '../api/queryClient';
+import { activatePrivateImageCache, clearPrivateImageCache } from '../api/privateImageCache.js';
 import {
   advanceSessionEpoch, currentSessionEpoch, isCurrentSessionEpoch, retireSessionClient,
   sessionScope, sessionDeadline, subscribeSessionStatus, SESSION_CHANGE_KEY, SESSION_RECHECK_MS,
@@ -35,6 +36,7 @@ export const AuthProvider = ({ children }) => {
 
   const rotateCache = useCallback(() => {
     const epoch = advanceSessionEpoch();
+    clearPrivateImageCache();
     fetchInProgress.current = null;
     retireSessionClient(clientRef.current);
     const client = createQueryClient();
@@ -76,6 +78,7 @@ export const AuthProvider = ({ children }) => {
           rotateCache();
         }
         identityRef.current = scope;
+        activatePrivateImageCache(scope);
         setExpiresAt(deadline);
         void warmAuthenticatedRoute(next, window.location.pathname);
         // Periodic /me checks must not reset form state on unchanged identity.
@@ -92,6 +95,7 @@ export const AuthProvider = ({ children }) => {
           if (identityRef.current !== null) clearIdentity();
           else {
             clearPersistedQueryCache();
+            clearPrivateImageCache();
             setProfile(null);
             setUser(null);
           }
