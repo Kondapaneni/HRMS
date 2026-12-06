@@ -118,7 +118,7 @@ const BranchOperationsLoansApplicationsList = () => {
   const {data:response,isLoading,isFetching,error,refetch}=useQuery({
     queryKey:['branchOperations','applications','list',page,limit,debouncedSearch,statusFilter,loanTypeFilter,sortBy],
     queryFn:getLoanApplicationsPage,
-    staleTime:30_000,
+    staleTime:2 * 60 * 1000,
   });
   const branch=response?.branch||{name:'Assigned Branch'};
   const paginatedApps=response?.applications||[];

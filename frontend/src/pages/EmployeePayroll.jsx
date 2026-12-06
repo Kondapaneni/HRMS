@@ -60,7 +60,7 @@ const EmployeePayroll = () => {
 
   const { data: payslips = [], isLoading: loading } = useQuery({
     ...employeeResourceOptions(api, 'payroll'),
-    staleTime: 60_000,
+    staleTime: 15 * 60 * 1000,
     onError: () => toast.error('Failed to load payroll data.'),
   });
 

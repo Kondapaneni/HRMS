@@ -15,7 +15,7 @@ const EmployeeMobilePayroll = ({ profile }) => {
   const controls = useDragControls();
   const { data: payslips = [], isLoading: loading } = useQuery({
     ...employeeResourceOptions(api, 'payroll'),
-    staleTime: 60_000,
+    staleTime: 5 * 60 * 1000,
   });
   const [selectedPayslip, setSelectedPayslip] = useState(null);
 
