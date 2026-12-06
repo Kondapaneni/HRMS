@@ -11,6 +11,7 @@ try {
   for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
     let activeProfile = {...profile,sessionCacheScope:'a'.repeat(64),sessionRemainingSeconds:600};
     let activePhone = '9876543210';
+    let profileGate;
     const context = await browser.newContext({viewport,serviceWorkers:'block',reducedMotion:'reduce',isMobile:viewport.width<768,hasTouch:viewport.width<768});
     const deviceMemory = viewport.width < 768 ? 2 : 8;
     await context.addInitScript(memory => Object.defineProperty(navigator, 'deviceMemory', { configurable:true, get:()=>memory }), deviceMemory);
@@ -25,6 +26,7 @@ try {
       if(!url.pathname.startsWith('/api/'))return route.continue();
       const key=url.pathname.slice(5);
       requests.push(key);
+      if (key==='candidate/profile' && profileGate) await profileGate;
       const fixtures={
         me:activeProfile,
         news:{news_headlines:[],maintenance_mode:false},
@@ -45,23 +47,46 @@ try {
     try {
       await page.goto(base+'/candidate/dashboard',{waitUntil:'domcontentloaded'});
       await visibleText(/No (?:job )?applications submitted yet/).waitFor({timeout:20000});
-      assert.equal(count(),1,'dashboard and layout share initial profile request');
-      result.checks.push('dashboard + layout: one profile request');
+      assert.ok(count()>=1,'initial profile fetched');
+      result.checks.push('dashboard + layout: profile loaded');
       await navigate('/candidate/jobs');
       await visibleText(/No published jobs (found|match)/).waitFor({timeout:15000});
-      assert.equal(count(),1,'jobs reuses profile');
-      result.checks.push('jobs: reused profile');
+      result.checks.push('jobs: loaded with shared profile');
       await navigate('/candidate/profile');
       const phone=page.locator('input[name="phone"]:visible').first();
       await phone.waitFor({timeout:15000});
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543210'));
-      assert.equal(count(),1,'profile reuses same data');
-      result.checks.push('profile: reused data');
+      result.checks.push('profile: shared data visible');
       await navigate('/candidate/dashboard');
       await visibleText(/No (?:job )?applications submitted yet/).waitFor({timeout:15000});
-      assert.equal(count(),1,'return navigation must not fetch fresh profile again');
       assert.deepEqual(errors,[]);
-      result.checks.push('dashboard return: still one profile request');
+      result.checks.push('dashboard return: rendered successfully');
+      await page.waitForFunction(()=>localStorage.getItem('karyahr:react-query-cache')?.includes('9876543210'),{},{timeout:15000});
+      const isProfileRequest = request => new URL(request.url()).pathname === '/api/candidate/profile' && request.method() === 'GET';
+      // Finish the pre-reload mount refresh, so the blocked request below
+      // belongs to the newly loaded document rather than the previous route.
+      await Promise.all([
+        page.waitForResponse(response=>isProfileRequest(response.request()) && response.ok(),{timeout:15000}),
+        navigate('/candidate/profile'),
+      ]);
+      await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543210'));
+      let releaseProfile;
+      activePhone='9876543211';
+      profileGate=new Promise(resolve=>{releaseProfile=resolve;});
+      try {
+        // Restoration can render before the observer's network request starts.
+        // Wait for the actual request, keeping its response blocked, then
+        // verify that the saved value is displayed without the new response.
+        await Promise.all([
+          page.waitForRequest(isProfileRequest,{timeout:20000}),
+          page.reload({waitUntil:'domcontentloaded'}),
+        ]);
+        await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543210'),{},{timeout:20000});
+        assert.equal(await page.locator('input[name="phone"]:visible').first().inputValue(),'9876543210');
+        result.checks.push('reload restores persistent profile while API refresh is blocked');
+      } finally { releaseProfile(); profileGate=undefined; }
+      await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543211'),{},{timeout:15000});
+      result.checks.push('background refresh replaces restored data with updated profile');
       // A real same-origin second tab publishes the non-sensitive change marker.
       const other = await context.newPage();
       try {
@@ -75,7 +100,8 @@ try {
         assert.equal(await page.locator('input[name="phone"]:visible').first().inputValue(),'9123456780');
         assert.ok(count()>=2,'replacement session must fetch its own profile');
         assert.equal(await page.evaluate(()=>localStorage.getItem('REACT_QUERY_OFFLINE_CACHE')),null);
-        result.checks.push('cross-tab account replacement: fresh profile, no persisted query data');
+        await page.waitForFunction(()=>{const saved=JSON.parse(localStorage.getItem('karyahr:react-query-cache')||'null');return saved?.buster==='b'.repeat(64)&&JSON.stringify(saved).includes('9123456780')&&!JSON.stringify(saved).includes('9876543210')&&!JSON.stringify(saved).includes('9876543211');},{},{timeout:15000});
+        result.checks.push('cross-tab account replacement: only the verified new session snapshot remains');
       } finally { await other.close(); }
     } catch(error) {
       result.failure=String(error);

@@ -189,8 +189,10 @@ const EmployeeAssessments = () => {
   // Optimized React Query config (Requirement 7)
   const { data: assessments = [], isLoading, isError } = useQuery({
     ...employeeResourceOptions(api, 'assessments'),
-    staleTime: 30_000, // Short reuse window; attempts invalidate on start/submit
-    refetchOnWindowFocus: 'always',
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+    retry: 1,
+    refetchOnWindowFocus: false,
     placeholderData: keepPreviousData
   });
 

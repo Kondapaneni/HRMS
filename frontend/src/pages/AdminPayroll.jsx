@@ -76,8 +76,8 @@ const AdminPayroll = () => {
     queryFn: async ({signal}) => {
       return fetchCompleteList(api,'/admin/employees','employees',{signal});
     },
-    staleTime: 60_000,
-    refetchOnWindowFocus: 'always',
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   // Fetch payslips (paginated)
@@ -88,7 +88,7 @@ const AdminPayroll = () => {
       const response = await api.get(`/admin/payroll?limit=${limit}&offset=${offset}&search=${encodeURIComponent(debouncedSearch)}`, { signal });
       return response.data;
     },
-    staleTime: 0,
+    staleTime: 15 * 60 * 1000,
   });
 
   const payslips = payrollResponse?.payslips || [];

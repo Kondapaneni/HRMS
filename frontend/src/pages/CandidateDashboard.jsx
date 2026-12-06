@@ -98,7 +98,7 @@ const CandidateDashboard = () => {
       };
     },
     enabled: !!profile?.id,
-    staleTime: 30_000
+    staleTime: 5 * 60 * 1000
   });
 
   const applications = dashboardData?.appsData || [];

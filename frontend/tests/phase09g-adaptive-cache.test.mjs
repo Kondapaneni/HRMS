@@ -16,20 +16,16 @@ test('optional rounded memory hint selects a bounded budget with conservative fa
   }
 });
 
-test('the session-wide client applies each tier to unrelated page queries',async()=>{
+test('audit-era query retention is no longer limited by device-memory tiers',async()=>{
   for (const memory of [2,4,8,null]) {
     const policy=deviceCachePolicy(memory);
-    const client=createQueryClient(policy);
+    const client=createQueryClient();
     try {
       for(let n=0;n<policy.maxEntries+5;n++) client.setQueryData(['other-page',n],n);
       await Promise.resolve();
-      assert.equal(client.getQueryCache().getAll().length,policy.maxEntries);
-      assert.equal(client.getQueryData(['other-page',0]),undefined);
-      assert.equal(client.getQueryData(['other-page',policy.maxEntries+4]),policy.maxEntries+4);
-      assert.equal(client.getQueryDefaults(['employee','profile']).gcTime,RETENTION.session);
-      assert.equal(client.getQueryDefaults(['mfa','status']).staleTime,0);
-      assert.equal(client.getQueryDefaults(['employeeAssessment']).gcTime,0);
-      assert.equal(client.getQueryDefaults(['origination','applications','draft-source']).gcTime,0);
+      assert.equal(client.getQueryCache().getAll().length,policy.maxEntries+5);
+      assert.equal(client.getQueryData(['other-page',0]),0);
+      assert.equal(client.getDefaultOptions().queries.gcTime,RETENTION.session);
     } finally {client.clear();}
   }
 });

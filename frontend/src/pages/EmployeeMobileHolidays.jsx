@@ -15,7 +15,7 @@ const EmployeeMobileHolidays = () => {
 
   const { data: holidays = [], isLoading: loading } = useQuery({
     ...employeeResourceOptions(api, 'holidays'),
-    staleTime: 60_000,
+    staleTime: 5 * 60 * 1000,
   });
 
 

@@ -16,7 +16,7 @@ const EmployeeMobileBirthdays = () => {
 
   const { data: birthdays = [], isLoading: loading } = useQuery({
     ...employeeResourceOptions(api, 'birthdays'),
-    staleTime: 60_000,
+    staleTime: 5 * 60 * 1000,
   });
 
   const todayBirthdays = birthdays.filter(b => b.daysUntil === 0);

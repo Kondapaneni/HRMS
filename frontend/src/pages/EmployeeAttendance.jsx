@@ -36,8 +36,8 @@ const EmployeeAttendance = () => {
 
   const { data: employeeProfileResponse } = useQuery({
     ...employeeResourceOptions(api, 'profile'),
-    staleTime: 60_000,
-    refetchOnWindowFocus: 'always',
+    staleTime: 30 * 1000,
+    refetchOnWindowFocus: true,
   });
   const attendanceProfile = employeeProfileResponse?.profile || profile;
   const isWebAttendanceEnabled =
@@ -63,6 +63,7 @@ const EmployeeAttendance = () => {
     error: queryError
   } = useQuery({
     ...employeeResourceOptions(api, 'attendance', selectedMonth),
+    staleTime: 30 * 1000,
   });
 
 
@@ -72,7 +73,7 @@ const EmployeeAttendance = () => {
 
   const { data: leavesData } = useQuery({
     ...employeeResourceOptions(api, 'leaves'),
-    staleTime: 30_000
+    staleTime: 5 * 60 * 1000
   });
 
   const leavesHistory = leavesData?.history || [];

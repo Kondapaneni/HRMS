@@ -5,9 +5,7 @@ export function candidateProfileOptions(api, id) {
   return {
     queryKey: candidateProfileKey(id),
     enabled: !!id,
-    staleTime: 60_000,
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
+    staleTime: 5 * 60 * 1000,
     queryFn: async ({ signal }) => {
       const { data } = await api.get('/candidate/profile', { signal });
       return data?.profile || null;
