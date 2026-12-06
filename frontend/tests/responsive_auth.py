@@ -117,9 +117,21 @@ with sync_playwright() as pw:
         finally:
             page.close()
 
-    # Check real startup and source animation without imposing a new auth delay.
+    # Check real startup and the original two-second source animation.
     for w,h,motion in [(1200,800,'no-preference'),(390,844,'reduce'),(834,1194,'reduce')]:
         page=new_page(browser,w,h,motion)
+        page.add_init_script("""() => {
+          const timing = window.__splashTiming = {};
+          const observer = new MutationObserver(() => {
+            const splash = document.querySelector('.splash-viewport');
+            if (splash && timing.start === undefined) timing.start = performance.now();
+            if (!splash && timing.start !== undefined && timing.end === undefined) {
+              timing.end = performance.now();
+              observer.disconnect();
+            }
+          });
+          observer.observe(document, { childList:true, subtree:true });
+        }""")
         try:
             page.goto(BASE+'/login',wait_until='domcontentloaded')
             splash=page.locator('.splash-viewport')
@@ -133,6 +145,8 @@ with sync_playwright() as pw:
                 expect(splash.locator('.employee-badge')).to_have_count(1)
                 page.screenshot(path=str(OUT/f'{w}x{h}-splash.png'))
             expect(page.locator('#login-email')).to_be_visible(timeout=20000)
+            timing=page.evaluate('window.__splashTiming')
+            assert timing['end']-timing['start']>=1900,timing
             page.locator('.kh-entry-hero img').evaluate_all('(imgs)=>Promise.all(imgs.map(img=>img.decode()))')
             if motion=='no-preference':
                 expect(page.locator('.kh-people-message h2')).to_have_css('opacity','1',timeout=5000)
