@@ -32,7 +32,7 @@ export function createScopedPersistence(scope, isCurrent, storage = browserStora
     },
   };
   return {
-    persister: createSyncStoragePersister({ storage: guardedStorage }),
+    persister: createSyncStoragePersister({ storage: guardedStorage, key: QUERY_CACHE_KEY }),
     buster: scope,
     maxAge: QUERY_CACHE_MAX_AGE,
   };
