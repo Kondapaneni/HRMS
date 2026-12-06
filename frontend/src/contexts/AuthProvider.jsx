@@ -245,8 +245,10 @@ export const AuthProvider = ({ children }) => {
   };
 
   const verifiedScope = profile?.sessionCacheScope;
+  // Every identity or access-scope replacement advances the epoch before a
+  // new client is installed. Guard delayed writes without reading a ref in render.
   const persistence = useMemo(() => createScopedPersistence(verifiedScope, () =>
-    isCurrentSessionEpoch(session.epoch) && identityRef.current === verifiedScope
+    isCurrentSessionEpoch(session.epoch)
   ), [verifiedScope, session.epoch]);
 
   return (

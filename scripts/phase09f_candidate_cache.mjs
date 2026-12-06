@@ -62,17 +62,31 @@ try {
       assert.deepEqual(errors,[]);
       result.checks.push('dashboard return: rendered successfully');
       await page.waitForFunction(()=>localStorage.getItem('karyahr:react-query-cache')?.includes('9876543210'),{},{timeout:15000});
-      await navigate('/candidate/profile');
+      const isProfileRequest = request => new URL(request.url()).pathname === '/api/candidate/profile' && request.method() === 'GET';
+      // Finish the pre-reload mount refresh, so the blocked request below
+      // belongs to the newly loaded document rather than the previous route.
+      await Promise.all([
+        page.waitForResponse(response=>isProfileRequest(response.request()) && response.ok(),{timeout:15000}),
+        navigate('/candidate/profile'),
+      ]);
       await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543210'));
       let releaseProfile;
+      activePhone='9876543211';
       profileGate=new Promise(resolve=>{releaseProfile=resolve;});
       try {
-        const before=count();
-        await page.reload({waitUntil:'domcontentloaded'});
+        // Restoration can render before the observer's network request starts.
+        // Wait for the actual request, keeping its response blocked, then
+        // verify that the saved value is displayed without the new response.
+        await Promise.all([
+          page.waitForRequest(isProfileRequest,{timeout:20000}),
+          page.reload({waitUntil:'domcontentloaded'}),
+        ]);
         await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543210'),{},{timeout:20000});
-        assert.ok(count()>before,'restored profile must also refresh');
+        assert.equal(await page.locator('input[name="phone"]:visible').first().inputValue(),'9876543210');
         result.checks.push('reload restores persistent profile while API refresh is blocked');
       } finally { releaseProfile(); profileGate=undefined; }
+      await page.waitForFunction(()=>Array.from(document.querySelectorAll('input[name="phone"]')).some(el=>el.value==='9876543211'),{},{timeout:15000});
+      result.checks.push('background refresh replaces restored data with updated profile');
       // A real same-origin second tab publishes the non-sensitive change marker.
       const other = await context.newPage();
       try {
@@ -86,7 +100,7 @@ try {
         assert.equal(await page.locator('input[name="phone"]:visible').first().inputValue(),'9123456780');
         assert.ok(count()>=2,'replacement session must fetch its own profile');
         assert.equal(await page.evaluate(()=>localStorage.getItem('REACT_QUERY_OFFLINE_CACHE')),null);
-        await page.waitForFunction(()=>{const saved=JSON.parse(localStorage.getItem('karyahr:react-query-cache')||'null');return saved?.buster==='b'.repeat(64)&&JSON.stringify(saved).includes('9123456780')&&!JSON.stringify(saved).includes('9876543210');},{},{timeout:15000});
+        await page.waitForFunction(()=>{const saved=JSON.parse(localStorage.getItem('karyahr:react-query-cache')||'null');return saved?.buster==='b'.repeat(64)&&JSON.stringify(saved).includes('9123456780')&&!JSON.stringify(saved).includes('9876543210')&&!JSON.stringify(saved).includes('9876543211');},{},{timeout:15000});
         result.checks.push('cross-tab account replacement: only the verified new session snapshot remains');
       } finally { await other.close(); }
     } catch(error) {
