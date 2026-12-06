@@ -1,5 +1,7 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { createScopedPersistence, clearPersistedQueryCache } from '../api/queryPersistence.js';
 import api from '../api/axios';
 import { SERVICE_MESSAGE, validateAuthResponse } from '../api/authResponse';
 import { createQueryClient } from '../api/queryClient';
@@ -43,6 +45,7 @@ export const AuthProvider = ({ children }) => {
 
   const clearIdentity = useCallback(() => {
     identityRef.current = null;
+    clearPersistedQueryCache();
     rotateCache();
     clearLegacyStorage();
     setProfile(null);
@@ -69,6 +72,7 @@ export const AuthProvider = ({ children }) => {
         }
         const scope = sessionScope(next);
         if (identityRef.current !== null && identityRef.current !== scope) {
+          clearPersistedQueryCache();
           rotateCache();
         }
         identityRef.current = scope;
@@ -87,6 +91,7 @@ export const AuthProvider = ({ children }) => {
         if ([401, 403, 404].includes(error.response?.status)) {
           if (identityRef.current !== null) clearIdentity();
           else {
+            clearPersistedQueryCache();
             setProfile(null);
             setUser(null);
           }
@@ -239,11 +244,22 @@ export const AuthProvider = ({ children }) => {
     signIn, verifyMfa, sendLoginOtp, signInWithOtp, signOut, fetchProfile,
   };
 
+  const verifiedScope = profile?.sessionCacheScope;
+  const persistence = useMemo(() => createScopedPersistence(verifiedScope, () =>
+    isCurrentSessionEpoch(session.epoch) && identityRef.current === verifiedScope
+  ), [verifiedScope, session.epoch]);
+
   return (
     <AuthContext.Provider value={value}>
-      <QueryClientProvider key={user ? session.epoch : 'guest'} client={session.client}>
-        {loading ? <SplashScreen /> : children}
-      </QueryClientProvider>
+      {user && persistence ? (
+        <PersistQueryClientProvider key={session.epoch} client={session.client} persistOptions={persistence}>
+          {loading ? <SplashScreen /> : children}
+        </PersistQueryClientProvider>
+      ) : (
+        <QueryClientProvider key={user ? session.epoch : 'guest'} client={session.client}>
+          {loading ? <SplashScreen /> : children}
+        </QueryClientProvider>
+      )}
     </AuthContext.Provider>
   );
 };
