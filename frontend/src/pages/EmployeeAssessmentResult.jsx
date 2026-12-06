@@ -57,8 +57,8 @@ const EmployeeAssessmentResult = () => {
       score: stateResult.score ?? stateResult.total_score ?? 0,
       total_marks: stateResult.total_marks ?? stateResult.max_score ?? 0
     } : undefined,
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: 10 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false
   });
 

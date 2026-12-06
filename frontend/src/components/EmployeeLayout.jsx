@@ -20,7 +20,7 @@ const EmployeeLayout = () => {
   // Check today's assessment
   const { data: employeeAssessments = [] } = useQuery({
     ...employeeResourceOptions(api, 'assessments'),
-    staleTime: 30_000,
+    staleTime: 60000,
   });
 
   // Check training videos

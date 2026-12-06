@@ -12,7 +12,7 @@ import toast from 'react-hot-toast';
 const EmployeeMobileLeaves = () => {
   const { data: leavesData, isLoading: loading, error: queryError } = useQuery({
     ...employeeResourceOptions(api, 'leaves'),
-    staleTime: 30_000,
+    staleTime: 5 * 60 * 1000,
   });
 
   const queryClient = useQueryClient();

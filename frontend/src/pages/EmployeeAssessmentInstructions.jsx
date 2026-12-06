@@ -25,10 +25,10 @@ const EmployeeAssessmentInstructions = () => {
       return res.data;
     },
     enabled: !!assessmentId,
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
-    retry: false
+    retry: 1
   });
 
   const error = queryError ? (queryError.response?.data?.error || 'Failed to load assessment details') : null;

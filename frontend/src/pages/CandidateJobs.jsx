@@ -54,7 +54,7 @@ const CandidateJobs = () => {
       return {...data,applications:(data.jobs||[]).filter(j=>j.application_status!=null).map(j=>({job_id:j.id,status:j.application_status}))};
     },
     enabled:!!profile?.id,
-    staleTime:60_000,
+    staleTime:5 * 60 * 1000,
   });
   const jobs=pageData?.jobs||[];
   const applications=pageData?.applications||[];

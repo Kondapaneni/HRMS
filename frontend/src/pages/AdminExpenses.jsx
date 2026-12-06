@@ -69,7 +69,7 @@ const AdminExpenses = () => {
       return res.data;
     },
     placeholderData: (previousData, previousQuery) => matchingPagePlaceholder(previousData, previousQuery, ['admin', 'expenses', page, debouncedSearch, filter, categoryFilter], 2),
-    staleTime: 30_000,
+    staleTime: 5 * 60 * 1000,
   });
 
   const expenses = responseData?.expenses || [];

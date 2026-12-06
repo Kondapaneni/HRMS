@@ -34,9 +34,7 @@ const AdminLayout = () => {
     },
     enabled: profile?.role === 'admin',
     refetchInterval: 60000,
-    staleTime: 15000,
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: 'always',
   });
 
   if (profile?.role !== 'admin') return <AdminFeaturesLayout />;
