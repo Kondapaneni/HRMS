@@ -198,10 +198,21 @@ with sync_playwright() as pw:
                 expect(screen.locator('.kh-login-brand')).to_contain_text('KaryaHR')
                 expect(screen.locator('.kh-art-layer img')).to_have_count(10)
                 expect(screen.locator('.auth-brand-panel')).to_have_count(0)
-                if path == '/forgot-password':
-                    form=screen.locator('.auth-form-region')
-                    expect(form.get_by_role('link',name='Back to sign in')).to_have_count(0)
+                form=screen.locator('.auth-form-region')
+                expect(form.get_by_role('link',name='Back to sign in')).to_have_count(0)
+                expect(form.locator('img[src="/logo.png"]')).to_have_count(0)
+                if path.startswith('/reset-password'):
+                    expect(form.get_by_role('link',name='Sign in',exact=True)).to_have_attribute('href','/login')
+                    expect(form.get_by_role('link',name='Sign in',exact=True).locator('svg')).to_have_count(1)
+                if path == '/candidate/login':
+                    expect(form.get_by_role('link',name='Staff or employee? Sign in to Workspace').locator('svg')).to_have_count(1)
+                    expect(form.get_by_role('button',name='Login',exact=True).locator('svg')).to_have_count(1)
+                    form.get_by_role('button',name='Create an account').click()
+                    expect(form.get_by_role('heading',name='Create account')).to_be_visible()
                     expect(form.locator('img[src="/logo.png"]')).to_have_count(0)
+                if path == '/candidate/activate':
+                    expect(form.get_by_role('button',name='Return to sign in').locator('svg')).to_have_count(1)
+                if path == '/forgot-password':
                     expect(form.get_by_role('link',name='Sign in',exact=True)).to_have_attribute('href','/')
                     expect(form.get_by_role('link',name='Sign in',exact=True).locator('svg')).to_have_count(1)
                 expect(screen).to_have_css('background-color','rgb(247, 250, 246)')

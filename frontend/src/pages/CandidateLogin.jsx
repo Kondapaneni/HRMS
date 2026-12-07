@@ -13,6 +13,7 @@ import api from '../api/axios';
 import { validateAuthResponse } from '../api/authResponse';
 import { useAuth } from '../contexts/AuthContext';
 import AuthLayout from '../components/AuthLayout';
+import AuthForwardArrow from '../components/AuthForwardArrow';
 
 const CandidateLogin = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -136,11 +137,6 @@ const CandidateLogin = () => {
           <div>
             {/* Candidate Portal Brand Badge */}
             <div className="flex items-center justify-center sm:justify-start gap-2.5 mb-5 sm:mb-6">
-              <img
-                src="/logo.png"
-                alt="KaryaHR"
-                className="w-8 h-8 rounded-xl object-contain shadow-xs"
-              />
               <span className="text-xs font-semibold uppercase tracking-wider text-[#2F6B38]">
                 Candidate Portal
               </span>
@@ -314,7 +310,7 @@ const CandidateLogin = () => {
                 ) : lockoutSeconds > 0 ? (
                   `Locked (${Math.floor(lockoutSeconds / 60)}:${(lockoutSeconds % 60).toString().padStart(2, '0')})`
                 ) : isLogin ? (
-                  'Login'
+                  <><span>Login</span><AuthForwardArrow /></>
                 ) : (
                   'Create account'
                 )}
@@ -324,9 +320,10 @@ const CandidateLogin = () => {
             <div className="text-center pt-3">
               <Link
                 to="/login"
-                className="text-xs text-neutral-500 hover:text-black font-medium transition-colors"
+                className="inline-flex items-center justify-center gap-1 text-xs font-medium transition-colors hover:underline"
               >
-                Staff or employee? Sign in to Workspace &rarr;
+                <span>Staff or employee? Sign in to Workspace</span>
+                <AuthForwardArrow size={16} />
               </Link>
             </div>
           </div>

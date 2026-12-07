@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import AuthLayout from '../components/AuthLayout';
+import AuthForwardArrow from '../components/AuthForwardArrow';
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
@@ -134,9 +135,7 @@ const ForgotPassword = () => {
               <span className="text-xs text-neutral-500 font-medium">Remembered your password? </span>
               <Link to={backLink} className="inline-flex items-center align-middle gap-1 text-xs font-semibold transition-colors hover:underline">
                 <span>Sign in</span>
-                <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
-                  <path d="M3 9H14.25M9.75 13.5L14.25 9L9.75 4.5" stroke="currentColor" strokeWidth="1.2375" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <AuthForwardArrow size={16} />
               </Link>
             </div>
           </div>

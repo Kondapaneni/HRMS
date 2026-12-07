@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, RefreshCw, ArrowLeft } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import AuthLayout from '../components/AuthLayout';
+import AuthForwardArrow from '../components/AuthForwardArrow';
 
 const ResetPassword = () => {
   const [newPassword, setNewPassword] = useState('');
@@ -86,29 +87,6 @@ const ResetPassword = () => {
   return (
     <AuthLayout>
           <div>
-            {/* Back link */}
-            <div className="flex justify-center sm:justify-start mb-6">
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-black transition-colors font-medium cursor-pointer"
-              >
-                <ArrowLeft size={14} />
-                <span>Back to sign in</span>
-              </Link>
-            </div>
-
-            {/* KaryaHR Brand Badge */}
-            <div className="flex items-center justify-center sm:justify-start gap-2.5 mb-5 sm:mb-6">
-              <img
-                src="/logo.png"
-                alt="KaryaHR"
-                className="w-8 h-8 rounded-xl object-contain shadow-xs"
-              />
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#2F6B38]">
-                KaryaHR
-              </span>
-            </div>
-
             {/* Header Titles */}
             <div className="text-center sm:text-left mb-6">
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#131315]">
@@ -238,11 +216,20 @@ const ResetPassword = () => {
                 </p>
                 <div className="pt-2">
                   <Link to="/login">
-                    <button className="w-full h-12 rounded-full bg-black hover:bg-neutral-800 text-white font-medium text-sm transition-all duration-200 cursor-pointer shadow-md flex items-center justify-center active:scale-[0.99]">
-                      Proceed to sign in
+                    <button className="w-full h-12 rounded-full bg-black hover:bg-neutral-800 text-white font-medium text-sm transition-all duration-200 cursor-pointer shadow-md flex items-center justify-center gap-2 active:scale-[0.99]">
+                      <span>Proceed to sign in</span>
+                      <AuthForwardArrow />
                     </button>
                   </Link>
                 </div>
+              </div>
+            )}
+            {!isSubmitted && (
+              <div className="text-center pt-4">
+                <Link to="/login" className="inline-flex items-center gap-1 text-xs font-semibold hover:underline">
+                  <span>Sign in</span>
+                  <AuthForwardArrow size={16} />
+                </Link>
               </div>
             )}
           </div>

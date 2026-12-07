@@ -3,11 +3,11 @@ import { useSearchParams, Link } from 'react-router-dom';
 import {
   CheckCircle2,
   AlertCircle,
-  ArrowRight,
   ShieldCheck
 } from 'lucide-react';
 import api from '../api/axios';
 import AuthLayout from '../components/AuthLayout';
+import AuthForwardArrow from '../components/AuthForwardArrow';
 
 const CandidateActivate = () => {
   const [searchParams] = useSearchParams();
@@ -43,11 +43,6 @@ const CandidateActivate = () => {
     <AuthLayout centered>
           <div>
             <div className="flex items-center justify-center gap-2.5 mb-6">
-              <img
-                src="/logo.png"
-                alt="KaryaHR"
-                className="w-8 h-8 rounded-xl object-contain shadow-xs"
-              />
               <span className="text-xs font-semibold uppercase tracking-wider text-[#2F6B38]">
                 Candidate Portal
               </span>
@@ -76,7 +71,7 @@ const CandidateActivate = () => {
                 <Link to="/candidate/login">
                   <button className="w-full h-12 rounded-full bg-black hover:bg-neutral-800 text-white font-medium text-sm transition-all duration-200 cursor-pointer shadow-md flex items-center justify-center gap-2 active:scale-[0.99]">
                     <span>Sign in to candidate portal</span>
-                    <ArrowRight size={14} />
+                    <AuthForwardArrow />
                   </button>
                 </Link>
               </div>
@@ -93,8 +88,9 @@ const CandidateActivate = () => {
                 </p>
                 <div className="space-y-3">
                   <Link to="/candidate/login">
-                    <button className="w-full h-12 rounded-full bg-black hover:bg-neutral-800 text-white font-medium text-sm transition-all duration-200 cursor-pointer shadow-md flex items-center justify-center active:scale-[0.99]">
-                      Return to sign in
+                    <button className="w-full h-12 rounded-full bg-black hover:bg-neutral-800 text-white font-medium text-sm transition-all duration-200 cursor-pointer shadow-md flex items-center justify-center gap-2 active:scale-[0.99]">
+                      <span>Return to sign in</span>
+                      <AuthForwardArrow />
                     </button>
                   </Link>
                 </div>

@@ -80,11 +80,6 @@ const ChangePassword = () => {
             {/* Header with sign out action */}
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2.5">
-                <img
-                  src="/logo.png"
-                  alt="Acme HRMS"
-                  className="w-8 h-8 rounded-xl object-contain shadow-xs"
-                />
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#2F6B38]">
                   Mandatory Security Update
                 </span>
