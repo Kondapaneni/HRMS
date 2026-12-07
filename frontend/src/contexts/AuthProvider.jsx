@@ -119,8 +119,8 @@ export const AuthProvider = ({ children }) => {
     const initializeAuth = async () => {
       const startTime = Date.now();
       await fetchProfile();
-      // Let the full two-second splash finish without delaying the profile request.
-      const delay = 2000 - (Date.now() - startTime);
+      // Let the full 2.5-second splash finish without delaying the profile request.
+      const delay = 2500 - (Date.now() - startTime);
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
       if (active) {
         setLoading(false);

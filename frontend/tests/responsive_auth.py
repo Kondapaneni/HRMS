@@ -124,7 +124,7 @@ with sync_playwright() as pw:
         finally:
             page.close()
 
-    # Check real startup and the original two-second source animation.
+    # Check real startup and the 2.5-second splash animation.
     for w,h,motion in [(1200,800,'no-preference'),(390,844,'reduce'),(834,1194,'reduce')]:
         page=new_page(browser,w,h,motion)
         page.add_init_script("""(() => {
@@ -154,7 +154,7 @@ with sync_playwright() as pw:
             expect(page.locator('#login-email')).to_be_visible(timeout=20000)
             timing=page.evaluate('window.__splashTiming')
             assert timing is not None and 'start' in timing and 'end' in timing, timing
-            assert timing['end']-timing['start']>=1900,timing
+            assert timing['end']-timing['start']>=2400,timing
             page.locator('.kh-entry-hero img').evaluate_all('(imgs)=>Promise.all(imgs.map(img=>img.decode()))')
             if motion=='no-preference':
                 expect(page.locator('.kh-people-message h2')).to_have_css('opacity','1',timeout=5000)
