@@ -4,7 +4,7 @@ import kUpperArmSvg from "../assets/entry/k-upper-arm.svg";
 import kLowerArmSvg from "../assets/entry/k-lower-arm.svg";
 import "./entry-splash.css";
 
-// Original Figma splash timeline: two seconds, synchronized with startup.
+// Figma splash keyframes extended to 2.5 seconds, synchronized with startup.
 const DESIGN_WIDTH = 1200;
 const DESIGN_HEIGHT = 800;
 
@@ -107,7 +107,7 @@ export default function SplashScreen() {
             }
             transition={{
               "--motion-rotate": {
-                duration: 2,
+                duration: 2.5,
                 times: [0, 0.1034, 0.1875, 0.2675, 0.3375, 0.39, 0.4525, 1],
                 ease: [
                   [0.37, 0, 0.63, 1],
@@ -121,7 +121,7 @@ export default function SplashScreen() {
                 repeat: 0,
               },
               "--motion-scale-x": {
-                duration: 2,
+                duration: 2.5,
                 times: [0, 0.1315, 0.1875, 0.2675, 0.3375, 0.39, 0.4525, 0.5025, 0.6425, 1],
                 ease: [
                   [0.37, 0, 0.63, 1],
@@ -137,7 +137,7 @@ export default function SplashScreen() {
                 repeat: 0,
               },
               "--motion-scale-y": {
-                duration: 2,
+                duration: 2.5,
                 times: [0, 0.1315, 0.1875, 0.2675, 0.3375, 0.39, 0.4525, 0.5025, 0.6425, 1],
                 ease: [
                   [0.37, 0, 0.63, 1],
@@ -153,7 +153,7 @@ export default function SplashScreen() {
                 repeat: 0,
               },
               "--motion-translate-x": {
-                duration: 2,
+                duration: 2.5,
                 times: [0, 0.1075, 0.1875, 0.2675, 0.3375, 0.39, 0.4525, 1],
                 ease: [
                   [0.33, 0.16, 0.67, 0.73],
@@ -167,7 +167,7 @@ export default function SplashScreen() {
                 repeat: 0,
               },
               "--motion-translate-y": {
-                duration: 2,
+                duration: 2.5,
                 times: [0, 0.075, 0.1875, 0.2675, 0.3375, 0.39, 0.4525, 1],
                 ease: [
                   [0.37, 0, 0.63, 1],
@@ -181,7 +181,7 @@ export default function SplashScreen() {
                 repeat: 0,
               },
               opacity: {
-                duration: 2,
+                duration: 2.5,
                 times: [0, 0.617, 0.6608, 1],
                 ease: [[0.37, 0, 0.63, 1], [0.37, 0, 0.63, 1], "linear"],
                 repeat: 0,
@@ -197,7 +197,7 @@ export default function SplashScreen() {
               animate={{ opacity: [1, 1, 0, 0] }}
               transition={{
                 opacity: {
-                  duration: 2,
+                  duration: 2.5,
                   times: [0, 0.5025, 0.5916, 1],
                   ease: [[0.37, 0, 0.63, 1], [0.37, 0, 0.63, 1], "linear"],
                   repeat: 0,
@@ -240,13 +240,13 @@ export default function SplashScreen() {
                 ? undefined
                 : {
                     opacity: {
-                      duration: 2,
+                      duration: 2.5,
                       times: [0, 0.5865, 0.6471, 1],
                       ease: [[0.37, 0, 0.63, 1], [0.37, 0, 0.63, 1], "linear"],
                       repeat: 0,
                     },
                     y: {
-                      duration: 2,
+                      duration: 2.5,
                       times: [0, 0.67, 0.8075, 1],
                       ease: ["linear", [0.37, 0, 0.63, 1], "linear"],
                       repeat: 0,
@@ -266,7 +266,7 @@ export default function SplashScreen() {
                 shouldReduceMotion
                   ? undefined
                   : {
-                      duration: 2,
+                      duration: 2.5,
                       times: [0, 0.5974, 0.6358, 1],
                       ease: ["linear", "easeOut", "linear"],
                       repeat: 0,
@@ -289,7 +289,7 @@ export default function SplashScreen() {
                 shouldReduceMotion
                   ? undefined
                   : {
-                      duration: 2,
+                      duration: 2.5,
                       times: [0, 0.6102, 0.648, 1],
                       ease: ["linear", "easeOut", "linear"],
                       repeat: 0,
@@ -314,7 +314,7 @@ export default function SplashScreen() {
                 shouldReduceMotion
                   ? undefined
                   : {
-                      duration: 2,
+                      duration: 2.5,
                       times: [0, 0.6198, 0.6566, 1],
                       ease: ["linear", "easeOut", "linear"],
                       repeat: 0,
@@ -346,13 +346,13 @@ export default function SplashScreen() {
                   ? undefined
                   : {
                       opacity: {
-                        duration: 2,
+                        duration: 2.5,
                         times: [0, 0.7575, 0.8773, 1],
                         ease: [[0.37, 0, 0.63, 1], [0.37, 0, 0.63, 1], "linear"],
                         repeat: 0,
                       },
                       y: {
-                        duration: 2,
+                        duration: 2.5,
                         times: [0, 0.7575, 0.9, 1],
                         ease: [[0.5, 0, 0.5, 1], [0.25, 0.1, 0.25, 1], "linear"],
                         repeat: 0,
@@ -377,7 +377,7 @@ export default function SplashScreen() {
               ? undefined
               : {
                   opacity: {
-                    duration: 2,
+                    duration: 2.5,
                     times: [0, 0.66, 0.785, 1],
                     ease: [[0.37, 0, 0.63, 1], [0.37, 0, 0.63, 1], "linear"],
                     repeat: 0,
@@ -397,7 +397,7 @@ export default function SplashScreen() {
                 ? undefined
                 : {
                     width: {
-                      duration: 2,
+                      duration: 2.5,
                       times: [0, 0.67, 0.79, 0.955, 1],
                       ease: [
                         [0.5, 0, 0.5, 1],
