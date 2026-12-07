@@ -72,6 +72,13 @@ with sync_playwright() as pw:
             expect(page.locator('.kh-art-layer img')).to_have_count(10)
             m=geometry(page)
             assert m['width']==w and m['height']==h and m['x']<=1 and m['y']<=1 and all(m[k] for k in ('formVisible','separated','artInside','artRatio','controls','assets')),m
+            # Larger desktop controls, but no overflow at any normal test size.
+            if w>=761 and h>=680:
+                assert page.locator('#login-email').bounding_box()['height']>=57
+                expected_width=464 if 761<=w<=1024 and h>w and h>=900 else 432
+                assert abs(page.locator('.auth-form-stack').bounding_box()['width']-expected_width)<=1
+            elif w<=760 and h>w and h>=740:
+                assert page.locator('#login-email').bounding_box()['height']>=49
             page.screenshot(path=str(OUT/f'{w}x{h}-login.png'))
             password=page.locator('#login-password')
             expect(password).to_have_attribute('type','password')
@@ -117,9 +124,21 @@ with sync_playwright() as pw:
         finally:
             page.close()
 
-    # Check real startup and source animation without imposing a new auth delay.
+    # Check real startup and the original two-second source animation.
     for w,h,motion in [(1200,800,'no-preference'),(390,844,'reduce'),(834,1194,'reduce')]:
         page=new_page(browser,w,h,motion)
+        page.add_init_script("""(() => {
+          const timing = window.__splashTiming = {};
+          const observer = new MutationObserver(() => {
+            const splash = document.querySelector('.splash-viewport');
+            if (splash && timing.start === undefined) timing.start = performance.now();
+            if (!splash && timing.start !== undefined && timing.end === undefined) {
+              timing.end = performance.now();
+              observer.disconnect();
+            }
+          });
+          observer.observe(document, { childList:true, subtree:true });
+        })();""")
         try:
             page.goto(BASE+'/login',wait_until='domcontentloaded')
             splash=page.locator('.splash-viewport')
@@ -133,6 +152,9 @@ with sync_playwright() as pw:
                 expect(splash.locator('.employee-badge')).to_have_count(1)
                 page.screenshot(path=str(OUT/f'{w}x{h}-splash.png'))
             expect(page.locator('#login-email')).to_be_visible(timeout=20000)
+            timing=page.evaluate('window.__splashTiming')
+            assert timing is not None and 'start' in timing and 'end' in timing, timing
+            assert timing['end']-timing['start']>=1900,timing
             page.locator('.kh-entry-hero img').evaluate_all('(imgs)=>Promise.all(imgs.map(img=>img.decode()))')
             if motion=='no-preference':
                 expect(page.locator('.kh-people-message h2')).to_have_css('opacity','1',timeout=5000)

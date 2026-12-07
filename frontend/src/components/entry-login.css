@@ -112,6 +112,27 @@
   .kh-art-slot { container-type:normal; }
   .kh-artwork { width:100%; }
 }
+/* Enlarge only the login form when there is room. Keep compact viewport
+   rules intact and do not hide overflow needed for errors or the keyboard. */
+@media (min-width:761px) and (min-height:680px) {
+  .auth-screen.auth-screen--login { --auth-control-height:58px; }
+  .auth-screen--login .auth-form-stack { width:min(100%,432px); gap:clamp(14px,2.3vh,22px); }
+  .auth-screen--login .auth-welcome h1 { font-size:clamp(28px,6.1vh,49px); }
+  .auth-screen--login .auth-welcome p { font-size:17px; }
+  .auth-screen--login .auth-field label, .kh-password-label a { font-size:14px; }
+  .auth-screen.auth-screen--login .auth-form-region input:not([maxlength='1']) { font-size:17px; }
+  .auth-screen.auth-screen--login .auth-form-region button[type='submit'] { font-size:16px; }
+  .auth-screen--login .auth-alt button { font-size:14px; }
+}
+@media (min-width:761px) and (max-width:1024px) and (orientation:portrait) and (min-height:900px) {
+  .auth-screen--login .auth-form-stack { width:min(100%,464px); }
+}
+@media (max-width:760px) and (orientation:portrait) and (min-height:740px) {
+  .auth-screen.auth-screen--login { --auth-control-height:50px; }
+  .auth-screen--login .auth-welcome h1 { font-size:36px; }
+  .auth-screen--login .auth-field label, .kh-password-label a { font-size:14px; }
+  .auth-screen.auth-screen--login .auth-form-region button[type='submit'] { font-size:16px; }
+}
 @media (prefers-reduced-motion:no-preference) {
   .auth-screen--login .auth-form-stack { animation:kh-entry-form 450ms cubic-bezier(.22,.72,.25,1) 350ms both; }
   @keyframes kh-entry-form { from {opacity:0; transform:translateX(18px)} to {opacity:1; transform:none} }
