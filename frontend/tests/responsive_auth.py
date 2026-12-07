@@ -184,25 +184,30 @@ with sync_playwright() as pw:
     finally:
         page.close()
 
-    # The former carousel is intentionally retained on secondary auth pages.
-    page=new_page(browser,1280,720,'no-preference')
-    try:
-        page.goto(BASE+'/forgot-password',wait_until='domcontentloaded')
-        expect(page.locator('.auth-floating-heading h3')).to_have_text('Smart Attendance',timeout=10000)
-        page.locator('.auth-brand-panel').hover()
-        current=page.locator('.auth-floating-heading h3').inner_text()
-        page.wait_for_timeout(5300)
-        expect(page.locator('.auth-floating-heading h3')).to_have_text(current)
-        page.get_by_role('button',name='Go to Payroll Engine').focus()
-        page.get_by_role('button',name='Go to Payroll Engine').press('Enter')
-        page.mouse.move(0,0)
-        page.wait_for_timeout(5300)
-        expect(page.locator('.auth-floating-heading h3')).to_have_text('Payroll Engine')
-        results.append({'viewport':'secondary carousel autoplay/hover/focus','result':'passed'})
-    except Exception as e:
-        results.append({'viewport':'secondary carousel autoplay/hover/focus','result':'failed','error':str(e)})
-    finally:
-        page.close()
+    # Secondary authentication now shares the current login's source artwork,
+    # colours and responsive shell. System notices still use the legacy carousel.
+    for path in ['/forgot-password', '/reset-password?token=test-only',
+                 '/reset-password?invite=1&token=test-only', '/candidate/login',
+                 '/candidate/activate']:
+        for w,h in [(390,844),(844,390),(1280,720)]:
+            page=new_page(browser,w,h)
+            try:
+                page.goto(BASE+path,wait_until='domcontentloaded')
+                screen=page.locator('.auth-screen--entry')
+                expect(screen).to_be_visible(timeout=20000)
+                expect(screen.locator('.kh-login-brand')).to_contain_text('KaryaHR')
+                expect(screen.locator('.kh-art-layer img')).to_have_count(10)
+                expect(screen.locator('.auth-brand-panel')).to_have_count(0)
+                expect(screen).to_have_css('background-color','rgb(247, 250, 246)')
+                assert screen.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
+                submit=screen.locator('button[type="submit"]')
+                if submit.count():
+                    expect(submit).to_have_css('background-color','rgb(64, 101, 84)')
+                results.append({'viewport':f'{path} {w}x{h}','result':'passed','scope':'shared entry design, palette, responsive overflow'})
+            except Exception as e:
+                results.append({'viewport':f'{path} {w}x{h}','result':'failed','error':str(e)})
+            finally:
+                page.close()
 
     for path in ['/forgot-password','/reset-password?token=test-only','/reset-password?invite=1&token=test-only','/candidate/login']:
         page=new_page(browser,320,568)

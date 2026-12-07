@@ -7,6 +7,7 @@ import './auth-responsive.css';
 /** Shared, scroll-safe authentication shell. No authentication or route logic. */
 export default function AuthLayout({ children, login = false, centered = false, system = false }) {
   const screen = useRef(null);
+  const useEntryDesign = login || !system;
   useEffect(() => {
     const viewport = window.visualViewport;
     const element = screen.current;
@@ -27,12 +28,12 @@ export default function AuthLayout({ children, login = false, centered = false, 
   }, []);
 
   return (
-    <main ref={screen} className={`auth-screen${login ? ' auth-screen--login' : ' auth-screen--secondary'}${system ? ' auth-screen--system' : ''}`}>
+    <main ref={screen} className={`auth-screen${login ? ' auth-screen--login' : ' auth-screen--secondary'}${system ? ' auth-screen--system' : ''}${!login && useEntryDesign ? ' auth-screen--entry' : ''}`}>
       <div className="auth-card">
         <div className={`auth-form-region${centered ? ' auth-form-region--centered' : ''}`}>
           {children}
         </div>
-        {login ? <EntryPeoplePanel /> : <AuthSideCarousel system={system} />}
+        {useEntryDesign ? <EntryPeoplePanel /> : <AuthSideCarousel system={system} />}
       </div>
     </main>
   );
