@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
@@ -53,29 +53,6 @@ const ForgotPassword = () => {
   return (
     <AuthLayout>
           <div>
-            {/* Back link */}
-            <div className="flex justify-center sm:justify-start mb-6">
-              <Link
-                to={backLink}
-                className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-black transition-colors font-medium cursor-pointer"
-              >
-                <ArrowLeft size={14} />
-                <span>Back to sign in</span>
-              </Link>
-            </div>
-
-            {/* KaryaHR Brand Badge */}
-            <div className="flex items-center justify-center sm:justify-start gap-2.5 mb-5 sm:mb-6">
-              <img
-                src="/logo.png"
-                alt="KaryaHR"
-                className="w-8 h-8 rounded-xl object-contain shadow-xs"
-              />
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#2F6B38]">
-                KaryaHR
-              </span>
-            </div>
-
             {/* Header Titles */}
             <div className="text-center sm:text-left mb-8">
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-[#131315]">
@@ -155,8 +132,11 @@ const ForgotPassword = () => {
             {/* Back to sign in prompt */}
             <div className="text-center pt-4">
               <span className="text-xs text-neutral-500 font-medium">Remembered your password? </span>
-              <Link to={backLink} className="text-xs text-[#2F6B38] hover:text-[#1E4D27] hover:underline font-semibold transition-colors">
-                Sign in &rarr;
+              <Link to={backLink} className="inline-flex items-center align-middle gap-1 text-xs font-semibold transition-colors hover:underline">
+                <span>Sign in</span>
+                <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true" focusable="false">
+                  <path d="M3 9H14.25M9.75 13.5L14.25 9L9.75 4.5" stroke="currentColor" strokeWidth="1.2375" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </Link>
             </div>
           </div>

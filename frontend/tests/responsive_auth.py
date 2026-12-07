@@ -198,6 +198,12 @@ with sync_playwright() as pw:
                 expect(screen.locator('.kh-login-brand')).to_contain_text('KaryaHR')
                 expect(screen.locator('.kh-art-layer img')).to_have_count(10)
                 expect(screen.locator('.auth-brand-panel')).to_have_count(0)
+                if path == '/forgot-password':
+                    form=screen.locator('.auth-form-region')
+                    expect(form.get_by_role('link',name='Back to sign in')).to_have_count(0)
+                    expect(form.locator('img[src="/logo.png"]')).to_have_count(0)
+                    expect(form.get_by_role('link',name='Sign in',exact=True)).to_have_attribute('href','/')
+                    expect(form.get_by_role('link',name='Sign in',exact=True).locator('svg')).to_have_count(1)
                 expect(screen).to_have_css('background-color','rgb(247, 250, 246)')
                 assert screen.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
                 submit=screen.locator('button[type="submit"]')
